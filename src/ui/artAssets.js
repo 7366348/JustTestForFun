@@ -78,6 +78,7 @@ export const ENEMY_ART_KINDS = [
   'elite',
   'assassin',
   'ogre',
+  'reaper',
   'boss',
 ];
 
@@ -111,59 +112,60 @@ function wrapSvg(viewBox, body) {
 }
 
 const ITEM_SVGS = {
-  // 1. Short Sword: bold dark-ink rim, two-tone forged steel bevel, sharp specular edge, antique bronze guard
+  // 1. Short Sword: dark-fantasy razor double-edged cold-steel blade, central fuller, sculpted antique-gold crossguard
   short_sword: wrapSvg(
     '0 0 128 128',
     `<defs>
       <linearGradient id="ssBladeL" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#FFFFFF"/>
-        <stop offset="35%" stop-color="#E2E8F0"/>
-        <stop offset="100%" stop-color="#94A3B8"/>
+        <stop offset="0%" stop-color="#F8FAFC"/>
+        <stop offset="32%" stop-color="#CBD5E1"/>
+        <stop offset="72%" stop-color="#64748B"/>
+        <stop offset="100%" stop-color="#334155"/>
       </linearGradient>
       <linearGradient id="ssBladeR" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#94A3B8"/>
-        <stop offset="55%" stop-color="#475569"/>
-        <stop offset="100%" stop-color="#1E293B"/>
+        <stop offset="0%" stop-color="#64748B"/>
+        <stop offset="50%" stop-color="#334155"/>
+        <stop offset="100%" stop-color="#0F172A"/>
       </linearGradient>
-      <linearGradient id="ssBronze" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#FDE68A"/>
-        <stop offset="40%" stop-color="#C59B49"/>
-        <stop offset="80%" stop-color="#785A32"/>
-        <stop offset="100%" stop-color="#3F2E18"/>
+      <linearGradient id="ssGold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FEF3C7"/>
+        <stop offset="36%" stop-color="#C59B49"/>
+        <stop offset="78%" stop-color="#6B4F24"/>
+        <stop offset="100%" stop-color="#291A09"/>
       </linearGradient>
       <linearGradient id="ssLeather" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#7C2D12"/>
-        <stop offset="55%" stop-color="#431407"/>
-        <stop offset="100%" stop-color="#1C0903"/>
+        <stop offset="0%" stop-color="#5C2612"/>
+        <stop offset="55%" stop-color="#2E1107"/>
+        <stop offset="100%" stop-color="#120603"/>
       </linearGradient>
-      <radialGradient id="ssGem" cx="35%" cy="32%" r="65%">
-        <stop offset="0%" stop-color="#FEF9C3"/>
-        <stop offset="50%" stop-color="#E5B85B"/>
-        <stop offset="100%" stop-color="#78350F"/>
+      <radialGradient id="ssGem" cx="38%" cy="32%" r="65%">
+        <stop offset="0%" stop-color="#E0F2FE"/>
+        <stop offset="48%" stop-color="#38BDF8"/>
+        <stop offset="100%" stop-color="#0C4A6E"/>
       </radialGradient>
     </defs>
     <g transform="translate(64 64) rotate(42)">
-      <!-- Bold dark-ink silhouette underlayer -->
-      <path d="M0,-57 L16,-24 L13,15 L26,17 Q30,23 22,28 L8,28 L8,43 A10,10 0 1,1 -8,43 L-8,28 L-22,28 Q-30,23 -26,17 L-13,15 L-16,-24 Z" fill="#090D16" stroke="#090D16" stroke-width="4" stroke-linejoin="round"/>
-      <!-- Left sunlit blade bevel -->
-      <polygon points="0,-54 -14,-23 -11,18 0,18" fill="url(#ssBladeL)"/>
-      <!-- Right shaded blade bevel -->
-      <polygon points="0,-54 14,-23 11,18 0,18" fill="url(#ssBladeR)"/>
-      <!-- Razor specular edge & cool sky bounce -->
-      <polyline points="0,-53 -13,-23 -10,16" fill="none" stroke="#FFFFFF" stroke-width="1.6" opacity="0.9"/>
-      <line x1="0" y1="-52" x2="0" y2="16" stroke="#FFFFFF" stroke-width="2" opacity="0.88"/>
-      <line x1="4" y1="-34" x2="3.5" y2="11" stroke="#38BDF8" stroke-width="1.6" opacity="0.45"/>
-      <!-- Forged bronze crossguard -->
-      <path d="M-25,16 Q-29,23 -20,26 L20,26 Q29,23 25,16 L13,13 L-13,13 Z" fill="url(#ssBronze)" stroke="#1C1006" stroke-width="1.8"/>
-      <path d="M-21,17 L21,17" stroke="#FEF3C7" stroke-width="1.3" opacity="0.7"/>
-      <circle cx="-18" cy="20.5" r="2.3" fill="#FEF3C7"/>
-      <circle cx="18" cy="20.5" r="2.3" fill="#FEF3C7"/>
-      <!-- Wrapped leather grip -->
-      <rect x="-6" y="25" width="12" height="22" rx="3" fill="url(#ssLeather)" stroke="#090D16" stroke-width="1.6"/>
-      <path d="M-5.5,29 L5.5,32 M-5.5,34 L5.5,37 M-5.5,39 L5.5,42 M-5.5,44 L5.5,46" stroke="#B45309" stroke-width="1.8" opacity="0.9"/>
-      <!-- Heavy gilded pommel -->
-      <circle cx="0" cy="50" r="8.5" fill="url(#ssBronze)" stroke="#1C1006" stroke-width="1.8"/>
-      <circle cx="0" cy="50" r="4.2" fill="url(#ssGem)"/>
+      <!-- Subtle soft drop shadow -->
+      <path d="M2,-56 L14,-23 L11,17 L24,19 Q27,23 20,27 L7,27 L7,44 L0,57 L-7,44 L-7,27 L-20,27 Q-27,23 -24,19 L-11,17 L-14,-23 Z" fill="#050811" opacity="0.58"/>
+      <!-- Left cold-steel lit bevel -->
+      <polygon points="0,-57 -12,-24 -9.5,17 0,17" fill="url(#ssBladeL)"/>
+      <!-- Right cold-steel shaded bevel -->
+      <polygon points="0,-57 12,-24 9.5,17 0,17" fill="url(#ssBladeR)"/>
+      <!-- Recessed center fuller & razor specular edge -->
+      <polygon points="0,-44 -2.8,-22 -2.2,14 0,16 2.2,14 2.8,-22" fill="#0F172A" opacity="0.52"/>
+      <polyline points="0,-56 -11.5,-24 -9,16" fill="none" stroke="#F8FAFC" stroke-width="1.3" opacity="0.9"/>
+      <line x1="0" y1="-55" x2="0" y2="16" stroke="#E2E8F0" stroke-width="1.1" opacity="0.82"/>
+      <polyline points="0,-56 11.5,-24 9,16" fill="none" stroke="#38BDF8" stroke-width="1" opacity="0.45"/>
+      <!-- Sculpted antique-gold crossguard -->
+      <path d="M-24,17 Q-27,22 -18,25 L-8,26 L0,29 L8,26 L18,25 Q27,22 24,17 L11,14 L-11,14 Z" fill="url(#ssGold)" stroke="#1C1106" stroke-width="1.1"/>
+      <path d="M-20,17.5 L20,17.5" stroke="#FEF9C3" stroke-width="1.1" opacity="0.72"/>
+      <polygon points="0,16 4.5,21 0,26 -4.5,21" fill="url(#ssGem)" stroke="#1C1106" stroke-width="0.9"/>
+      <!-- Wrapped dark-leather grip -->
+      <rect x="-5.2" y="26" width="10.4" height="20" rx="2.5" fill="url(#ssLeather)" stroke="#1C0C06" stroke-width="1"/>
+      <path d="M-4.8,30 L4.8,32.5 M-4.8,35 L4.8,37.5 M-4.8,40 L4.8,42.5" stroke="#9A6B32" stroke-width="1.3" opacity="0.75"/>
+      <!-- Faceted antique-gold pommel -->
+      <polygon points="0,45 7.5,51 4.5,58 -4.5,58 -7.5,51" fill="url(#ssGold)" stroke="#1C1106" stroke-width="1.1"/>
+      <polygon points="0,47.5 3.6,51.5 0,55.5 -3.6,51.5" fill="#FEF3C7" opacity="0.72"/>
     </g>`
   ),
 
@@ -257,47 +259,55 @@ const ITEM_SVGS = {
     <circle cx="56" cy="166" r="7.5" fill="#5B4A34" stroke="#E5B85B" stroke-width="1.6"/>
   </svg>`,
 
-  // 4. Wooden Shield: thick dark-ink rim, sculpted oak planks, heavy iron band & gleaming steel boss
+  // 4. Wooden Shield: weathered dark-oak planks, riveted cold-steel iron rim, sculpted forged-iron umbo boss
   wooden_shield: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 116" width="184" height="116">
     <defs>
-      <linearGradient id="wsOak" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#D97706"/>
-        <stop offset="48%" stop-color="#92400E"/>
-        <stop offset="100%" stop-color="#451A03"/>
+      <linearGradient id="wsOak" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#8C5225"/>
+        <stop offset="42%" stop-color="#572D11"/>
+        <stop offset="82%" stop-color="#2E1507"/>
+        <stop offset="100%" stop-color="#170903"/>
       </linearGradient>
-      <linearGradient id="wsIron" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="wsIron" x1="0.1" y1="0" x2="0.9" y2="1">
         <stop offset="0%" stop-color="#CBD5E1"/>
-        <stop offset="48%" stop-color="#475569"/>
-        <stop offset="100%" stop-color="#1E293B"/>
+        <stop offset="38%" stop-color="#475569"/>
+        <stop offset="78%" stop-color="#1E293B"/>
+        <stop offset="100%" stop-color="#0B111E"/>
       </linearGradient>
-      <radialGradient id="wsBoss" cx="35%" cy="32%" r="65%">
-        <stop offset="0%" stop-color="#FFFFFF"/>
-        <stop offset="42%" stop-color="#CBD5E1"/>
-        <stop offset="100%" stop-color="#334155"/>
+      <radialGradient id="wsBoss" cx="35%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#F1F5F9"/>
+        <stop offset="38%" stop-color="#94A3B8"/>
+        <stop offset="76%" stop-color="#334155"/>
+        <stop offset="100%" stop-color="#0F172A"/>
       </radialGradient>
     </defs>
-    <!-- Bold dark-ink outer outline -->
-    <ellipse cx="92" cy="58" rx="84" ry="50" fill="#090D16"/>
-    <!-- Wrought iron outer rim -->
-    <ellipse cx="92" cy="58" rx="80" ry="46" fill="url(#wsIron)" stroke="#E2E8F0" stroke-width="1.6"/>
-    <!-- Sculpted oak plank face -->
-    <ellipse cx="92" cy="58" rx="70" ry="37" fill="url(#wsOak)" stroke="#1C0903" stroke-width="2.2"/>
-    <!-- Top warm bounce & bottom shadow -->
-    <path d="M32,42 Q92,16 152,42" fill="none" stroke="#FDE68A" stroke-width="2" opacity="0.35"/>
-    <!-- Plank seams -->
-    <line x1="56" y1="24" x2="56" y2="92" stroke="#290F02" stroke-width="2.6"/>
-    <line x1="92" y1="21" x2="92" y2="95" stroke="#290F02" stroke-width="2.6"/>
-    <line x1="128" y1="24" x2="128" y2="92" stroke="#290F02" stroke-width="2.6"/>
-    <path d="M36,42 Q64,38 92,43 Q120,47 148,41" fill="none" stroke="#F59E0B" stroke-width="1.4" opacity="0.4"/>
-    <path d="M34,74 Q70,79 102,73 Q130,69 150,75" fill="none" stroke="#F59E0B" stroke-width="1.4" opacity="0.35"/>
-    <!-- Iron rim rivets -->
-    <circle cx="92" cy="16" r="3.4" fill="#FDE68A" stroke="#090D16" stroke-width="1.4"/>
-    <circle cx="92" cy="100" r="3.4" fill="#FDE68A" stroke="#090D16" stroke-width="1.4"/>
-    <circle cx="17" cy="58" r="3.4" fill="#FDE68A" stroke="#090D16" stroke-width="1.4"/>
-    <circle cx="167" cy="58" r="3.4" fill="#FDE68A" stroke="#090D16" stroke-width="1.4"/>
-    <!-- Heavy bronze & steel center boss -->
-    <circle cx="92" cy="58" r="21" fill="#5B4A34" stroke="#090D16" stroke-width="2.4"/>
-    <circle cx="92" cy="58" r="15" fill="url(#wsBoss)" stroke="#1E293B" stroke-width="1.6"/>
+    <!-- Soft shadow base -->
+    <ellipse cx="94" cy="61" rx="81" ry="47" fill="#050811" opacity="0.55"/>
+    <!-- Forged cold-steel outer iron hoop -->
+    <ellipse cx="92" cy="58" rx="80" ry="46" fill="url(#wsIron)" stroke="#64748B" stroke-width="1.2"/>
+    <ellipse cx="92" cy="58" rx="77" ry="43.5" fill="none" stroke="#E2E8F0" stroke-width="0.9" opacity="0.45"/>
+    <!-- Weathered dark-oak plank body -->
+    <ellipse cx="92" cy="58" rx="70" ry="37.5" fill="url(#wsOak)" stroke="#140803" stroke-width="1.4"/>
+    <!-- Horizontal & vertical dark oak plank seams and wood grain -->
+    <path d="M56,24 L56,92 M92,21 L92,95 M128,24 L128,92" stroke="#140702" stroke-width="2"/>
+    <path d="M57.5,25 L57.5,91 M93.5,22 L93.5,94 M129.5,25 L129.5,91" stroke="#A1622C" stroke-width="0.8" opacity="0.45"/>
+    <path d="M32,42 Q64,37 92,42 Q122,46 152,41 M30,72 Q68,77 100,71 Q130,67 154,73" fill="none" stroke="#B47238" stroke-width="1.1" opacity="0.34"/>
+    <!-- Battle-worn steel brace straps across planks -->
+    <rect x="24" y="53" width="136" height="10" rx="2" fill="url(#wsIron)" opacity="0.85"/>
+    <line x1="26" y1="54.5" x2="158" y2="54.5" stroke="#E2E8F0" stroke-width="0.9" opacity="0.45"/>
+    <!-- Cold-steel rim rivets -->
+    <circle cx="92" cy="16" r="2.8" fill="#CBD5E1" stroke="#0F172A" stroke-width="1"/>
+    <circle cx="92" cy="100" r="2.8" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
+    <circle cx="17" cy="58" r="2.8" fill="#CBD5E1" stroke="#0F172A" stroke-width="1"/>
+    <circle cx="167" cy="58" r="2.8" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
+    <circle cx="40" cy="28" r="2.4" fill="#CBD5E1" stroke="#0F172A" stroke-width="0.9"/>
+    <circle cx="144" cy="28" r="2.4" fill="#94A3B8" stroke="#0F172A" stroke-width="0.9"/>
+    <circle cx="40" cy="88" r="2.4" fill="#94A3B8" stroke="#0F172A" stroke-width="0.9"/>
+    <circle cx="144" cy="88" r="2.4" fill="#64748B" stroke="#0F172A" stroke-width="0.9"/>
+    <!-- Sculpted iron & antique-bronze center umbo boss -->
+    <circle cx="92" cy="58" r="20" fill="#1E293B" stroke="#9E7B4F" stroke-width="1.6"/>
+    <circle cx="92" cy="58" r="14.5" fill="url(#wsBoss)" stroke="#0F172A" stroke-width="1.1"/>
+    <circle cx="87" cy="53" r="3.5" fill="#FFFFFF" opacity="0.45"/>
   </svg>`,
 
   // 5. Tower Shield: imposing dark-ink bastion, forged iron plate, bronze cross, bright ice-cyan core
@@ -345,24 +355,24 @@ const ITEM_SVGS = {
     <circle cx="118" cy="85" r="3.6" fill="#FEF3C7" stroke="#1C1006" stroke-width="1.3"/>`
   ),
 
-  // 6. Thornmail: dark-fantasy obsidian-amethyst forged plate cuirass, cold-steel barbed spikes, antique bronze trim & muted emerald rune-thorns
+  // 6. Thornmail: segmented obsidian-iron cuirass, cold-steel spikes & faceted abyssal emerald crystal core (clean forged metalwork)
   thornmail: wrapSvg(
     '0 0 160 160',
     `<defs>
       <linearGradient id="tmPlateLit" x1="0.1" y1="0" x2="0.9" y2="1">
-        <stop offset="0%" stop-color="#3B334D"/>
-        <stop offset="38%" stop-color="#1E182B"/>
-        <stop offset="76%" stop-color="#110D1A"/>
-        <stop offset="100%" stop-color="#07050C"/>
+        <stop offset="0%" stop-color="#475569"/>
+        <stop offset="35%" stop-color="#1E293B"/>
+        <stop offset="76%" stop-color="#0F172A"/>
+        <stop offset="100%" stop-color="#070B14"/>
       </linearGradient>
       <linearGradient id="tmPlateDark" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#211B30"/>
-        <stop offset="55%" stop-color="#100C18"/>
-        <stop offset="100%" stop-color="#06040A"/>
+        <stop offset="0%" stop-color="#1E293B"/>
+        <stop offset="55%" stop-color="#0B111E"/>
+        <stop offset="100%" stop-color="#050811"/>
       </linearGradient>
       <linearGradient id="tmSpike" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#E2E8F0"/>
-        <stop offset="44%" stop-color="#64748B"/>
+        <stop offset="0%" stop-color="#F1F5F9"/>
+        <stop offset="42%" stop-color="#64748B"/>
         <stop offset="100%" stop-color="#1E293B"/>
       </linearGradient>
       <linearGradient id="tmBronze" x1="0" y1="0" x2="1" y2="1">
@@ -371,46 +381,47 @@ const ITEM_SVGS = {
         <stop offset="82%" stop-color="#6B4F28"/>
         <stop offset="100%" stop-color="#2E1F0D"/>
       </linearGradient>
-      <radialGradient id="tmRuneGlow" cx="50%" cy="46%" r="52%">
-        <stop offset="0%" stop-color="#34D399" stop-opacity="0.34"/>
-        <stop offset="55%" stop-color="#059669" stop-opacity="0.12"/>
-        <stop offset="100%" stop-color="#064E3B" stop-opacity="0"/>
+      <radialGradient id="tmCrystalGlow" cx="50%" cy="48%" r="50%">
+        <stop offset="0%" stop-color="#34D399" stop-opacity="0.38"/>
+        <stop offset="55%" stop-color="#047857" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#022C22" stop-opacity="0"/>
       </radialGradient>
     </defs>
-    <!-- Subtle obsidian silhouette backing -->
-    <path d="M12,46 L24,18 L56,22 L80,36 L104,22 L136,18 L148,46 L132,60 L122,132 L80,149 L38,132 L28,60 Z" fill="#080A12"/>
+    <!-- Soft obsidian shadow backing -->
+    <path d="M12,46 L24,18 L56,22 L80,36 L104,22 L136,18 L148,46 L132,60 L122,132 L80,149 L38,132 L28,60 Z" fill="#060912" opacity="0.88"/>
     <!-- Wicked cold-steel barbed shoulder spikes -->
     <polygon points="10,45 36,34 38,57" fill="url(#tmSpike)"/>
     <polygon points="150,45 124,34 122,57" fill="url(#tmSpike)"/>
     <polygon points="22,18 48,27 36,45" fill="url(#tmSpike)"/>
     <polygon points="138,18 112,27 124,45" fill="url(#tmSpike)"/>
-    <path d="M12,45 L35,35 M23,19 L45,27 M148,45 L125,35 M137,19 L115,27" stroke="#E2E8F0" stroke-width="1.2" opacity="0.72"/>
-    <!-- Sculpted beveled dark-iron cuirass -->
-    <path d="M32,36 L58,24 L80,39 L102,24 L128,36 L119,129 L80,145 L41,129 Z" fill="url(#tmPlateLit)" stroke="#475569" stroke-width="1.4"/>
-    <path d="M80,39 L102,24 L128,36 L119,129 L80,145 Z" fill="url(#tmPlateDark)" opacity="0.78"/>
-    <!-- Layered pectoral plate seams & specular ridge -->
-    <path d="M36,56 L80,70 L124,56" fill="none" stroke="#080A12" stroke-width="2.4"/>
-    <path d="M38,57 L80,71 L122,57" fill="none" stroke="#94A3B8" stroke-width="1" opacity="0.5"/>
-    <path d="M80,41 L80,140" stroke="url(#tmBronze)" stroke-width="2.2"/>
-    <!-- Subtle spectral emerald chest rune aura -->
-    <ellipse cx="80" cy="74" rx="34" ry="26" fill="url(#tmRuneGlow)"/>
-    <!-- Forged obsidian-steel briar vines & subtle emerald thorn fissures -->
-    <path d="M44,62 Q64,74 80,66 Q96,58 116,70" fill="none" stroke="#065F46" stroke-width="3.2" stroke-linecap="round"/>
-    <path d="M44,62 Q64,74 80,66 Q96,58 116,70" fill="none" stroke="#34D399" stroke-width="1.2" stroke-linecap="round" opacity="0.82"/>
-    <path d="M46,86 Q68,80 80,88 Q94,94 114,82" fill="none" stroke="#4C1D95" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M46,86 Q68,80 80,88 Q94,94 114,82" fill="none" stroke="#C084FC" stroke-width="1" stroke-linecap="round" opacity="0.68"/>
-    <!-- Riveted chest barbs -->
-    <polygon points="58,66 65,50 70,68" fill="url(#tmSpike)"/>
-    <polygon points="90,64 97,48 102,66" fill="url(#tmSpike)"/>
-    <polygon points="75,84 80,69 85,84" fill="#34D399" stroke="#064E3B" stroke-width="1"/>
+    <polygon points="18,74 37,68 39,84" fill="url(#tmSpike)"/>
+    <polygon points="142,74 123,68 121,84" fill="url(#tmSpike)"/>
+    <path d="M12,45 L35,35 M23,19 L45,27 M148,45 L125,35 M137,19 L115,27" stroke="#F8FAFC" stroke-width="1.1" opacity="0.72"/>
+    <!-- Sculpted segmented dark-iron cuirass -->
+    <path d="M32,36 L58,24 L80,39 L102,24 L128,36 L119,129 L80,145 L41,129 Z" fill="url(#tmPlateLit)" stroke="#475569" stroke-width="1.3"/>
+    <path d="M80,39 L102,24 L128,36 L119,129 L80,145 Z" fill="url(#tmPlateDark)" opacity="0.76"/>
+    <!-- Layered segmented pectoral & abdominal fauld plates -->
+    <path d="M36,56 L80,70 L124,56" fill="none" stroke="#060912" stroke-width="2.2"/>
+    <path d="M38,57.5 L80,71.5 L122,57.5" fill="none" stroke="#94A3B8" stroke-width="1" opacity="0.52"/>
+    <path d="M40,86 L80,96 L120,86" fill="none" stroke="#060912" stroke-width="2"/>
+    <path d="M42,87.5 L80,97.5 L118,87.5" fill="none" stroke="#64748B" stroke-width="0.9" opacity="0.48"/>
+    <path d="M80,41 L80,140" stroke="url(#tmBronze)" stroke-width="2"/>
+    <!-- Faceted abyssal emerald crystal core -->
+    <circle cx="80" cy="70" r="28" fill="url(#tmCrystalGlow)"/>
+    <polygon points="80,53 93,70 80,87 67,70" fill="#064E3B" stroke="url(#tmBronze)" stroke-width="1.8"/>
+    <polygon points="80,57 88,70 80,83 72,70" fill="#10B981"/>
+    <polygon points="80,57 84,67 80,70 76,67" fill="#A7F3D0"/>
+    <!-- Forged cold-steel chest spikes flanking core -->
+    <polygon points="52,65 62,51 64,69" fill="url(#tmSpike)"/>
+    <polygon points="108,65 98,51 96,69" fill="url(#tmSpike)"/>
     <!-- Antique bronze collar trim & waist belt -->
-    <path d="M58,25 L80,40 L102,25" fill="none" stroke="url(#tmBronze)" stroke-width="2.6"/>
-    <rect x="43" y="104" width="74" height="12" rx="3" fill="url(#tmBronze)" stroke="#1C1006" stroke-width="1.6"/>
-    <polygon points="80,99 90,110 80,121 70,110" fill="#110D1A" stroke="#E5B85B" stroke-width="1.8"/>
-    <polygon points="80,104 85,110 80,116 75,110" fill="#34D399"/>
-    <!-- Rim highlights -->
-    <path d="M33,37 L42,127" fill="none" stroke="#94A3B8" stroke-width="1.2" opacity="0.55"/>
-    <path d="M127,37 L118,127" fill="none" stroke="#C59B49" stroke-width="1.1" opacity="0.5"/>`
+    <path d="M58,25 L80,40 L102,25" fill="none" stroke="url(#tmBronze)" stroke-width="2.4"/>
+    <rect x="43" y="106" width="74" height="11" rx="3" fill="url(#tmBronze)" stroke="#1C1006" stroke-width="1.4"/>
+    <polygon points="80,101 89,111.5 80,122 71,111.5" fill="#0F172A" stroke="#E5B85B" stroke-width="1.6"/>
+    <polygon points="80,106 84.5,111.5 80,117 75.5,111.5" fill="#34D399"/>
+    <!-- Specular armor rim highlights -->
+    <path d="M33,37 L42,127" fill="none" stroke="#94A3B8" stroke-width="1.1" opacity="0.58"/>
+    <path d="M127,37 L118,127" fill="none" stroke="#C59B49" stroke-width="1" opacity="0.48"/>`
   ),
 
   // 7. Whetstone: chunky dark-ink beveled sharpening stone, blazing gold star spark, bronze cradle
@@ -494,42 +505,48 @@ const ITEM_SVGS = {
     <circle cx="64" cy="108.5" r="3.6" fill="#67E8F9" stroke="#090D16" stroke-width="1"/>`
   ),
 
-  // 9. Money Pouch: plump dark-ink leather pouch, gleaming gold coins, embossed star-coin crest (NO ¥!)
+  // 9. Money Pouch: weathered dark-leather adventurer pouch, gilded rune clasp & minted gold coins (NO ¥!)
   money_pouch: wrapSvg(
     '0 0 128 128',
     `<defs>
-      <radialGradient id="mpLeather" cx="38%" cy="34%" r="68%">
-        <stop offset="0%" stop-color="#B45309"/>
-        <stop offset="52%" stop-color="#6B2F0A"/>
-        <stop offset="100%" stop-color="#291003"/>
+      <radialGradient id="mpLeather" cx="36%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#8A4B1E"/>
+        <stop offset="46%" stop-color="#4A210B"/>
+        <stop offset="84%" stop-color="#220D04"/>
+        <stop offset="100%" stop-color="#110602"/>
       </radialGradient>
       <linearGradient id="mpGold" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="#FEF9C3"/>
-        <stop offset="45%" stop-color="#F4C860"/>
-        <stop offset="100%" stop-color="#B45309"/>
+        <stop offset="38%" stop-color="#E5B85B"/>
+        <stop offset="80%" stop-color="#9A6B24"/>
+        <stop offset="100%" stop-color="#452809"/>
       </linearGradient>
     </defs>
-    <!-- Overflowing gleaming gold coins behind neck -->
-    <circle cx="51" cy="30" r="11" fill="url(#mpGold)" stroke="#090D16" stroke-width="2.2"/>
-    <circle cx="77" cy="32" r="11" fill="url(#mpGold)" stroke="#090D16" stroke-width="2.2"/>
-    <circle cx="64" cy="23" r="12" fill="url(#mpGold)" stroke="#090D16" stroke-width="2.2"/>
-    <circle cx="64" cy="23" r="7" fill="none" stroke="#FEF9C3" stroke-width="1.2" opacity="0.8"/>
-    <!-- Pouch neck ruffle -->
-    <path d="M42,32 L86,32 L77,50 L51,50 Z" fill="#78350F" stroke="#090D16" stroke-width="2.4"/>
-    <!-- Plump stitched leather body with bold dark-ink rim -->
-    <path d="M49,47 C21,57 19,100 43,113 C56,119 72,119 85,113 C109,100 107,57 79,47 Z" fill="url(#mpLeather)" stroke="#090D16" stroke-width="3"/>
-    <path d="M49,49 C26,58 24,96 45,109 C56,115 72,115 83,109 C104,96 102,58 79,49 Z" fill="none" stroke="#C59B49" stroke-width="1.4" opacity="0.55"/>
-    <!-- Leather stitching arc -->
-    <path d="M36,78 C36,96 48,106 64,106 C80,106 92,96 92,78" fill="none" stroke="#E5B85B" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.72"/>
-    <!-- Golden drawstring & knot -->
-    <rect x="45" y="44" width="38" height="9" rx="4.5" fill="url(#mpGold)" stroke="#090D16" stroke-width="2"/>
-    <circle cx="64" cy="48.5" r="5.5" fill="#FEF3C7" stroke="#78350F" stroke-width="1.5"/>
-    <!-- Embossed gold coin crest (pure vector star-diamond) -->
-    <circle cx="64" cy="80" r="17" fill="url(#mpGold)" stroke="#090D16" stroke-width="2.2"/>
-    <circle cx="64" cy="80" r="12.5" fill="none" stroke="#FEF9C3" stroke-width="1.4" opacity="0.88"/>
-    <polygon points="64,69 68,77 76,80 68,83 64,91 60,83 52,80 60,77" fill="#78350F"/>
-    <!-- Sparkle glint -->
-    <polygon points="91,18 93,24 99,26 93,28 91,34 89,28 83,26 89,24" fill="#FEF9C3"/>`
+    <!-- Soft shadow base -->
+    <ellipse cx="64" cy="115" rx="34" ry="7" fill="#050811" opacity="0.62"/>
+    <!-- Overflowing minted gold coins peeking from pouch neck -->
+    <circle cx="51" cy="30" r="10.5" fill="url(#mpGold)" stroke="#3B2108" stroke-width="1.2"/>
+    <circle cx="77" cy="32" r="10.5" fill="url(#mpGold)" stroke="#3B2108" stroke-width="1.2"/>
+    <circle cx="64" cy="23" r="11.5" fill="url(#mpGold)" stroke="#3B2108" stroke-width="1.2"/>
+    <circle cx="64" cy="23" r="7" fill="none" stroke="#FEF9C3" stroke-width="1" opacity="0.72"/>
+    <!-- Pleated dark-leather neck ruffle -->
+    <path d="M42,32 L86,32 L76,49 L52,49 Z" fill="#3B1908" stroke="#1A0A03" stroke-width="1.2"/>
+    <path d="M56,33 L58,47 M72,33 L70,47" stroke="#783F1A" stroke-width="1.1" opacity="0.65"/>
+    <!-- Weathered dark-leather pouch body with volumetric folds -->
+    <path d="M50,47 C22,57 20,99 44,112 C56,118 72,118 84,112 C108,99 106,57 78,47 Z" fill="url(#mpLeather)" stroke="#5C3216" stroke-width="1.2"/>
+    <path d="M64,48 C82,58 88,96 76,114 C96,105 104,64 78,47 Z" fill="#0E0502" opacity="0.45"/>
+    <path d="M36,64 C32,80 38,98 50,106" fill="none" stroke="#A66532" stroke-width="1.4" opacity="0.42"/>
+    <!-- Fine antique-bronze leather stitching -->
+    <path d="M37,79 C37,96 48,106 64,106 C80,106 91,96 91,79" fill="none" stroke="#C59B49" stroke-width="1.2" stroke-dasharray="3.5 3.5" opacity="0.58"/>
+    <!-- Gilded rune clasp drawstring -->
+    <rect x="45" y="44" width="38" height="8.5" rx="4" fill="url(#mpGold)" stroke="#2E1906" stroke-width="1.1"/>
+    <polygon points="64,42 70,48.5 64,55 58,48.5" fill="#FEF3C7" stroke="#6B4316" stroke-width="1.1"/>
+    <!-- Embossed gilded rune medallion crest -->
+    <circle cx="64" cy="80" r="16" fill="url(#mpGold)" stroke="#2E1906" stroke-width="1.4"/>
+    <circle cx="64" cy="80" r="12" fill="none" stroke="#FEF9C3" stroke-width="1" opacity="0.72"/>
+    <polygon points="64,69 67.5,77 75,80 67.5,83 64,91 60.5,83 53,80 60.5,77" fill="#452308"/>
+    <!-- Specular glint -->
+    <polygon points="90,19 92,24 97,26 92,28 90,33 88,28 83,26 88,24" fill="#FEF9C3" opacity="0.88"/>`
   ),
 };
 
@@ -647,147 +664,176 @@ const HERO_SVG = wrapSvg(
 
 // Standing Dark-Fantasy Enemy / Elite / Boss Illustrations (transparent background, NO circular frames, unified painterly style)
 const ENEMY_SVGS = {
-  // 1. Abyssal Venom Slime: translucent emerald-obsidian ooze, suspended rib-bones & glowing toxic core
+  // 1. Abyssal Humus Crystal-Core Slime (幽暗腐殖晶核史莱姆): dark-fantasy translucent toxic ooze, faceted crystal core, suspended corroded armor & skull
   slime: wrapSvg(
-    '0 0 160 160',
+    '0 0 180 180',
     `<defs>
-      <radialGradient id="slOuter" cx="40%" cy="32%" r="70%">
-        <stop offset="0%" stop-color="#6EE7B7" stop-opacity="0.92"/>
-        <stop offset="36%" stop-color="#10B981" stop-opacity="0.92"/>
-        <stop offset="72%" stop-color="#065F46" stop-opacity="0.95"/>
-        <stop offset="100%" stop-color="#022C22" stop-opacity="0.98"/>
+      <radialGradient id="slAura" cx="50%" cy="56%" r="50%">
+        <stop offset="0%" stop-color="#10B981" stop-opacity="0.26"/>
+        <stop offset="60%" stop-color="#064E3B" stop-opacity="0.1"/>
+        <stop offset="100%" stop-color="#02140F" stop-opacity="0"/>
       </radialGradient>
-      <radialGradient id="slCore" cx="50%" cy="48%" r="50%">
-        <stop offset="0%" stop-color="#FEF08A"/>
-        <stop offset="40%" stop-color="#4ADE80" stop-opacity="0.85"/>
-        <stop offset="100%" stop-color="#059669" stop-opacity="0"/>
+      <radialGradient id="slBody" cx="38%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#34D399" stop-opacity="0.82"/>
+        <stop offset="34%" stop-color="#065F46" stop-opacity="0.92"/>
+        <stop offset="72%" stop-color="#032B22" stop-opacity="0.96"/>
+        <stop offset="100%" stop-color="#020E0B" stop-opacity="0.98"/>
       </radialGradient>
+      <linearGradient id="slCrystal" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ECFDF5"/>
+        <stop offset="38%" stop-color="#34D399"/>
+        <stop offset="78%" stop-color="#059669"/>
+        <stop offset="100%" stop-color="#022C22"/>
+      </linearGradient>
     </defs>
-    <!-- Ground acid pool shadow -->
-    <ellipse cx="80" cy="138" rx="62" ry="13" fill="#022C22" opacity="0.72"/>
-    <ellipse cx="80" cy="137" rx="46" ry="7" fill="#10B981" opacity="0.24"/>
-    <!-- Asymmetric creeping ooze silhouette with dripping pseudopods -->
-    <path d="M18,128 C12,102 26,64 46,44 C58,31 74,24 88,28 C108,33 128,56 138,88 C144,108 144,126 134,134 C118,144 40,145 18,128 Z" fill="url(#slOuter)"/>
-    <!-- Dark deep interior shadow & suspended bone fragments -->
-    <path d="M36,126 C32,98 48,66 80,62 C112,66 126,96 122,126 C106,136 52,136 36,126 Z" fill="#022C22" opacity="0.58"/>
-    <ellipse cx="80" cy="96" rx="34" ry="26" fill="url(#slCore)" opacity="0.72"/>
-    <path d="M56,114 C64,108 72,110 76,116 M88,118 C96,112 104,112 108,118" fill="none" stroke="#CBD5E1" stroke-width="2.6" stroke-linecap="round" opacity="0.38"/>
-    <!-- Translucent wet gel specular arcs & rim light -->
-    <path d="M34,68 C44,44 64,31 86,31" fill="none" stroke="#A7F3D0" stroke-width="2.4" stroke-linecap="round" opacity="0.82"/>
-    <path d="M114,48 C126,64 134,84 136,106" fill="none" stroke="#FDE047" stroke-width="1.3" stroke-linecap="round" opacity="0.5"/>
-    <ellipse cx="56" cy="54" rx="14" ry="6" transform="rotate(-32 56 54)" fill="#ECFDF5" opacity="0.52"/>
-    <circle cx="108" cy="112" r="6" fill="#6EE7B7" opacity="0.45"/>
-    <circle cx="44" cy="108" r="4.5" fill="#A7F3D0" opacity="0.42"/>
-    <!-- Sinister narrow glowing predator eyes inside the ooze -->
-    <polygon points="52,82 72,90 56,93" fill="#022C22"/>
-    <polygon points="108,82 88,90 104,93" fill="#022C22"/>
-    <polygon points="55,84.5 69,89.5 58,91.5" fill="#FEF08A"/>
-    <polygon points="105,84.5 91,89.5 102,91.5" fill="#FEF08A"/>
-    <circle cx="62" cy="88" r="1.6" fill="#FFFFFF"/>
-    <circle cx="98" cy="88" r="1.6" fill="#FFFFFF"/>`
+    <!-- Toxic miasma halo & acid floor pool -->
+    <circle cx="90" cy="100" r="76" fill="url(#slAura)"/>
+    <ellipse cx="90" cy="154" rx="68" ry="13" fill="#021712" opacity="0.85"/>
+    <ellipse cx="90" cy="153" rx="50" ry="6.5" fill="#10B981" opacity="0.24"/>
+    <!-- Creeping jagged obsidian-moss ooze body with rising tendrils -->
+    <path d="M22,144 C14,118 24,84 44,58 C56,42 74,28 92,30 C112,32 132,54 146,84 C158,108 162,134 150,146 C132,160 44,160 22,144 Z" fill="url(#slBody)"/>
+    <path d="M40,64 C32,52 30,42 36,36 C42,42 46,50 52,58 Z M136,70 C146,56 154,50 158,58 C150,68 144,76 140,84 Z" fill="#064E3B"/>
+    <!-- Deep recessed shadow core & corroded rib fragments -->
+    <path d="M42,140 C38,108 56,74 90,70 C124,74 140,108 134,140 C114,152 62,152 42,140 Z" fill="#021611" opacity="0.68"/>
+    <path d="M54,132 Q66,124 74,134 M106,134 Q116,126 126,132" fill="none" stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round" opacity="0.35"/>
+    <!-- Faceted glowing necrotic crystal core suspended inside -->
+    <polygon points="90,56 112,86 104,126 76,126 68,86" fill="url(#slCrystal)" opacity="0.9"/>
+    <polygon points="90,56 112,86 90,102" fill="#047857" opacity="0.68"/>
+    <polygon points="90,56 68,86 90,102" fill="#A7F3D0" opacity="0.58"/>
+    <polygon points="90,74 100,92 90,112 80,92" fill="#FEF08A" opacity="0.72"/>
+    <polygon points="62,92 72,78 74,108" fill="#10B981" opacity="0.62"/>
+    <polygon points="118,92 108,78 106,108" fill="#059669" opacity="0.62"/>
+    <!-- Volumetric wet gel specular rims -->
+    <path d="M36,78 C46,52 68,36 92,34" fill="none" stroke="#6EE7B7" stroke-width="2.2" stroke-linecap="round" opacity="0.78"/>
+    <path d="M126,56 C140,74 150,98 152,122" fill="none" stroke="#A7F3D0" stroke-width="1.3" stroke-linecap="round" opacity="0.45"/>
+    <ellipse cx="62" cy="56" rx="12" ry="4.5" transform="rotate(-34 62 56)" fill="#ECFDF5" opacity="0.42"/>
+    <!-- Menacing narrow predator eye slits carved into the crystal brow -->
+    <polygon points="62,90 82,98 66,102" fill="#02140F"/>
+    <polygon points="118,90 98,98 114,102" fill="#02140F"/>
+    <polygon points="65,92.5 79,97.5 68,100" fill="#FEF08A"/>
+    <polygon points="115,92.5 101,97.5 112,100" fill="#FEF08A"/>
+    <circle cx="72" cy="96" r="1.5" fill="#FFFFFF"/>
+    <circle cx="108" cy="96" r="1.5" fill="#FFFFFF"/>`
   ),
 
-  // 2. Shadow-Hooded Goblin Raider: hunched lean silhouette, tattered mantle, serrated notched blade, fierce amber slits
+  // 2. Shadow-Cloaked Goblin Stalker (暗影潜伏披风哥布林): 3/4 crouched predator stance, tattered dark hood & iron shoulder guard, twin jagged daggers
   goblin: wrapSvg(
-    '0 0 160 160',
+    '0 0 180 180',
     `<defs>
-      <linearGradient id="gbSkin" x1="0.15" y1="0" x2="0.85" y2="1">
-        <stop offset="0%" stop-color="#84CC16"/>
-        <stop offset="42%" stop-color="#3F6212"/>
-        <stop offset="85%" stop-color="#1A2E05"/>
-        <stop offset="100%" stop-color="#0B1402"/>
+      <radialGradient id="gbAura" cx="50%" cy="54%" r="48%">
+        <stop offset="0%" stop-color="#84CC16" stop-opacity="0.16"/>
+        <stop offset="65%" stop-color="#1A2E05" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#090D16" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="gbSkin" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#65A30D"/>
+        <stop offset="45%" stop-color="#365314"/>
+        <stop offset="88%" stop-color="#142306"/>
+        <stop offset="100%" stop-color="#080F02"/>
       </linearGradient>
-      <linearGradient id="gbHood" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#572A12"/>
-        <stop offset="55%" stop-color="#291207"/>
-        <stop offset="100%" stop-color="#120703"/>
+      <linearGradient id="gbCloak" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#334155"/>
+        <stop offset="42%" stop-color="#1E293B"/>
+        <stop offset="82%" stop-color="#0F172A"/>
+        <stop offset="100%" stop-color="#060911"/>
       </linearGradient>
-      <linearGradient id="gbBlade" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="gbSteel" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="#F1F5F9"/>
-        <stop offset="55%" stop-color="#64748B"/>
+        <stop offset="45%" stop-color="#64748B"/>
         <stop offset="100%" stop-color="#1E293B"/>
       </linearGradient>
     </defs>
-    <!-- Tattered shadow cloak & leather harness -->
-    <path d="M40,94 L118,94 L132,148 L96,142 L80,150 L62,142 L28,148 Z" fill="url(#gbHood)"/>
-    <path d="M52,98 L108,98 L112,136 L48,136 Z" fill="#1C0A04" opacity="0.72"/>
-    <path d="M48,104 L110,126 M110,104 L48,126" stroke="#78350F" stroke-width="4" opacity="0.85"/>
-    <!-- Serrated rusty raider dagger raised on right -->
-    <path d="M116,96 L146,38 L142,64 L136,68 L138,78 L124,104 Z" fill="url(#gbBlade)"/>
-    <path d="M146,38 L124,100" stroke="#F8FAFC" stroke-width="1.2" opacity="0.8"/>
-    <rect x="112" y="96" width="16" height="6" rx="2" transform="rotate(24 120 99)" fill="#9E7B4F"/>
-    <!-- Long scarred pointed goblin ears -->
-    <path d="M6,46 L46,52 L44,74 L20,66 Z" fill="url(#gbSkin)"/>
-    <path d="M10,48 L44,54" stroke="#BEF264" stroke-width="1.2" opacity="0.65"/>
-    <path d="M154,46 L114,52 L116,74 L140,66 Z" fill="url(#gbSkin)"/>
-    <path d="M150,48 L116,54" stroke="#F97316" stroke-width="1.2" opacity="0.6"/>
-    <!-- Lean angular head under deep hood -->
-    <path d="M40,54 Q80,16 120,54 L112,102 L80,118 L48,102 Z" fill="url(#gbSkin)"/>
-    <path d="M80,22 Q108,34 120,54 L112,102 L80,118 Z" fill="#0B1402" opacity="0.45"/>
-    <!-- Deep pointed leather hood casting brow shadow -->
-    <path d="M32,58 C42,26 64,14 80,14 C96,14 118,26 128,58 C108,42 94,40 80,44 C66,40 52,42 32,58 Z" fill="url(#gbHood)"/>
-    <path d="M35,54 C46,28 65,17 80,17" fill="none" stroke="#67E8F9" stroke-width="1.2" opacity="0.5"/>
-    <path d="M80,17 C95,17 114,28 125,54" fill="none" stroke="#F97316" stroke-width="1.3" opacity="0.68"/>
-    <!-- Shadowed brow & razor amber eyes -->
-    <path d="M46,62 L76,72 L114,62 L106,80 L80,82 L54,80 Z" fill="#0B1402" opacity="0.78"/>
-    <polygon points="50,67 73,74 56,77" fill="#F59E0B"/>
-    <polygon points="54,69 70,74 58,75.5" fill="#FEF08A"/>
-    <polygon points="110,67 87,74 104,77" fill="#F59E0B"/>
-    <polygon points="106,69 90,74 102,75.5" fill="#FEF08A"/>
-    <!-- Hooked nose & jagged fangs -->
-    <polygon points="80,72 75,88 85,88" fill="#1A2E05"/>
-    <path d="M58,95 Q80,104 102,95 L96,104 Q80,110 64,104 Z" fill="#120703"/>
-    <polygon points="62,97 66,104 70,98" fill="#FEF9C3"/>
-    <polygon points="98,97 94,104 90,98" fill="#FEF9C3"/>
-    <polygon points="75,100 80,106 85,100" fill="#E2E8F0"/>`
+    <circle cx="90" cy="96" r="76" fill="url(#gbAura)"/>
+    <ellipse cx="90" cy="160" rx="54" ry="10" fill="#04070E" opacity="0.82"/>
+    <!-- Billowing tattered dark-shadow stalker cloak -->
+    <path d="M40,86 L136,84 L154,154 L124,146 L104,162 L84,150 L58,162 L26,150 Z" fill="url(#gbCloak)"/>
+    <path d="M90,86 L136,84 L154,154 L90,152 Z" fill="#050811" opacity="0.5"/>
+    <!-- Leather chest harness & iron pauldron -->
+    <path d="M54,96 L122,96 L126,144 L50,144 Z" fill="#1C1917"/>
+    <path d="M52,102 L124,132 M124,102 L52,132" stroke="#78350F" stroke-width="4.5" opacity="0.88"/>
+    <path d="M34,88 L64,80 L62,106 L34,106 Z" fill="url(#gbSteel)" stroke="#0F172A" stroke-width="1.2"/>
+    <circle cx="48" cy="94" r="2.6" fill="#C59B49"/>
+    <!-- Twin serrated stalker daggers (left & right) -->
+    <path d="M126,102 L162,44 L156,74 L148,78 L150,90 L132,114 Z" fill="url(#gbSteel)"/>
+    <path d="M162,44 L132,110" stroke="#A3E635" stroke-width="1.3" opacity="0.78"/>
+    <path d="M48,116 L16,74 L24,96 L32,100 L30,110 L46,126 Z" fill="url(#gbSteel)"/>
+    <path d="M16,74 L44,122" stroke="#A3E635" stroke-width="1.2" opacity="0.7"/>
+    <!-- Scarred pointed ears emerging from deep hood -->
+    <path d="M14,52 L54,58 L52,74 L26,68 Z" fill="url(#gbSkin)"/>
+    <path d="M166,52 L126,58 L128,74 L154,68 Z" fill="url(#gbSkin)"/>
+    <path d="M18,54 L50,59" stroke="#A3E635" stroke-width="1.1" opacity="0.58"/>
+    <!-- Shadowed goblin face & deep peaked assassin hood -->
+    <path d="M52,58 L128,58 L120,104 L90,118 L60,104 Z" fill="url(#gbSkin)"/>
+    <path d="M90,58 L128,58 L120,104 L90,118 Z" fill="#080F02" opacity="0.5"/>
+    <path d="M36,68 C46,28 70,14 90,14 C110,14 134,28 144,68 C122,48 106,44 90,50 C74,44 58,48 36,68 Z" fill="url(#gbCloak)"/>
+    <path d="M40,62 C50,30 72,18 90,18" fill="none" stroke="#94A3B8" stroke-width="1.4" opacity="0.58"/>
+    <path d="M90,18 C108,18 130,30 140,62" fill="none" stroke="#F59E0B" stroke-width="1.2" opacity="0.52"/>
+    <!-- Volumetric hood shadow & blazing amber eyes -->
+    <path d="M54,64 L90,74 L126,64 L120,86 L90,88 L60,86 Z" fill="#060911" opacity="0.88"/>
+    <polygon points="62,72 82,78 66,82" fill="#F59E0B"/>
+    <polygon points="66,74 79,78 68,80" fill="#FEF08A"/>
+    <polygon points="118,72 98,78 114,82" fill="#F59E0B"/>
+    <polygon points="114,74 101,78 112,80" fill="#FEF08A"/>
+    <!-- Lower leather mask & sharp fangs -->
+    <path d="M62,92 L90,100 L118,92 L112,110 L90,118 L68,110 Z" fill="#1E293B" stroke="#475569" stroke-width="1"/>
+    <polygon points="74,95 78,103 82,96" fill="#FEF9C3"/>
+    <polygon points="106,95 102,103 98,96" fill="#FEF9C3"/>`
   ),
 
-  // 3. Iron-Clad Dire Boar Beast: hulking ember-scarred beast, iron brow-plate, wicked ivory tusks, crimson eyes
+  // 3. Dark-Iron Armored Dire Boar (暗铁战甲獠牙野猪): 3/4 heavy charging war-boar, riveted iron barding, bronze studs, colossal curved ivory tusks
   beast: wrapSvg(
-    '0 0 160 160',
+    '0 0 180 180',
     `<defs>
-      <radialGradient id="bsFur" cx="40%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#C2410C"/>
-        <stop offset="48%" stop-color="#5C1D0A"/>
-        <stop offset="86%" stop-color="#240A04"/>
-        <stop offset="100%" stop-color="#0D0302"/>
+      <radialGradient id="bsFur" cx="38%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#7C2D12"/>
+        <stop offset="48%" stop-color="#3B1308"/>
+        <stop offset="84%" stop-color="#1A0704"/>
+        <stop offset="100%" stop-color="#090201"/>
       </radialGradient>
-      <linearGradient id="bsPlate" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#94A3B8"/>
-        <stop offset="48%" stop-color="#334155"/>
-        <stop offset="100%" stop-color="#0F172A"/>
+      <linearGradient id="bsIron" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#CBD5E1"/>
+        <stop offset="36%" stop-color="#475569"/>
+        <stop offset="76%" stop-color="#1E293B"/>
+        <stop offset="100%" stop-color="#090D16"/>
       </linearGradient>
-      <linearGradient id="bsTusk" x1="0" y1="1" x2="0.5" y2="0">
-        <stop offset="0%" stop-color="#78716C"/>
-        <stop offset="55%" stop-color="#E7E5E4"/>
+      <linearGradient id="bsTusk" x1="0" y1="1" x2="0.6" y2="0">
+        <stop offset="0%" stop-color="#57534E"/>
+        <stop offset="52%" stop-color="#E7E5E4"/>
         <stop offset="100%" stop-color="#FFFBEB"/>
       </linearGradient>
     </defs>
-    <!-- Massive hunched mane & muscular shoulders -->
-    <path d="M18,148 L26,92 C36,64 56,42 80,38 C104,42 124,64 134,92 L142,148 Z" fill="url(#bsFur)"/>
-    <path d="M80,38 C104,42 124,64 134,92 L142,148 L80,148 Z" fill="#0D0302" opacity="0.45"/>
-    <!-- Bristled spine ridge -->
-    <polygon points="62,42 70,22 76,38 82,18 90,38 98,24 102,44" fill="#290D04"/>
-    <path d="M70,22 L76,38 M82,18 L90,38" stroke="#F97316" stroke-width="1.2" opacity="0.7"/>
-    <!-- Forged iron brow-armor bolted to skull -->
-    <path d="M36,56 Q80,32 124,56 L112,76 Q80,64 48,76 Z" fill="url(#bsPlate)"/>
-    <path d="M40,56 Q80,36 120,56" fill="none" stroke="#FDE68A" stroke-width="1.5" opacity="0.72"/>
-    <polygon points="80,42 86,58 80,66 74,58" fill="#B45309"/>
-    <!-- Heavy snout & flared nostrils -->
-    <path d="M56,94 C56,82 104,82 104,94 L100,114 C90,120 70,120 60,114 Z" fill="#6B2108"/>
-    <ellipse cx="71" cy="102" rx="4.5" ry="6" fill="#0D0302"/>
-    <ellipse cx="89" cy="102" rx="4.5" ry="6" fill="#0D0302"/>
-    <!-- Sweeping battle-scarred tusks -->
-    <path d="M56,112 C34,104 20,84 22,56 C34,76 46,90 62,100 Z" fill="url(#bsTusk)"/>
-    <path d="M104,112 C126,104 140,84 138,56 C126,76 114,90 98,100 Z" fill="url(#bsTusk)"/>
-    <path d="M23,58 C34,76 44,88 58,98" fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.75"/>
-    <!-- Blazing crimson eyes under iron brow -->
-    <polygon points="48,74 68,78 54,84" fill="#0D0302"/>
-    <polygon points="112,74 92,78 106,84" fill="#0D0302"/>
-    <polygon points="51,76 65,78.5 55,82" fill="#EF4444"/>
-    <polygon points="109,76 95,78.5 105,82" fill="#EF4444"/>
-    <circle cx="58" cy="78.5" r="1.8" fill="#FEF08A"/>
-    <circle cx="102" cy="78.5" r="1.8" fill="#FEF08A"/>`
+    <ellipse cx="90" cy="158" rx="68" ry="11" fill="#05070D" opacity="0.84"/>
+    <!-- Massive hunched bristled shoulders & furred back -->
+    <path d="M18,154 L26,96 C38,60 62,36 90,32 C118,36 142,60 154,96 L162,154 Z" fill="url(#bsFur)"/>
+    <path d="M90,32 C118,36 142,60 154,96 L162,154 L90,154 Z" fill="#090201" opacity="0.48"/>
+    <!-- Jagged dorsal spine bristles -->
+    <polygon points="62,38 72,14 80,34 90,10 100,34 110,16 116,40" fill="#1C0904"/>
+    <path d="M72,16 L80,34 M90,12 L100,34" stroke="#EA580C" stroke-width="1.2" opacity="0.62"/>
+    <!-- Heavy riveted dark-iron shoulder barding plates -->
+    <path d="M20,106 L58,82 L56,138 L22,144 Z" fill="url(#bsIron)" stroke="#0F172A" stroke-width="1.3"/>
+    <path d="M160,106 L122,82 L124,138 L158,144 Z" fill="url(#bsIron)" stroke="#0F172A" stroke-width="1.3"/>
+    <circle cx="34" cy="108" r="2.6" fill="#C59B49"/>
+    <circle cx="146" cy="108" r="2.6" fill="#C59B49"/>
+    <!-- Forged iron brow-helm & nasal guard bolted to skull -->
+    <path d="M36,64 Q90,34 144,64 L132,88 Q90,74 48,88 Z" fill="url(#bsIron)" stroke="#0F172A" stroke-width="1.4"/>
+    <path d="M40,63 Q90,38 140,63" fill="none" stroke="#E2E8F0" stroke-width="1.3" opacity="0.65"/>
+    <polygon points="90,42 98,66 90,82 82,66" fill="#9E7B4F" stroke="#1C1006" stroke-width="1.2"/>
+    <!-- Battle-scarred boar snout & nostrils -->
+    <path d="M62,102 C62,88 118,88 118,102 L114,126 C102,134 78,134 66,126 Z" fill="#431407" stroke="#1A0704" stroke-width="1.4"/>
+    <ellipse cx="78" cy="112" rx="5.2" ry="7" fill="#090201"/>
+    <ellipse cx="102" cy="112" rx="5.2" ry="7" fill="#090201"/>
+    <!-- Colossal curved ivory battle-tusks with iron war-bands -->
+    <path d="M64,124 C34,116 16,90 18,54 C32,78 48,96 70,108 Z" fill="url(#bsTusk)"/>
+    <path d="M116,124 C146,116 164,90 162,54 C148,78 132,96 110,108 Z" fill="url(#bsTusk)"/>
+    <path d="M20,56 C32,78 46,94 64,106" fill="none" stroke="#FFFFFF" stroke-width="1.3" opacity="0.78"/>
+    <path d="M38,94 L46,84 M142,94 L134,84" stroke="#9E7B4F" stroke-width="3.5"/>
+    <!-- Blazing crimson predator eyes beneath iron brow -->
+    <polygon points="50,82 74,88 56,94" fill="#090201"/>
+    <polygon points="130,82 106,88 124,94" fill="#090201"/>
+    <polygon points="54,84.5 70,88.5 58,92" fill="#EF4444"/>
+    <polygon points="126,84.5 110,88.5 122,92" fill="#EF4444"/>
+    <circle cx="62" cy="88" r="1.8" fill="#FEF08A"/>
+    <circle cx="118" cy="88" r="1.8" fill="#FEF08A"/>`
   ),
 
   // 4. Necrotic Skeleton Swordsman: 3/4 dark-fantasy skeletal warrior, ragged grave-cloak, weathered bone pauldrons, soul-fire sockets, notched tomb-claymore
@@ -970,46 +1016,128 @@ const ENEMY_SVGS = {
     <path d="M64,112 L90,118 L116,112" fill="none" stroke="#090712" stroke-width="2"/>`
   ),
 
-  // 7. Crimson War-Ogre / Berserker Brute: scarred molten-crimson hide, obsidian war-horns, jaw fangs, iron shoulder guard
+  // 7. Magma-Fissured War-Hammer Ogre / Molten Golem (熔岩裂纹重锤巨魔): charred obsidian-basalt hide, glowing lava fissures, spiked iron pauldron, colossal war-hammer
   ogre: wrapSvg(
-    '0 0 160 160',
+    '0 0 180 180',
     `<defs>
-      <radialGradient id="ogSkin" cx="40%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#DC2626"/>
-        <stop offset="46%" stop-color="#7F1D1D"/>
-        <stop offset="84%" stop-color="#350808"/>
-        <stop offset="100%" stop-color="#140303"/>
+      <radialGradient id="ogAura" cx="50%" cy="54%" r="50%">
+        <stop offset="0%" stop-color="#EA580C" stop-opacity="0.24"/>
+        <stop offset="60%" stop-color="#7F1D1D" stop-opacity="0.1"/>
+        <stop offset="100%" stop-color="#090303" stop-opacity="0"/>
       </radialGradient>
+      <radialGradient id="ogBasalt" cx="38%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="#57261C"/>
+        <stop offset="46%" stop-color="#29120E"/>
+        <stop offset="82%" stop-color="#140908"/>
+        <stop offset="100%" stop-color="#080404"/>
+      </radialGradient>
+      <linearGradient id="ogIron" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#94A3B8"/>
+        <stop offset="44%" stop-color="#334155"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
       <linearGradient id="ogHorn" x1="0" y1="1" x2="0.8" y2="0">
         <stop offset="0%" stop-color="#1C1917"/>
-        <stop offset="58%" stop-color="#78716C"/>
+        <stop offset="56%" stop-color="#78716C"/>
         <stop offset="100%" stop-color="#FEF3C7"/>
       </linearGradient>
     </defs>
-    <!-- Hulking scarred shoulders & iron pauldron strap -->
-    <path d="M16,150 L28,88 C46,76 114,76 132,88 L144,150 Z" fill="#450A0A"/>
-    <path d="M80,80 L132,88 L144,150 L80,150 Z" fill="#140303" opacity="0.52"/>
-    <path d="M26,96 L130,136 L124,148 L22,108 Z" fill="#1E293B"/>
-    <path d="M30,98 L128,136" stroke="#C59B49" stroke-width="1.8" opacity="0.72"/>
+    <circle cx="90" cy="96" r="78" fill="url(#ogAura)"/>
+    <ellipse cx="90" cy="162" rx="64" ry="10" fill="#060303" opacity="0.86"/>
+    <!-- Colossal rune-etched obsidian war-hammer raised behind right shoulder -->
+    <line x1="126" y1="150" x2="152" y2="36" stroke="#3F2E18" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M126,20 L174,30 L168,66 L120,56 Z" fill="url(#ogIron)" stroke="#090D16" stroke-width="1.4"/>
+    <path d="M132,34 L164,40 M136,46 L160,52" stroke="#F97316" stroke-width="1.6" opacity="0.85"/>
+    <!-- Hulking charred-basalt shoulders & cracked molten torso -->
+    <path d="M18,160 L30,88 C50,74 126,74 146,88 L158,160 Z" fill="url(#ogBasalt)"/>
+    <path d="M90,78 L146,88 L158,160 L90,160 Z" fill="#080303" opacity="0.46"/>
+    <!-- Glowing magma fissures across chest & arms -->
+    <path d="M52,110 L68,122 L62,146 M116,104 L102,124 L112,148 M74,104 L90,118 L104,108" fill="none" stroke="#EA580C" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M52,110 L68,122 L62,146 M116,104 L102,124 L112,148 M74,104 L90,118 L104,108" fill="none" stroke="#FEF08A" stroke-width="1.2" stroke-linecap="round"/>
+    <!-- Spiked dark-iron left shoulder pauldron & chained strap -->
+    <path d="M22,86 L62,76 L58,116 L20,116 Z" fill="url(#ogIron)" stroke="#0F172A" stroke-width="1.4"/>
+    <polygon points="18,84 36,64 42,88" fill="#CBD5E1"/>
+    <path d="M36,104 L142,142 L136,154 L30,116 Z" fill="#1E293B" stroke="#090D16" stroke-width="1.2"/>
+    <path d="M36,107 L138,144" stroke="#C59B49" stroke-width="1.8" opacity="0.78"/>
     <!-- Curved jagged war-horns -->
-    <path d="M40,58 C18,44 12,24 24,10 C34,26 44,36 58,44 Z" fill="url(#ogHorn)"/>
-    <path d="M120,58 C142,44 148,24 136,10 C126,26 116,36 102,44 Z" fill="url(#ogHorn)"/>
-    <path d="M25,12 C34,26 44,34 55,42" fill="none" stroke="#FDE68A" stroke-width="1.3" opacity="0.75"/>
-    <!-- Heavy angular brute cranium -->
-    <path d="M36,60 C44,32 64,24 80,24 C96,24 116,32 124,60 L120,118 L80,138 L40,118 Z" fill="url(#ogSkin)"/>
-    <path d="M80,24 C96,24 116,32 124,60 L120,118 L80,138 Z" fill="#140303" opacity="0.44"/>
-    <path d="M42,56 C48,34 65,26 80,26" fill="none" stroke="#F97316" stroke-width="1.5" opacity="0.72"/>
-    <!-- Deep furrowed brow ridge & molten gold eyes -->
-    <path d="M44,64 L80,76 L116,64 L110,82 L80,86 L50,82 Z" fill="#140303" opacity="0.82"/>
-    <polygon points="50,74 72,79 56,84" fill="#F97316"/>
-    <polygon points="54,76 69,79.5 58,82" fill="#FEF08A"/>
-    <polygon points="110,74 88,79 104,84" fill="#F97316"/>
-    <polygon points="106,76 91,79.5 102,82" fill="#FEF08A"/>
-    <!-- Underbite jaw & heavy curved tusks -->
-    <path d="M52,108 Q80,118 108,108 L104,122 Q80,130 56,122 Z" fill="#140303"/>
-    <path d="M52,118 L60,92 L69,118 Z" fill="url(#ogHorn)"/>
-    <path d="M108,118 L100,92 L91,118 Z" fill="url(#ogHorn)"/>
-    <polygon points="73,115 77,104 80,116 83,104 87,115" fill="#E7E5E4"/>`
+    <path d="M48,58 C24,44 18,24 30,10 C40,26 50,36 64,44 Z" fill="url(#ogHorn)"/>
+    <path d="M132,58 C156,44 162,24 150,10 C140,26 130,36 116,44 Z" fill="url(#ogHorn)"/>
+    <!-- Heavy angular basalt cranium with magma brow-crack -->
+    <path d="M48,60 C56,34 74,26 90,26 C106,26 124,34 132,60 L126,114 L90,132 L54,114 Z" fill="url(#ogBasalt)" stroke="#431407" stroke-width="1.2"/>
+    <path d="M74,34 L82,54 L90,48 L98,58" fill="none" stroke="#F97316" stroke-width="2"/>
+    <path d="M74,34 L82,54 L90,48 L98,58" fill="none" stroke="#FEF08A" stroke-width="0.9"/>
+    <!-- Deep furrowed brow & furnace-gold eyes -->
+    <path d="M54,64 L90,76 L126,64 L120,84 L90,88 L60,84 Z" fill="#090303" opacity="0.88"/>
+    <polygon points="60,74 82,80 66,85" fill="#F97316"/>
+    <polygon points="64,76 79,80 68,83" fill="#FEF08A"/>
+    <polygon points="120,74 98,80 114,85" fill="#F97316"/>
+    <polygon points="116,76 101,80 112,83" fill="#FEF08A"/>
+    <!-- Underbite jaw & tusks -->
+    <path d="M62,106 Q90,116 118,106 L114,120 Q90,128 66,120 Z" fill="#090303"/>
+    <path d="M64,116 L71,94 L79,116 Z" fill="url(#ogHorn)"/>
+    <path d="M116,116 L109,94 L101,116 Z" fill="url(#ogHorn)"/>`
+  ),
+
+  // 8. Blood-Moon Hooded Scythe Reaper (血月兜帽巨镰死神 - Dedicated Wave 9 Art): crimson eclipse halo, tattered abyssal hood, skeletal iron breastplate, sweeping blood-moon great scythe
+  reaper: wrapSvg(
+    '0 0 180 180',
+    `<defs>
+      <radialGradient id="rpMoon" cx="50%" cy="38%" r="44%">
+        <stop offset="0%" stop-color="#DC2626" stop-opacity="0.52"/>
+        <stop offset="48%" stop-color="#7F1D1D" stop-opacity="0.26"/>
+        <stop offset="100%" stop-color="#090205" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="rpShroud" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#3B0A14"/>
+        <stop offset="38%" stop-color="#1A060C"/>
+        <stop offset="78%" stop-color="#0B0307"/>
+        <stop offset="100%" stop-color="#040103"/>
+      </linearGradient>
+      <linearGradient id="rpScythe" x1="0" y1="0" x2="1" y2="0.7">
+        <stop offset="0%" stop-color="#F8FAFC"/>
+        <stop offset="32%" stop-color="#94A3B8"/>
+        <stop offset="70%" stop-color="#334155"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
+      <linearGradient id="rpBloodEdge" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FCA5A5"/>
+        <stop offset="45%" stop-color="#EF4444"/>
+        <stop offset="100%" stop-color="#7F1D1D"/>
+      </linearGradient>
+    </defs>
+    <!-- Blood-Moon crimson eclipse halo behind hood -->
+    <circle cx="90" cy="64" r="68" fill="url(#rpMoon)"/>
+    <circle cx="90" cy="54" r="36" fill="#450A0A" opacity="0.48"/>
+    <path d="M58,36 A36,36 0 1,1 122,36" fill="none" stroke="#EF4444" stroke-width="1.6" opacity="0.65"/>
+    <ellipse cx="90" cy="162" rx="56" ry="9" fill="#050204" opacity="0.82"/>
+    <!-- Sweeping Blood-Moon Great Scythe haft & colossal crescent blade -->
+    <line x1="36" y1="162" x2="138" y2="26" stroke="#334155" stroke-width="5.2" stroke-linecap="round"/>
+    <line x1="37" y1="161" x2="137" y2="27" stroke="#94A3B8" stroke-width="1.2" opacity="0.6"/>
+    <!-- Crescent scythe blade sweeping left across the moon -->
+    <path d="M138,24 C104,6 54,14 14,50 C52,32 94,32 126,46 Z" fill="url(#rpScythe)"/>
+    <path d="M138,24 C104,10 58,18 18,48" fill="none" stroke="url(#rpBloodEdge)" stroke-width="2.4" opacity="0.92"/>
+    <path d="M22,46 C56,30 94,30 124,43" fill="none" stroke="#F8FAFC" stroke-width="1.1" opacity="0.72"/>
+    <!-- Billowing tattered obsidian-crimson reaper shroud -->
+    <path d="M54,74 L126,74 L146,162 L118,150 L98,166 L80,152 L60,166 L34,158 Z" fill="url(#rpShroud)"/>
+    <path d="M54,74 L40,154 M126,74 L142,158" stroke="#991B1B" stroke-width="1.3" opacity="0.58"/>
+    <!-- Skeletal iron pauldrons & crimson-runed rib breastplate -->
+    <path d="M40,78 L72,70 L68,98 L36,96 Z" fill="#1E293B" stroke="#991B1B" stroke-width="1.2"/>
+    <path d="M140,78 L108,70 L112,98 L144,96 Z" fill="#1E293B" stroke="#991B1B" stroke-width="1.2"/>
+    <path d="M72,88 L108,88 L102,132 L90,142 L78,132 Z" fill="#0F172A" stroke="#475569" stroke-width="1.1"/>
+    <path d="M76,98 L104,98 M78,108 L102,108 M80,118 L100,118" stroke="#CBD5E1" stroke-width="2" opacity="0.72"/>
+    <polygon points="90,94 96,108 90,122 84,108" fill="#DC2626"/>
+    <polygon points="90,99 93,108 90,117 87,108" fill="#FCA5A5"/>
+    <!-- Deep pointed Blood-Moon hood casting abyssal void over face -->
+    <path d="M50,74 C54,34 72,18 90,16 C108,18 126,34 130,74 C114,56 102,52 90,56 C78,52 66,56 50,74 Z" fill="url(#rpShroud)"/>
+    <path d="M52,70 C58,36 74,20 90,18" fill="none" stroke="#EF4444" stroke-width="1.5" opacity="0.75"/>
+    <path d="M90,18 C106,20 122,36 128,70" fill="none" stroke="#94A3B8" stroke-width="1.1" opacity="0.45"/>
+    <!-- Void face & haunting pale skull jaw + blazing blood-crimson eyes -->
+    <ellipse cx="90" cy="64" rx="22" ry="24" fill="#040103"/>
+    <path d="M78,76 L90,84 L102,76 L98,86 L90,90 L82,86 Z" fill="#CBD5E1" opacity="0.82"/>
+    <polygon points="73,60 86,65 76,68" fill="#EF4444"/>
+    <polygon points="107,60 94,65 104,68" fill="#EF4444"/>
+    <circle cx="80" cy="64" r="1.8" fill="#FEF08A"/>
+    <circle cx="100" cy="64" r="1.8" fill="#FEF08A"/>`
   ),
 
   // Abyssal Crimson Dragon Lord Boss (猩红魔龙 - 320x190 3/4 Predatory Dark-Fantasy Ancient Dragon)

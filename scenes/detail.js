@@ -86,13 +86,16 @@ export const DRAG_THRESHOLD = 10;
 export const TOUCH_DRAG_OFFSET_Y = -44;
 
 export const FLOAT_ZONE_BOUNDS = {
-  minY: 88,
+  minY: 94,
   maxY: 148,
   playerMinX: 34,
   playerMaxX: 126,
   enemyMinX: 176,
   enemyMaxX: 356,
 };
+
+export const MAX_FLOATS_PER_LANE = 4;
+export const FLOAT_MERGE_WINDOW = 0.25;
 
 export function isModalPhase(phase) {
   return phase === 'RELIC' || phase === 'VICTORY' || phase === 'DEFEAT';
@@ -148,38 +151,74 @@ export function getActiveMergeTargetIds(game, drag, selectedInstanceId, selected
   return result;
 }
 
-export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enemy') {
+export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enemy', category = 'normal') {
   const minX = lane === 'player' ? FLOAT_ZONE_BOUNDS.playerMinX : FLOAT_ZONE_BOUNDS.enemyMinX;
   const maxX = lane === 'player' ? FLOAT_ZONE_BOUNDS.playerMaxX : FLOAT_ZONE_BOUNDS.enemyMaxX;
   const clampX = (x) => Math.max(minX, Math.min(maxX, x));
   const clampY = (y) => Math.max(FLOAT_ZONE_BOUNDS.minY, Math.min(FLOAT_ZONE_BOUNDS.maxY, y));
 
-  const offsets = [
-    [0, 0],
-    [-26, -14],
-    [26, -14],
-    [0, -24],
-    [-34, 8],
-    [34, 8],
-    [-18, -32],
-    [18, -32],
-  ];
+  let anchorX = baseX;
+  let anchorY = baseY;
+  let offsets;
+  if (category === 'crit') {
+    offsets = [
+      [0, 0],
+      [0, -24],
+      [-54, -14],
+      [54, -14],
+      [0, 24],
+      [-48, 18],
+      [48, 18],
+    ];
+  } else if (category === 'gold') {
+    anchorX = Math.min(maxX, baseX + 56);
+    anchorY = FLOAT_ZONE_BOUNDS.minY + 4;
+    offsets = [
+      [0, 0],
+      [0, 24],
+      [-42, 0],
+      [-42, 24],
+      [-76, 12],
+    ];
+  } else if (category === 'poison') {
+    anchorX = Math.min(maxX, baseX + 42);
+    anchorY = Math.min(FLOAT_ZONE_BOUNDS.maxY, baseY + 18);
+    offsets = [
+      [0, 0],
+      [-42, 12],
+      [0, -24],
+      [-64, -10],
+      [-24, -26],
+    ];
+  } else {
+    offsets = [
+      [0, 0],
+      [-56, -18],
+      [56, -18],
+      [0, -28],
+      [0, 26],
+      [-54, 18],
+      [54, 18],
+      [-28, -28],
+      [28, -28],
+    ];
+  }
 
-  let best = { x: clampX(baseX), y: clampY(baseY) };
+  let best = { x: clampX(anchorX), y: clampY(anchorY) };
   let bestScore = -1;
 
   for (const [dx, dy] of offsets) {
-    const cx = clampX(baseX + dx);
-    const cy = clampY(baseY + dy);
+    const cx = clampX(anchorX + dx);
+    const cy = clampY(anchorY + dy);
     let minClearance = Infinity;
     let collides = false;
     for (const f of existingFloats) {
       const distX = Math.abs(f.x - cx);
       const distY = Math.abs(f.y - cy);
-      if (distX < 58 && distY < 22) {
+      if (distX < 72 && distY < 26) {
         collides = true;
       }
-      const d = Math.hypot(distX * 0.7, distY * 1.8);
+      const d = Math.hypot(distX * 0.65, distY * 1.9);
       if (d < minClearance) minClearance = d;
     }
     if (!collides) {
@@ -191,6 +230,163 @@ export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enem
     }
   }
   return best;
+}
+
+export function enqueueCombatFloat(floats, opts) {
+  const {
+    x,
+    y,
+    text,
+    color = '#ffffff',
+    size = 14,
+    lane = 'enemy',
+    category = 'normal',
+    mergeKey = null,
+    mergeValue = 0,
+    formatMerged = null,
+    priority = 1,
+    life = 0.88,
+    minY = FLOAT_ZONE_BOUNDS.minY,
+  } = opts;
+
+  if (mergeKey && typeof formatMerged === 'function') {
+    for (let i = floats.length - 1; i >= 0; i -= 1) {
+      const f = floats[i];
+      if (f.lane === lane && f.mergeKey === mergeKey && (f.age || 0) <= FLOAT_MERGE_WINDOW) {
+        f.mergeValue = (f.mergeValue || 0) + mergeValue;
+        f.text = formatMerged(f.mergeValue);
+        f.life = Math.max(f.life, life);
+        f.age = 0;
+        return f;
+      }
+    }
+  }
+
+  const laneIndices = [];
+  for (let i = 0; i < floats.length; i += 1) {
+    if ((floats[i].lane || 'enemy') === lane) {
+      laneIndices.push(i);
+    }
+  }
+  while (laneIndices.length >= MAX_FLOATS_PER_LANE) {
+    // Evict oldest lowest-priority float in this lane (prefer dropping normal small numbers over crits/enrage)
+    let evictIdx = laneIndices[0];
+    for (const idx of laneIndices) {
+      const cand = floats[idx];
+      const cur = floats[evictIdx];
+      const candPrio = cand.priority ?? 1;
+      const curPrio = cur.priority ?? 1;
+      if (candPrio < curPrio || (candPrio === curPrio && cand.life < cur.life)) {
+        evictIdx = idx;
+      }
+    }
+    floats.splice(evictIdx, 1);
+    laneIndices.length = 0;
+    for (let i = 0; i < floats.length; i += 1) {
+      if ((floats[i].lane || 'enemy') === lane) {
+        laneIndices.push(i);
+      }
+    }
+  }
+
+  const sameLaneFloats = floats.filter((f) => (f.lane || 'enemy') === lane);
+  const pos = allocateFloatPosition(sameLaneFloats, x, y, lane, category);
+  const entry = {
+    x: pos.x,
+    y: Math.max(minY, pos.y),
+    text,
+    color,
+    size,
+    lane,
+    category,
+    mergeKey,
+    mergeValue,
+    priority,
+    life,
+    age: 0,
+    minY,
+  };
+  floats.push(entry);
+  return entry;
+}
+
+export function stepCombatFloats(floats, dt) {
+  for (let i = floats.length - 1; i >= 0; i -= 1) {
+    const f = floats[i];
+    f.life -= dt;
+    f.age = (f.age || 0) + dt;
+    const minY = f.minY ?? FLOAT_ZONE_BOUNDS.minY;
+    f.y = Math.max(minY, f.y - 22 * dt);
+    if (f.life <= 0) floats.splice(i, 1);
+  }
+}
+
+export function computeToastDisplayState(toast) {
+  if (!toast || toast.timer <= 0) {
+    return { active: false, alpha: 0, hideMidBar: false };
+  }
+  const maxT = toast.maxTimer || 1.6;
+  const elapsed = Math.max(0, maxT - toast.timer);
+  const fadeIn = Math.min(1, elapsed / 0.12);
+  const fadeOut = Math.min(1, toast.timer / 0.28);
+  const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+  return {
+    active: alpha > 0,
+    alpha,
+    hideMidBar: alpha > 0.05,
+  };
+}
+
+export function getShopCardBadges(card, { canMerge = false, isLocked = false } = {}) {
+  const showMergeBadge = Boolean(canMerge);
+  const showLockBadge = Boolean(isLocked);
+  const mergeRect = showMergeBadge
+    ? { x: card.x + 26, y: card.y + 6, w: 36, h: 15 }
+    : null;
+  const lockRect = showLockBadge
+    ? showMergeBadge
+      ? { x: card.x + 7, y: card.y + 28, w: 18, h: 16 }
+      : { x: card.x + 36, y: card.y + 6, w: 22, h: 15 }
+    : null;
+  return {
+    showMergeBadge,
+    showLockBadge,
+    mergeRect,
+    lockRect,
+  };
+}
+
+export function getSynergyLinkAnchor(fromItem, toItem) {
+  const fromCells = getItemCells(fromItem);
+  const toCells = getItemCells(toItem);
+  let bestPair = null;
+  for (const c1 of fromCells) {
+    for (const c2 of toCells) {
+      if (Math.abs(c1.row - c2.row) + Math.abs(c1.col - c2.col) === 1) {
+        if (!bestPair || Math.min(c1.row, c2.row) < Math.min(bestPair.c1.row, bestPair.c2.row)) {
+          bestPair = { c1, c2 };
+        }
+      }
+    }
+  }
+  if (bestPair) {
+    const { c1, c2 } = bestPair;
+    if (c1.row === c2.row) {
+      // Shared vertical seam: bias to upper-middle (36% cell height) so it stays strictly clear of bottom item name text
+      return {
+        x: GRID_X + Math.max(c1.col, c2.col) * CELL_SIZE,
+        y: GRID_Y + c1.row * CELL_SIZE + Math.round(CELL_SIZE * 0.36),
+      };
+    }
+    // Shared horizontal seam: place just onto top edge of lower cell (+2px) so it clears upper cell's bottom name text
+    return {
+      x: GRID_X + c1.col * CELL_SIZE + Math.round(CELL_SIZE * 0.5),
+      y: GRID_Y + Math.max(c1.row, c2.row) * CELL_SIZE + 2,
+    };
+  }
+  const p1 = getItemCenter(fromItem);
+  const p2 = getItemCenter(toItem);
+  return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 - 6 };
 }
 
 export function buildWaveBannerData(wave, combat) {
@@ -252,8 +448,8 @@ export function getDetailLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logica
     logicalWidth: w,
     logicalHeight: viewport.logicalHeight,
     gridRect: { x: GRID_X, y: GRID_Y, w: GRID_PIXEL_SIZE, h: GRID_PIXEL_SIZE },
-    // Non-occluding Toast pill docked in the mid info bar (strictly above 5x5 grid 268..538 and shop 546..686)
-    toastRect: { x: 24, y: 226, w: w - 48, h: 28 },
+    // Non-occluding full-bar Toast banner aligned 1:1 with mid info bar (strictly above 5x5 grid 268..538 and shop 546..686)
+    toastRect: { x: 12, y: 216, w: w - 24, h: 46 },
     // Top HUD (all interactive controls >= 44x44 logical px, >= 8px gap between destructive/adjacent buttons)
     backBtn: { x: 10, y: 18, w: 56, h: 44 },
     wavePill: { x: 70, y: 18, w: 66, h: 44 },
@@ -300,9 +496,11 @@ function getItemCenter(item) {
   return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
 }
 
-function buildShopPreviewSummary(itemId, tier = 1) {
+function buildShopPreviewSummary(itemId, tier = 1, rotated = false) {
   const def = getItemDef(itemId);
-  const parts = [`${def.name}${'★'.repeat(tier)} (${def.width}×${def.height})`];
+  const { width, height } = getItemDimensions(itemId, rotated);
+  const rotLabel = rotated && def.width !== def.height ? '·已旋转' : '';
+  const parts = [`${def.name}${'★'.repeat(tier)} (${width}×${height}${rotLabel})`];
   if (def.damage) {
     parts.push(`伤${getTierValue(def.damage, tier)}`);
     if (def.critChance) parts.push(`暴${Math.round(def.critChance * 100)}%`);
@@ -353,6 +551,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
   let time = 0;
   let selectedInstanceId = null;
   let selectedShopSlot = null;
+  let selectedShopRotated = false;
   let drag = null; // { source: 'shop'|'bag', slotIndex?, instanceId?, itemId, tier, rotated, x, y, rawX, rawY, startX, startY, originX, originY, pointerType, moved }
   let snapBack = null; // { itemId, tier, rotated, fromX, fromY, toX, toY, timer, maxTimer }
   let floats = [];
@@ -400,12 +599,19 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       const def = getItemDef(sel.itemId);
       return def.width !== def.height;
     }
+    if (selectedShopSlot !== null) {
+      const offer = game.shop.slots[selectedShopSlot];
+      if (!offer || offer.sold) return false;
+      const def = getItemDef(offer.itemId);
+      return def.width !== def.height;
+    }
     return false;
   }
 
   function handlePurchaseSuccess(res) {
     selectedInstanceId = res.item.instanceId;
     selectedShopSlot = null;
+    selectedShopRotated = false;
     clearSellConfirm();
     const center = getItemCenter(res.item);
     if (res.merged) {
@@ -519,6 +725,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     game = createGameState();
     selectedInstanceId = null;
     selectedShopSlot = null;
+    selectedShopRotated = false;
     drag = null;
     snapBack = null;
     floats = [];
@@ -543,18 +750,15 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     }
   }
 
-  function pushFloat(x, y, text, color = '#ffffff', size = 14, lane = 'enemy') {
-    const pos = allocateFloatPosition(floats, x, y, lane);
-    if (floats.length >= 12) {
-      floats.shift();
-    }
-    floats.push({
-      x: pos.x,
-      y: pos.y,
+  function pushFloat(x, y, text, color = '#ffffff', size = 14, lane = 'enemy', extra = null) {
+    enqueueCombatFloat(floats, {
+      x,
+      y,
       text,
       color,
       size,
-      life: 0.88,
+      lane,
+      ...(extra || {}),
     });
   }
 
@@ -609,7 +813,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             : evt.itemId === 'greatsword'
             ? '#FDBA74'
             : '#E0F2FE';
-        pushFloat(pos.x, pos.y - 26, `-${evt.amount}`, '#f8fafc', 15);
+        pushFloat(pos.x, pos.y - 26, `-${evt.amount}`, '#f8fafc', 15, 'enemy', {
+          category: 'normal',
+          priority: 1,
+        });
         spawnProjectile(evt.sourceItemId, pos, midColor, false);
         slashes.push({
           x: pos.x + (Math.random() - 0.5) * 14,
@@ -628,7 +835,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         audio?.play('attack');
       } else if (evt.type === 'crit') {
         const pos = findEnemyPos(evt.targetUid);
-        pushFloat(pos.x, pos.y - 34, `暴击 -${evt.amount}!`, '#facc15', 18);
+        pushFloat(pos.x, pos.y - 30, `暴击 -${evt.amount}!`, '#facc15', 18, 'enemy', {
+          category: 'crit',
+          priority: 3,
+        });
         spawnProjectile(evt.sourceItemId, pos, '#FEF08A', true);
         slashes.push({
           x: pos.x + (Math.random() - 0.5) * 10,
@@ -661,19 +871,37 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         haptics?.trigger('crit');
       } else if (evt.type === 'counter') {
         const pos = findEnemyPos(evt.targetUid);
-        pushFloat(pos.x, pos.y - 16, `格挡反伤 -${evt.amount}`, '#38bdf8', 13);
+        pushFloat(pos.x, pos.y - 16, `格挡反伤 -${evt.amount}`, '#38bdf8', 13, 'enemy', {
+          category: 'normal',
+          priority: 2,
+        });
         spawnBurst(pos.x, pos.y - 6, '#38bdf8', 10, 0.9);
       } else if (evt.type === 'poison_apply') {
         const pos = findEnemyPos(evt.targetUid);
-        pushFloat(pos.x, pos.y - 12, `中毒 +${evt.stacks}`, '#4ade80', 12);
+        pushFloat(pos.x, pos.y - 12, `中毒 +${evt.stacks}`, '#4ade80', 12, 'enemy', {
+          category: 'poison',
+          priority: 1,
+          mergeKey: `poison_apply:${evt.targetUid}`,
+          mergeValue: evt.stacks,
+          formatMerged: (v) => `中毒 +${v}`,
+        });
         spawnBurst(pos.x, pos.y - 6, '#22c55e', 9, 0.7, 'mist');
         audio?.play('poison');
       } else if (evt.type === 'poison_tick') {
         const pos = findEnemyPos(evt.targetUid);
-        pushFloat(pos.x, pos.y - 20, `毒素 -${evt.amount}`, '#22c55e', 14);
+        pushFloat(pos.x, pos.y - 18, `毒素 -${evt.amount}`, '#22c55e', 14, 'enemy', {
+          category: 'poison',
+          priority: 2,
+        });
         spawnBurst(pos.x, pos.y - 6, '#4ade80', 8, 0.6, 'mist');
       } else if (evt.type === 'shield') {
-        pushFloat(80, 120, `护盾 +${evt.amount}`, '#38bdf8', 13, 'player');
+        pushFloat(80, 120, `护盾 +${evt.amount}`, '#38bdf8', 13, 'player', {
+          category: 'shield',
+          priority: 1,
+          mergeKey: 'player_shield',
+          mergeValue: evt.amount,
+          formatMerged: (v) => `护盾 +${v}`,
+        });
         spawnRing(80, 134, '#38bdf8', 42);
         shieldWaves.push({ x: 86, y: 128, radius: 36, life: 0.36, maxLife: 0.36 });
         audio?.play('shield');
@@ -685,32 +913,42 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           evt.doubled ? `双倍反伤 -${evt.amount}!` : `反伤 -${evt.amount}`,
           '#c084fc',
           evt.doubled ? 15 : 13,
-          'enemy'
+          'enemy',
+          { category: 'normal', priority: evt.doubled ? 2 : 1 }
         );
         spawnRing(pos.x, pos.y - 6, '#e879f9', evt.doubled ? 48 : 34);
         spawnBurst(pos.x, pos.y - 6, '#f43f5e', evt.doubled ? 16 : 10, 0.95);
         spawnBurst(pos.x, pos.y - 6, '#c084fc', evt.doubled ? 10 : 6, 0.85);
         audio?.play('thorns');
       } else if (evt.type === 'gold_steal') {
-        pushFloat(266, 94, `偷金 +${evt.amount}G`, '#fbbf24', 14, 'enemy');
+        pushFloat(266, FLOAT_ZONE_BOUNDS.minY + 4, `偷金 +${evt.amount}G`, '#fbbf24', 13, 'enemy', {
+          category: 'gold',
+          priority: 2,
+          mergeKey: 'gold_steal',
+          mergeValue: evt.amount,
+          formatMerged: (v) => `偷金 +${v}G`,
+        });
         audio?.play('sell');
       } else if (evt.type === 'enemy_attack') {
         if (evt.hpLost > 0) {
-          pushFloat(80, 126, `-${evt.hpLost}`, '#f87171', 15, 'player');
+          pushFloat(80, 126, `-${evt.hpLost}`, '#f87171', 15, 'player', { category: 'normal', priority: 2 });
           spawnBurst(80, 134, '#f87171', 12, 0.9);
           triggerShake(0.14, 7);
           triggerFlash('#ef4444', 0.38, false);
           audio?.play('hit');
           haptics?.trigger('hit');
         } else {
-          pushFloat(80, 126, `格挡 ${evt.blocked}`, '#93c5fd', 13, 'player');
+          pushFloat(80, 126, `格挡 ${evt.blocked}`, '#93c5fd', 13, 'player', { category: 'normal', priority: 1 });
           spawnRing(80, 134, '#93c5fd', 38);
           shieldWaves.push({ x: 88, y: 128, radius: 40, life: 0.38, maxLife: 0.38 });
           audio?.play('shield');
         }
       } else if (evt.type === 'enrage') {
         const pos = findEnemyPos(evt.sourceUid);
-        pushFloat(pos.x, pos.y - 34, `狂暴! 攻+${evt.attackGain}`, '#ef4444', 16, 'enemy');
+        pushFloat(pos.x, pos.y - 30, `狂暴! 攻+${evt.attackGain}`, '#ef4444', 16, 'enemy', {
+          category: 'crit',
+          priority: 3,
+        });
         spawnRing(pos.x, pos.y - 6, '#ef4444', 58);
         spawnBurst(pos.x, pos.y - 6, '#ef4444', 18, 1.2);
         triggerShake(0.24, 11);
@@ -827,6 +1065,13 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       } else if (!res.ok) {
         showToast('周围空间不足，无法旋转', '#f87171');
       }
+      return;
+    }
+    if (selectedShopSlot !== null && game.phase === 'PREP') {
+      if (!canRotateCurrentTarget()) return;
+      selectedShopRotated = !selectedShopRotated;
+      audio?.play('rotate');
+      haptics?.trigger('rotate');
     }
   }
 
@@ -870,7 +1115,15 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         activeSynergyLinks: syn.links.length,
         selectedInstanceId,
         selectedShopSlot,
+        selectedShopRotated,
         canRotateSelected: canRotateCurrentTarget(),
+        activeFloats: floats.map((f) => ({
+          x: f.x,
+          y: f.y,
+          text: f.text,
+          lane: f.lane || 'enemy',
+          category: f.category || 'normal',
+        })),
         sellConfirmInstanceId,
         isUnlockStage: hasPendingUnlockStage(),
         shopLocked: game.shop.locked,
@@ -967,11 +1220,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (projectiles[i].life <= 0) projectiles.splice(i, 1);
       }
 
-      for (let i = floats.length - 1; i >= 0; i -= 1) {
-        floats[i].life -= dt;
-        floats[i].y = Math.max(FLOAT_ZONE_BOUNDS.minY - 8, floats[i].y - 26 * dt);
-        if (floats[i].life <= 0) floats.splice(i, 1);
-      }
+      stepCombatFloats(floats, dt);
 
       if (game.phase === 'COMBAT') {
         const events = advanceCombat(game, dt);
@@ -1126,6 +1375,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const res = refreshShop(game);
         if (res.ok) {
           selectedShopSlot = null;
+          selectedShopRotated = false;
           clearSellConfirm();
           audio?.play('click');
           haptics?.trigger('tap');
@@ -1156,6 +1406,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
         selectedInstanceId = null;
         selectedShopSlot = null;
+        selectedShopRotated = false;
         clearSellConfirm();
         toast = null;
         const res = startWaveCombat(game);
@@ -1172,7 +1423,11 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const offer = game.shop.slots[i];
         if (!offer || offer.sold) continue;
         if (pointInRect(point.x, point.y, hitAreas.shopCards[i])) {
+          const sameSlot = selectedShopSlot === i;
           selectedShopSlot = i;
+          if (!sameSlot) {
+            selectedShopRotated = false;
+          }
           selectedInstanceId = null;
           clearSellConfirm();
           if (game.gold < offer.cost) {
@@ -1186,7 +1441,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             slotIndex: i,
             itemId: offer.itemId,
             tier: offer.tier,
-            rotated: false,
+            rotated: sameSlot ? selectedShopRotated : false,
             x: point.x,
             y: point.y,
             rawX: point.x,
@@ -1267,7 +1522,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
               showToast(`金币不足（需要 ${activeOffer.cost}G）`, '#f87171');
               return;
             }
-            const res = tryBuyShopItemAtCell(game, selectedShopSlot, gridRow, gridCol);
+            const res = tryBuyShopItemAtCell(game, selectedShopSlot, gridRow, gridCol, selectedShopRotated);
             if (res.ok) {
               handlePurchaseSuccess(res);
             } else {
@@ -1284,6 +1539,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           }
           selectedInstanceId = item.instanceId;
           selectedShopSlot = null;
+          selectedShopRotated = false;
           const itemCenter = getItemCenter(item);
           drag = {
             source: 'bag',
@@ -1308,6 +1564,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
 
       selectedInstanceId = null;
       selectedShopSlot = null;
+      selectedShopRotated = false;
       clearSellConfirm();
     },
 
@@ -1333,6 +1590,8 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       if (activeDrag.source === 'bag' && !activeDrag.moved) {
         selectedInstanceId = activeDrag.instanceId;
         selectedShopSlot = null;
+        selectedShopRotated = false;
+        toast = null;
         audio?.play('click');
         haptics?.trigger('tap');
         return;
@@ -1795,6 +2054,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       })();
 
       // 3. Mid Status / Inspector Bar (y: 216..262, 46px tall)
+      const toastDisplay = computeToastDisplayState(toast);
       const isUnlockStage = hasPendingUnlockStage();
       const shopHasMergeable =
         game.phase === 'PREP' &&
@@ -1803,7 +2063,13 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             offer && !offer.sold && findMergeableBagItems(game.grid, offer.itemId, offer.tier).length > 0
         );
 
-      if (game.phase === 'COMBAT') {
+      if (toastDisplay.hideMidBar) {
+        // Suppress underlying mid status bar text completely while Toast is active to guarantee zero ghosting/bleed-through
+        drawObsidianPanel(ctx, 12, 216, w - 24, 46, 11, {
+          fill: '#0A0E17',
+          border: 'rgba(148, 163, 184, 0.08)',
+        });
+      } else if (game.phase === 'COMBAT') {
         drawObsidianPanel(ctx, 12, 217, 272, 44, 11, {
           fill: THEME.obsidianPanel,
           border: 'rgba(56, 189, 248, 0.22)',
@@ -1849,7 +2115,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.fillStyle = '#F8FAFC';
         drawFittedText(ctx, info.line1, 22, 223, w - 44, 11, 9, '800');
         ctx.fillStyle = THEME.goldTier;
-        drawFittedText(ctx, info.line2, 22, 241, w - 44, 10, 9, '600');
+        drawFittedText(ctx, info.line2, 22, 241, w - 44, 10, 7.5, '600');
       } else if (selectedInstanceId !== null) {
         const selItem = game.grid.items.find((it) => it.instanceId === selectedInstanceId);
         if (selItem) {
@@ -1865,9 +2131,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
           ctx.fillStyle = '#F8FAFC';
-          drawFittedText(ctx, info.line1, 20, 223, 264, 11.5, 9, '800');
+          drawFittedText(ctx, info.line1, 20, 223, 264, 11.5, 8.5, '800');
           ctx.fillStyle = st?.synergyCount > 0 ? THEME.goldTier : '#CBD5E1';
-          drawFittedText(ctx, info.line2, 20, 241, 264, 10, 9, '600');
+          drawFittedText(ctx, info.line2, 20, 241, 264, 10, 7.5, '600');
 
           drawButton(
             ctx,
@@ -1885,7 +2151,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
       } else if (selectedShopSlot !== null && game.shop.slots[selectedShopSlot] && !game.shop.slots[selectedShopSlot].sold) {
         const offer = game.shop.slots[selectedShopSlot];
-        const info = buildShopPreviewSummary(offer.itemId, offer.tier);
+        const info = buildShopPreviewSummary(offer.itemId, offer.tier, selectedShopRotated);
         const affordable = game.gold >= offer.cost;
         const mergeCount = findMergeableBagItems(game.grid, offer.itemId, offer.tier).length;
         drawObsidianPanel(ctx, 12, 216, 274, 46, 11, {
@@ -2193,15 +2459,14 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.restore();
       }
 
-      // Refined seam-border rune nodes at shared cell edges (cleanly indicates active synergy without occluding icons)
+      // Refined seam-border rune nodes at shared cell edges (avoiding bottom item name row!)
       for (const link of activeSynergy.links) {
         const from = itemMap.get(link.fromId);
         const to = itemMap.get(link.toId);
         if (!from || !to) continue;
-        const p1 = getItemCenter(from);
-        const p2 = getItemCenter(to);
-        const mx = (p1.x + p2.x) / 2;
-        const my = (p1.y + p2.y) / 2;
+        const anchor = getSynergyLinkAnchor(from, to);
+        const mx = anchor.x;
+        const my = anchor.y;
         const pulsed = linkPulseByItem.has(link.fromId) || linkPulseByItem.has(link.toId);
         const r = pulsed ? 5.2 : 3.8;
         ctx.save();
@@ -2498,10 +2763,16 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             }
           }
 
-          // Top-left: Dot-matrix mini-grid shape icon (replaces clunky "2×2" text!)
-          drawShapeMiniGrid(ctx, card.x + 8, card.y + 8, def.width, def.height, 4.4, {
+          // Top-left: Dot-matrix mini-grid shape icon (reflects shop pre-rotation when selected!)
+          const previewRotated = isSelectedShop && selectedShopRotated && def.width !== def.height;
+          const shapeDims = getItemDimensions(offer.itemId, previewRotated);
+          drawShapeMiniGrid(ctx, card.x + 8, card.y + 8, shapeDims.width, shapeDims.height, 4.4, {
             gap: 1.6,
-            fill: affordable ? 'rgba(203, 213, 225, 0.76)' : 'rgba(100, 116, 139, 0.5)',
+            fill: previewRotated
+              ? '#7DD3FC'
+              : affordable
+              ? 'rgba(203, 213, 225, 0.76)'
+              : 'rgba(100, 116, 139, 0.5)',
           });
 
           // Soft radial pedestal shadow + faint quality aura behind SVG icon (clean 4-layer spacing on 2★/3★ cards)
@@ -2532,7 +2803,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           ctx.ellipse(iconCx, iconCy + pedOffsetY, 24, 7, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          drawItemIcon(ctx, offer.itemId, iconCx, iconCy, iconSize);
+          drawItemIcon(ctx, offer.itemId, iconCx, iconCy, iconSize, {
+            angle: previewRotated ? -Math.PI / 2 : 0,
+          });
 
           // High-tier (★★ / ★★★) golden star plaque cleanly positioned between icon bottom and item name
           if (plaqueRect) {
@@ -2555,17 +2828,21 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             ctx.fillText(stars, iconCx, plaqueRect.y + plaqueRect.h / 2 + 0.5);
           }
 
-          // Center status badge: Mergeable (priority) or Locked vector padlock (drawn above icon for crisp clearance)
-          if (canMerge) {
-            fillRoundRect(ctx, card.x + 25, card.y + 6, 36, 15, 5, 'rgba(180, 83, 9, 0.92)', 'rgba(253, 230, 138, 0.78)', 1);
+          // Non-exclusive status badges: Mergeable + Locked vector padlock BOTH render cleanly when both apply!
+          const badges = getShopCardBadges(card, { canMerge, isLocked });
+          if (badges.showMergeBadge && badges.mergeRect) {
+            const mr = badges.mergeRect;
+            fillRoundRect(ctx, mr.x, mr.y, mr.w, mr.h, 5, 'rgba(180, 83, 9, 0.92)', 'rgba(253, 230, 138, 0.78)', 1);
             ctx.fillStyle = '#FEF9C3';
             ctx.font = font(9, '800');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('可升阶', card.x + 43, card.y + 14);
-          } else if (isLocked) {
-            fillRoundRect(ctx, card.x + 36, card.y + 6, 22, 15, 5, 'rgba(14, 79, 110, 0.5)', 'rgba(125, 211, 252, 0.55)', 1);
-            drawVectorLock(ctx, card.x + 47, card.y + 13.5, 9, { stroke: '#7DD3FC', lineWidth: 1.2 });
+            ctx.fillText('可升阶', mr.x + mr.w / 2, mr.y + mr.h / 2 + 0.5);
+          }
+          if (badges.showLockBadge && badges.lockRect) {
+            const lr = badges.lockRect;
+            fillRoundRect(ctx, lr.x, lr.y, lr.w, lr.h, 5, 'rgba(14, 79, 110, 0.72)', 'rgba(125, 211, 252, 0.72)', 1);
+            drawVectorLock(ctx, lr.x + lr.w / 2, lr.y + lr.h / 2, 9, { stroke: '#BAE6FD', lineWidth: 1.25 });
           }
 
           // Top-right: Refined Gold Coin + XG capsule (NO ¥!)
@@ -2950,24 +3227,24 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         });
       }
 
-      // Non-occluding Toast pill docked in the mid info bar (y: 226..254 — strictly clear of 5x5 grid 268..538 and shop 546..686!)
-      if (toast) {
-        const maxT = toast.maxTimer || 1.6;
-        const elapsed = maxT - toast.timer;
-        const fadeIn = Math.min(1, elapsed / 0.12);
-        const fadeOut = Math.min(1, toast.timer / 0.28);
-        const toastAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
-        const tr = hitAreas.toastRect || { x: 24, y: 226, w: w - 48, h: 28 };
+      // Full-bar opaque Toast banner aligned 1:1 with mid info bar (y: 216..262 — zero ghosting, strictly clear of grid & shop!)
+      if (toastDisplay.active) {
+        const tr = hitAreas.toastRect || { x: 12, y: 216, w: w - 24, h: 46 };
         ctx.save();
-        ctx.globalAlpha = toastAlpha;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
-        ctx.shadowBlur = 10;
-        fillRoundRect(ctx, tr.x, tr.y, tr.w, tr.h, 14, 'rgba(9, 13, 22, 0.96)', toast.color, 1.4);
+        ctx.globalAlpha = toastDisplay.alpha;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.76)';
+        ctx.shadowBlur = 12;
+        fillRoundRect(ctx, tr.x, tr.y, tr.w, tr.h, 11, '#0B101D', toast.color, 1.5);
         ctx.shadowBlur = 0;
+        // Subtle semantic top hairline accent
+        ctx.fillStyle = toast.color;
+        ctx.globalAlpha = toastDisplay.alpha * 0.14;
+        fillRoundRect(ctx, tr.x + 1.5, tr.y + 1.5, tr.w - 3, tr.h - 3, 9.5, toast.color);
+        ctx.globalAlpha = toastDisplay.alpha;
         ctx.fillStyle = toast.color;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, toast.text, tr.x + tr.w / 2, tr.y + tr.h / 2 + 0.5, tr.w - 20, 11.5, 9.5, '700');
+        drawFittedText(ctx, toast.text, tr.x + tr.w / 2, tr.y + tr.h / 2 + 0.5, tr.w - 24, 12.5, 9.5, '800');
         ctx.restore();
       }
 

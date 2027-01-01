@@ -89,7 +89,7 @@ const WAVE_DEFINITIONS = [
     title: '血月死神',
     type: 'heavy',
     enemies: [
-      { id: 'reaper', name: '血月死神', maxHp: 255, attack: 18, cooldown: 2.4, shield: 10, kind: 'skeleton' },
+      { id: 'reaper', name: '血月死神', maxHp: 255, attack: 18, cooldown: 2.4, shield: 10, kind: 'reaper' },
     ],
   },
   {

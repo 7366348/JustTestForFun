@@ -123,8 +123,8 @@ test('All 9 core items (+ aliases), Hero, 8 enemy kinds, and 8 relics generate v
   // Hero
   assertValidSvg(getHeroSvg(), 'hero:knight');
 
-  // All 8 enemy kinds
-  assert.equal(ENEMY_ART_KINDS.length, 8);
+  // All 9 enemy kinds (including dedicated Wave 9 Blood-Moon Reaper)
+  assert.equal(ENEMY_ART_KINDS.length, 9);
   for (const kind of ENEMY_ART_KINDS) {
     assertValidSvg(getEnemySvg(kind), `enemy:${kind}`);
   }
@@ -149,9 +149,9 @@ test('Offscreen spriteCache degrades safely in Node and caches SVG sprites + sur
   assert.equal(nodeCache.getSurfaceTexture('dungeon_brick', 366, 142), null);
   nodeCache.preloadAllArtAssets();
   const nodeStats = nodeCache.getStats();
-  assert.equal(nodeStats.total, 26); // 9 items + 1 hero + 8 enemies + 8 relics
+  assert.equal(nodeStats.total, 27); // 9 items + 1 hero + 9 enemies + 8 relics
   assert.equal(nodeStats.failed, 0);
-  assert.equal(nodeStats.unsupported, 26);
+  assert.equal(nodeStats.unsupported, 27);
 
   // 2. Simulated browser environment with mock Image & offscreen canvas
   let imageConstructCount = 0;
@@ -183,15 +183,15 @@ test('Offscreen spriteCache degrades safely in Node and caches SVG sprites + sur
   const browserCache = createSpriteCache({ ImageCtor: MockImage, createCanvas: mockCreateCanvas });
   browserCache.preloadAllArtAssets();
   const statsAfterPreload = browserCache.getStats();
-  assert.equal(statsAfterPreload.total, 26);
-  assert.equal(statsAfterPreload.loaded, 26);
+  assert.equal(statsAfterPreload.total, 27);
+  assert.equal(statsAfterPreload.loaded, 27);
   assert.equal(statsAfterPreload.failed, 0);
-  assert.equal(imageConstructCount, 26);
+  assert.equal(imageConstructCount, 27);
 
   // Subsequent lookup hits cache without creating a new Image
   const swordBitmap = browserCache.getSvgSprite('item:short_sword', getItemSvg('short_sword'));
   assert.ok(swordBitmap, 'Expected cached offscreen bitmap for short_sword');
-  assert.equal(imageConstructCount, 26);
+  assert.equal(imageConstructCount, 27);
 
   // Surface texture caching (dungeon_brick, leather_cell, wood_tray)
   const beforeSurfaces = canvasConstructCount;

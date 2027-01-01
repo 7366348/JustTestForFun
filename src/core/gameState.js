@@ -168,7 +168,7 @@ export function quickBuyShopItem(state, slotIndex) {
   return buyAndPlaceShopItem(state, slotIndex, best.row, best.col, best.rotated);
 }
 
-export function tryBuyShopItemAtCell(state, slotIndex, row, col) {
+export function tryBuyShopItemAtCell(state, slotIndex, row, col, preferredRotated = false) {
   if (state.phase !== 'PREP') return { ok: false, reason: 'wrong_phase' };
   const offer = state.shop.slots[slotIndex];
   if (!offer || offer.sold) return { ok: false, reason: 'not_available' };
@@ -183,9 +183,10 @@ export function tryBuyShopItemAtCell(state, slotIndex, row, col) {
     return { ok: false, reason: 'occupied' };
   }
 
-  // Try placing at tapped empty cell (default orientation first, then auto-rotated, plus anchor shifts covering (row, col))
+  // Try placing at tapped empty cell (preferred orientation first, then auto-rotated fallback, plus anchor shifts covering (row, col))
   const def = getItemDef(offer.itemId);
-  const orientations = def.width === def.height ? [false] : [false, true];
+  const pref = Boolean(preferredRotated) && def.width !== def.height;
+  const orientations = def.width === def.height ? [false] : [pref, !pref];
   for (const rotated of orientations) {
     const { width, height } = getItemDimensions(offer.itemId, rotated);
     for (let dr = 0; dr < height; dr += 1) {

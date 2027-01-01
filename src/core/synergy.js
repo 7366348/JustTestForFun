@@ -58,6 +58,47 @@ function getAdjacentItems(item, cellMap, dirs) {
 }
 
 /**
+ * Merges and deduplicates synergy tags from the same source item name
+ * (e.g. "塔盾 +25%伤" + "塔盾 反伤+8" -> "塔盾 +25%伤/反伤+8") so the inspector stays concise.
+ */
+export function mergeSynergyTags(rawTags) {
+  if (!Array.isArray(rawTags) || rawTags.length === 0) return [];
+  const order = [];
+  const grouped = new Map(); // source -> { count, effects: Set/Array }
+
+  for (const raw of rawTags) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const spaceIdx = trimmed.indexOf(' ');
+    if (spaceIdx <= 0) {
+      if (!grouped.has(trimmed)) {
+        order.push(trimmed);
+        grouped.set(trimmed, { solo: true, effects: [] });
+      }
+      continue;
+    }
+    const source = trimmed.slice(0, spaceIdx);
+    const effect = trimmed.slice(spaceIdx + 1).trim();
+    if (!grouped.has(source)) {
+      order.push(source);
+      grouped.set(source, { solo: false, effects: [], seen: new Set() });
+    }
+    const entry = grouped.get(source);
+    if (effect && !entry.seen.has(effect)) {
+      entry.seen.add(effect);
+      entry.effects.push(effect);
+    }
+  }
+
+  return order.map((source) => {
+    const entry = grouped.get(source);
+    if (entry.solo || entry.effects.length === 0) return source;
+    return `${source} ${entry.effects.join('/')}`;
+  });
+}
+
+/**
  * Computes effective stats and visual synergy links for all items on a grid.
  * Optionally accepts a virtual preview item (e.g., while dragging) or an array of preview overrides (e.g., swap preview).
  */
@@ -243,7 +284,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
       waveGold,
       critStealGold,
       synergyCount: 0,
-      synergyTags,
+      synergyTags: mergeSynergyTags(synergyTags),
     });
   }
 
