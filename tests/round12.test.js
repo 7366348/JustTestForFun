@@ -179,8 +179,8 @@ test('Round 12 #4: All asymmetric synergies populate bidirectional synergyTags (
   // Specific bidirectional tag assertions
   const swordStats = syn.statsById.get(sword.instanceId);
   assert.ok(
-    swordStats.synergyTags.some((t) => t.includes('钱袋') && t.includes('暴击偷+2G')),
-    `Weapon next to 2★ money_pouch must show 钱袋 暴击偷+2G, got: ${JSON.stringify(swordStats.synergyTags)}`
+    swordStats.synergyTags.some((t) => t.includes('钱袋') && t.includes('暴击+2G')),
+    `Weapon next to 2★ money_pouch must show 钱袋 暴击+2G, got: ${JSON.stringify(swordStats.synergyTags)}`
   );
 
   const whetStats = syn.statsById.get(whet.instanceId);
@@ -216,7 +216,7 @@ test('Round 12 #4: All asymmetric synergies populate bidirectional synergyTags (
   const s2Stats = soloSyn.statsById.get(s2.instanceId);
   const p2Stats = soloSyn.statsById.get(p2.instanceId);
   assert.equal(s2Stats.synergyCount, 1);
-  assert.deepEqual(s2Stats.synergyTags, ['钱袋 暴击偷+1G']);
+  assert.deepEqual(s2Stats.synergyTags, ['钱袋 暴击+1G']);
   assert.equal(p2Stats.synergyCount, 1);
   assert.ok(p2Stats.synergyTags.length > 0);
   assert.ok(gs);

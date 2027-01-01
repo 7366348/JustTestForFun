@@ -681,7 +681,7 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     ctx.font = font(8.8, '800');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('可合成↑', pill.x + pill.w / 2, pill.y + pill.h / 2 + 0.5);
+    ctx.fillText('可升阶↑', pill.x + pill.w / 2, pill.y + pill.h / 2 + 0.5);
   }
 
   // Optional drag ghost status pill (e.g. recycle hover preview)

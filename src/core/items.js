@@ -124,8 +124,8 @@ export const ITEMS = {
     hasteBonus: [0.3, 0.5, 0.75],
     color: '#06b6d4',
     accent: '#cffafe',
-    shortDesc: '左右装备冷却+30%',
-    desc: '被动：左右相邻装备冷却速度 +30%（升阶增强）。',
+    shortDesc: '左右装备触发加速 +30%',
+    desc: '被动：左右相邻装备触发加速 +30%（升阶增强）。',
   },
   money_pouch: {
     id: 'money_pouch',
@@ -139,8 +139,8 @@ export const ITEMS = {
     critStealGold: [1, 2, 4],
     color: '#f59e0b',
     accent: '#fef3c7',
-    shortDesc: '每波+3G/邻武器暴击偷金',
-    desc: '被动：每波 +3 金币；若相邻有武器，改为每次暴击偷取 1 金币。',
+    shortDesc: '每波 +3G · 邻接武器暴击 +1G',
+    desc: '被动：每波 +3G；相邻有武器时改为暴击额外 +1G。',
   },
 };
 
@@ -176,28 +176,28 @@ export function getItemShortDesc(itemId, tier = 1) {
   const def = getItemDef(itemId);
   switch (def.id) {
     case 'short_sword':
-      return `1×1 伤${getTierValue(def.damage, tier)} · 轻快斩击`;
+      return `伤害 ${getTierValue(def.damage, tier)} · 攻速快`;
     case 'greatsword':
-      return `伤${getTierValue(def.damage, tier)} · 邻甲+25%`;
+      return `伤害 ${getTierValue(def.damage, tier)} · 邻接护甲 +25%`;
     case 'poison_dagger':
-      return `伤${getTierValue(def.damage, tier)} · 叠毒${getTierValue(def.poisonStacks, tier)}层`;
+      return `伤害 ${getTierValue(def.damage, tier)} · 叠 ${getTierValue(def.poisonStacks, tier)} 层中毒`;
     case 'wooden_shield':
-      return `护盾+${getTierValue(def.shield, tier)} · CD ${def.cooldown}s`;
+      return `护盾 +${getTierValue(def.shield, tier)} · 冷却 ${def.cooldown}s`;
     case 'tower_shield':
-      return `盾+${getTierValue(def.shield, tier)} · 邻武反伤${getTierValue(def.counterDamage, tier)}`;
+      return `护盾 +${getTierValue(def.shield, tier)} · 邻接武器反伤 ${getTierValue(def.counterDamage, tier)}`;
     case 'thornmail':
-      return `反伤${getTierValue(def.thorns, tier)}(有盾×2)`;
+      return `受击反伤 ${getTierValue(def.thorns, tier)} · 有盾翻倍`;
     case 'whetstone': {
       const dmgPct = Math.round(getTierValue(def.damageBonus, tier) * 100);
       const critPct = Math.round(getTierValue(def.critBonus, tier) * 100);
-      return `十字武器+${dmgPct}%伤/${critPct}%暴`;
+      return `十字武器 +${dmgPct}%伤 / +${critPct}%暴`;
     }
     case 'hourglass': {
       const hastePct = Math.round(getTierValue(def.hasteBonus, tier) * 100);
-      return `左右装备冷却+${hastePct}%`;
+      return `左右装备触发加速 +${hastePct}%`;
     }
     case 'money_pouch':
-      return `每波+${getTierValue(def.waveGold, tier)}G/暴击偷${getTierValue(def.critStealGold, tier)}G`;
+      return `每波 +${getTierValue(def.waveGold, tier)}G · 邻接武器暴击 +${getTierValue(def.critStealGold, tier)}G`;
     default:
       return def.shortDesc;
   }
@@ -207,28 +207,28 @@ export function getItemDesc(itemId, tier = 1) {
   const def = getItemDef(itemId);
   switch (def.id) {
     case 'short_sword':
-      return `CD ${def.cooldown}s，造成 ${getTierValue(def.damage, tier)} 伤害，适合搭配磨刀石与沙漏。`;
+      return `冷却 ${def.cooldown}s，造成 ${getTierValue(def.damage, tier)} 伤害，适合搭配磨刀石与沙漏。`;
     case 'greatsword':
-      return `CD ${def.cooldown}s，造成 ${getTierValue(def.damage, tier)} 伤害；相邻每有 1 件护甲，伤害 +25%。`;
+      return `冷却 ${def.cooldown}s，造成 ${getTierValue(def.damage, tier)} 伤害；相邻每有 1 件护甲，伤害 +25%。`;
     case 'poison_dagger':
-      return `CD ${def.cooldown}s，造成 ${getTierValue(def.damage, tier)} 伤害并叠加 ${getTierValue(def.poisonStacks, tier)} 层中毒。`;
+      return `冷却 ${def.cooldown}s，造成 ${getTierValue(def.damage, tier)} 伤害并叠加 ${getTierValue(def.poisonStacks, tier)} 层中毒。`;
     case 'wooden_shield':
-      return `CD ${def.cooldown}s，获得 ${getTierValue(def.shield, tier)} 点护盾抵挡敌人攻击。`;
+      return `冷却 ${def.cooldown}s，获得 ${getTierValue(def.shield, tier)} 点护盾抵挡敌人攻击。`;
     case 'tower_shield':
-      return `CD ${def.cooldown}s，获得 ${getTierValue(def.shield, tier)} 点护盾；相邻武器攻击附带 ${getTierValue(def.counterDamage, tier)} 格挡反伤。`;
+      return `冷却 ${def.cooldown}s，获得 ${getTierValue(def.shield, tier)} 点护盾；相邻武器攻击附带 ${getTierValue(def.counterDamage, tier)} 点格挡反伤。`;
     case 'thornmail':
       return `被动：受击反伤 ${getTierValue(def.thorns, tier)} 点，自身拥有护盾时反伤翻倍。`;
     case 'whetstone': {
       const dmgPct = Math.round(getTierValue(def.damageBonus, tier) * 100);
       const critPct = Math.round(getTierValue(def.critBonus, tier) * 100);
-      return `被动：十字相邻武器伤害 +${dmgPct}% 且暴击率 +${critPct}%。`;
+      return `被动：十字相邻武器伤害 +${dmgPct}%、暴击率 +${critPct}%。`;
     }
     case 'hourglass': {
       const hastePct = Math.round(getTierValue(def.hasteBonus, tier) * 100);
-      return `被动：左右相邻装备冷却速度 +${hastePct}%。`;
+      return `被动：左右相邻装备触发加速 +${hastePct}%。`;
     }
     case 'money_pouch':
-      return `被动：每波 +${getTierValue(def.waveGold, tier)} 金币；若相邻有武器，改为每次暴击偷取 ${getTierValue(def.critStealGold, tier)} 金币。`;
+      return `被动：每波 +${getTierValue(def.waveGold, tier)}G；相邻有武器时改为暴击额外 +${getTierValue(def.critStealGold, tier)}G。`;
     default:
       return def.desc;
   }

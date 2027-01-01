@@ -520,7 +520,7 @@ function getShopInspectorDesc(itemId, tier = 1) {
     case 'short_sword':
       return '轻快斩击，适配磨刀石与沙漏连携';
     case 'greatsword':
-      return '每相邻 1 件护甲，本次伤害 +25%';
+      return '每相邻 1 件护甲，伤害 +25%';
     case 'poison_dagger':
       return `命中叠 ${getTierValue(def.poisonStacks, tier)} 层中毒，每秒持续扣血`;
     case 'wooden_shield':
@@ -532,14 +532,14 @@ function getShopInspectorDesc(itemId, tier = 1) {
     case 'whetstone': {
       const dmgPct = Math.round(getTierValue(def.damageBonus, tier) * 100);
       const critPct = Math.round(getTierValue(def.critBonus, tier) * 100);
-      return `被动：十字武器伤 +${dmgPct}%、暴击 +${critPct}%`;
+      return `被动：十字武器 +${dmgPct}%伤 / +${critPct}%暴`;
     }
     case 'hourglass': {
       const hastePct = Math.round(getTierValue(def.hasteBonus, tier) * 100);
-      return `被动：左右相邻装备冷却速度 +${hastePct}%`;
+      return `被动：左右相邻装备触发加速 +${hastePct}%`;
     }
     case 'money_pouch':
-      return `被动：每波 +${getTierValue(def.waveGold, tier)}G；邻接武器时暴击偷 ${getTierValue(def.critStealGold, tier)}G`;
+      return `每波 +${getTierValue(def.waveGold, tier)}G；邻接武器暴击额外 +${getTierValue(def.critStealGold, tier)}G`;
     default:
       return getItemDesc(itemId, tier);
   }
@@ -551,13 +551,13 @@ export function buildShopPreviewSummary(itemId, tier = 1, rotated = false) {
   const rotLabel = rotated && def.width !== def.height ? '·已旋转' : '';
   const parts = [`${def.name}${'★'.repeat(tier)} (${width}×${height}${rotLabel})`];
   if (def.damage) {
-    parts.push(`伤${getTierValue(def.damage, tier)}`);
-    if (def.critChance) parts.push(`暴${Math.round(def.critChance * 100)}%`);
+    parts.push(`伤害${getTierValue(def.damage, tier)}`);
+    if (def.critChance) parts.push(`暴击${Math.round(def.critChance * 100)}%`);
   }
-  if (def.shield) parts.push(`盾${getTierValue(def.shield, tier)}`);
-  if (def.poisonStacks) parts.push(`毒${getTierValue(def.poisonStacks, tier)}`);
+  if (def.shield) parts.push(`护盾${getTierValue(def.shield, tier)}`);
+  if (def.poisonStacks) parts.push(`中毒${getTierValue(def.poisonStacks, tier)}`);
   if (def.thorns) parts.push(`反伤${getTierValue(def.thorns, tier)}`);
-  if (def.cooldown) parts.push(`CD ${def.cooldown}s`);
+  if (def.cooldown) parts.push(`冷却${def.cooldown}s`);
   return {
     line1: parts.join(' · '),
     line2: `★ ${getShopInspectorDesc(itemId, tier)}`,
@@ -568,15 +568,15 @@ function buildBagInspectorSummary(item, stats) {
   const def = getItemDef(item.itemId);
   const parts = [`${def.name}${'★'.repeat(item.tier)}`];
   if (stats?.damage) {
-    parts.push(`伤${stats.damage}`);
-    parts.push(`暴${Math.round((stats.critChance || 0) * 100)}%`);
+    parts.push(`伤害${stats.damage}`);
+    parts.push(`暴击${Math.round((stats.critChance || 0) * 100)}%`);
   }
-  if (stats?.shield) parts.push(`盾${stats.shield}`);
-  if (stats?.poisonStacks) parts.push(`毒${stats.poisonStacks}`);
+  if (stats?.shield) parts.push(`护盾${stats.shield}`);
+  if (stats?.poisonStacks) parts.push(`中毒${stats.poisonStacks}`);
   if (stats?.thorns) parts.push(`反伤${stats.thorns}`);
   if (stats?.effectiveCooldown) {
     const hasted = stats.cdSpeed > 1.001;
-    parts.push(`CD ${stats.effectiveCooldown}s${hasted ? ' 急速' : ''}`);
+    parts.push(`冷却${stats.effectiveCooldown}s${hasted ? '(加速)' : ''}`);
   }
   if (stats?.moneyPouchMode === 'crit_steal') parts.push(`暴击+${stats.critStealGold}G`);
   if (stats?.moneyPouchMode === 'wave_gold') parts.push(`每波+${stats.waveGold}G`);
@@ -618,6 +618,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
   let waveBanner = null; // { title, subtitle, color, timer, maxTimer }
   let toast = null; // { text, color, timer, maxTimer }
   let resetConfirmTimer = 0;
+  let unlockSkipConfirmTimer = 0;
   let sellConfirmInstanceId = null;
   let sellConfirmTimer = 0;
   let initialized = false;
@@ -791,6 +792,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     screenFlash = { alpha: 0, color: '#facc15', isCrit: false };
     waveBanner = null;
     resetConfirmTimer = 0;
+    unlockSkipConfirmTimer = 0;
     clearSellConfirm();
     storage?.clearRun();
     persistState();
@@ -970,12 +972,12 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         spawnBurst(pos.x, pos.y - 6, '#c084fc', evt.doubled ? 10 : 6, 0.85);
         audio?.play('thorns');
       } else if (evt.type === 'gold_steal') {
-        pushFloat(266, FLOAT_ZONE_BOUNDS.minY + 4, `偷金 +${evt.amount}G`, '#fbbf24', 13, 'enemy', {
+        pushFloat(266, FLOAT_ZONE_BOUNDS.minY + 4, `暴击赏金 +${evt.amount}G`, '#fbbf24', 13, 'enemy', {
           category: 'gold',
           priority: 2,
           mergeKey: 'gold_steal',
           mergeValue: evt.amount,
-          formatMerged: (v) => `偷金 +${v}G`,
+          formatMerged: (v) => `暴击赏金 +${v}G`,
         });
         audio?.play('sell');
       } else if (evt.type === 'enemy_attack') {
@@ -1179,6 +1181,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         })),
         sellConfirmInstanceId,
         isUnlockStage: hasPendingUnlockStage(),
+        unlockSkipConfirmPending: unlockSkipConfirmTimer > 0,
         shopLocked: game.shop.locked,
         isDragging: Boolean(drag && drag.moved),
         hasSnapBack: Boolean(snapBack),
@@ -1205,6 +1208,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       }
       if (resetConfirmTimer > 0) {
         resetConfirmTimer = Math.max(0, resetConfirmTimer - dt);
+      }
+      if (unlockSkipConfirmTimer > 0) {
+        unlockSkipConfirmTimer = Math.max(0, unlockSkipConfirmTimer - dt);
       }
       if (sellConfirmTimer > 0) {
         sellConfirmTimer = Math.max(0, sellConfirmTimer - dt);
@@ -1307,7 +1313,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             audio?.play('relic');
             haptics?.trigger('relic');
             persistState();
-            showToast(`已获得强化：${relic.name}`, relic.color);
+            showToast(`获得遗物：${relic.name}`, relic.color);
             return;
           }
         }
@@ -1328,6 +1334,14 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           return;
         }
         return;
+      }
+
+      // Clear transient confirmation states whenever clicking elsewhere
+      if (!pointInRect(point.x, point.y, hitAreas.resetHudBtn)) {
+        resetConfirmTimer = 0;
+      }
+      if (!pointInRect(point.x, point.y, hitAreas.battleBtn)) {
+        unlockSkipConfirmTimer = 0;
       }
 
       // Top HUD buttons (active during PREP and COMBAT)
@@ -1351,7 +1365,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           resetRun();
         } else {
           resetConfirmTimer = 3.0;
-          showToast('再次点击 ↺ 确认重置本局进度', '#fbbf24', 2.6);
+          showToast('再次点击 ↺ 重开本局（将清空当前进度）', '#fbbf24', 2.6);
         }
         return;
       }
@@ -1407,7 +1421,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const offer = game.shop.slots[selectedShopSlot];
         if (game.gold < offer.cost) {
           audio?.play('click');
-          showToast(`金币不足（需要 ${offer.cost}G）`, '#f87171');
+          showToast(`金币不足（还差 ${offer.cost - game.gold}G）`, '#f87171');
           return;
         }
         const res = quickBuyShopItem(game, selectedShopSlot);
@@ -1446,6 +1460,20 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       if (pointInRect(point.x, point.y, hitAreas.rotateBtn)) {
         if (canRotateCurrentTarget()) {
           tryRotateSelectedOrDragged();
+        } else {
+          audio?.play('click');
+          haptics?.trigger('tap');
+          const hasSelectedBag =
+            selectedInstanceId !== null &&
+            game.grid.items.some((it) => it.instanceId === selectedInstanceId);
+          const hasSelectedShop =
+            selectedShopSlot !== null &&
+            Boolean(game.shop.slots[selectedShopSlot] && !game.shop.slots[selectedShopSlot].sold);
+          if (!hasSelectedBag && !hasSelectedShop) {
+            showToast('请先选中长条形装备（如巨剑、木盾）再旋转', '#94a3b8');
+          } else {
+            showToast('正方形装备无需旋转', '#94a3b8');
+          }
         }
         return;
       }
@@ -1454,6 +1482,18 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           showToast('背包为空，请先放入至少 1 件装备', '#f87171');
           return;
         }
+        if (hasPendingUnlockStage() && unlockSkipConfirmTimer <= 0) {
+          unlockSkipConfirmTimer = 3.0;
+          audio?.play('click');
+          haptics?.trigger('tap');
+          showToast(
+            `还有 ${game.pendingUnlocks} 格可免费扩建！点击绿色 + 格，或再次点开战直接出发`,
+            '#4ade80',
+            2.4
+          );
+          return;
+        }
+        unlockSkipConfirmTimer = 0;
         selectedInstanceId = null;
         selectedShopSlot = null;
         selectedShopRotated = false;
@@ -1474,16 +1514,25 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (!offer || offer.sold) continue;
         if (pointInRect(point.x, point.y, hitAreas.shopCards[i])) {
           const sameSlot = selectedShopSlot === i;
-          selectedShopSlot = i;
-          if (!sameSlot) {
-            selectedShopRotated = false;
-          }
           selectedInstanceId = null;
           clearSellConfirm();
           if (game.gold < offer.cost) {
             audio?.play('click');
-            showToast(`金币不足（需要 ${offer.cost}G）`, '#f87171');
+            haptics?.trigger('tap');
+            if (sameSlot) {
+              selectedShopSlot = null;
+              selectedShopRotated = false;
+              showToast(`金币不足（还差 ${offer.cost - game.gold}G）`, '#f87171');
+            } else {
+              selectedShopSlot = i;
+              selectedShopRotated = false;
+              toast = null;
+            }
             return;
+          }
+          selectedShopSlot = i;
+          if (!sameSlot) {
+            selectedShopRotated = false;
           }
           toast = null;
           const cardRect = hitAreas.shopCards[i];
@@ -1493,6 +1542,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             itemId: offer.itemId,
             tier: offer.tier,
             rotated: sameSlot ? selectedShopRotated : false,
+            wasAlreadySelected: sameSlot,
             x: point.x,
             y: point.y,
             rawX: point.x,
@@ -1513,6 +1563,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       const gridRow = Math.floor((point.y - GRID_Y) / CELL_SIZE);
       if (gridRow >= 0 && gridRow < GRID_SIZE && gridCol >= 0 && gridCol < GRID_SIZE) {
         if (hasPendingUnlockStage() && canUnlockCell(game.grid, gridRow, gridCol)) {
+          unlockSkipConfirmTimer = 0;
           const res = unlockGridCell(game, gridRow, gridCol);
           if (res.ok) {
             audio?.play('unlock');
@@ -1528,6 +1579,17 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
               res.remaining > 0 ? `扩建成功！还剩 ${res.remaining} 格` : '本波扩建完成！',
               '#4ade80'
             );
+          }
+          return;
+        }
+
+        if (!game.grid.unlocked[gridRow][gridCol]) {
+          audio?.play('click');
+          haptics?.trigger('tap');
+          if (hasPendingUnlockStage()) {
+            showToast('请点击与已解锁区相邻的绿色 + 格扩建', '#4ade80');
+          } else {
+            showToast('第 2 / 4 / 6 / 8 波通关后可免费扩建背包', '#94a3b8');
           }
           return;
         }
@@ -1552,7 +1614,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           ) {
             if (game.gold < activeOffer.cost) {
               audio?.play('click');
-              showToast(`金币不足（需要 ${activeOffer.cost}G）`, '#f87171');
+              showToast(`金币不足（还差 ${activeOffer.cost - game.gold}G）`, '#f87171');
               return;
             }
             const res = buyAndPlaceShopItem(
@@ -1570,7 +1632,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           if (!item && game.grid.unlocked[gridRow][gridCol]) {
             if (game.gold < activeOffer.cost) {
               audio?.play('click');
-              showToast(`金币不足（需要 ${activeOffer.cost}G）`, '#f87171');
+              showToast(`金币不足（还差 ${activeOffer.cost - game.gold}G）`, '#f87171');
               return;
             }
             const res = tryBuyShopItemAtCell(game, selectedShopSlot, gridRow, gridCol, selectedShopRotated);
@@ -1585,7 +1647,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
 
         if (item) {
-          if (selectedInstanceId !== item.instanceId) {
+          const wasAlreadySelected = selectedInstanceId === item.instanceId;
+          const wasSellConfirming =
+            sellConfirmInstanceId === item.instanceId && sellConfirmTimer > 0;
+          if (!wasAlreadySelected) {
             clearSellConfirm();
           }
           selectedInstanceId = item.instanceId;
@@ -1599,6 +1664,8 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             itemId: item.itemId,
             tier: item.tier,
             rotated: item.rotated,
+            wasAlreadySelected,
+            wasSellConfirming,
             x: point.x,
             y: point.y,
             rawX: point.x,
@@ -1639,9 +1706,14 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       const activeDrag = drag;
       drag = null;
 
-      // Tapping a bag item without dragging keeps it selected & plays subtle click
+      // Tapping a bag item without dragging: first tap selects; second tap (if not confirming sell) deselects
       if (activeDrag.source === 'bag' && !activeDrag.moved) {
-        selectedInstanceId = activeDrag.instanceId;
+        if (activeDrag.wasAlreadySelected && !activeDrag.wasSellConfirming) {
+          selectedInstanceId = null;
+          clearSellConfirm();
+        } else {
+          selectedInstanceId = activeDrag.instanceId;
+        }
         selectedShopSlot = null;
         selectedShopRotated = false;
         toast = null;
@@ -1650,8 +1722,28 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         return;
       }
 
-      // Tapping a shop card without dragging keeps it selected for stat inspection
+      // Tapping a shop card without dragging: first tap selects; second tap quick-buys/merges (or deselects if unaffordable)
       if (activeDrag.source === 'shop' && !activeDrag.moved) {
+        if (activeDrag.wasAlreadySelected) {
+          const offer = game.shop.slots[activeDrag.slotIndex];
+          if (offer && !offer.sold) {
+            if (game.gold >= offer.cost) {
+              const res = quickBuyShopItem(game, activeDrag.slotIndex);
+              if (res.ok) {
+                handlePurchaseSuccess(res);
+              } else {
+                audio?.play('click');
+                showToast('背包空间不足，请先扩格或出售装备', '#f87171');
+              }
+            } else {
+              selectedShopSlot = null;
+              selectedShopRotated = false;
+              audio?.play('click');
+              showToast(`金币不足（还差 ${offer.cost - game.gold}G）`, '#f87171');
+            }
+          }
+          return;
+        }
         selectedShopSlot = activeDrag.slotIndex;
         selectedInstanceId = null;
         toast = null;
@@ -1665,9 +1757,22 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         activeDrag.source === 'bag' &&
         pointInRect(point.x, point.y, hitAreas.recycleZone)
       ) {
+        if (activeDrag.tier >= 2) {
+          selectedInstanceId = activeDrag.instanceId;
+          selectedShopSlot = null;
+          selectedShopRotated = false;
+          sellConfirmInstanceId = activeDrag.instanceId;
+          sellConfirmTimer = 3.0;
+          toast = null;
+          triggerSnapBack({ ...activeDrag, x: point.x, y: point.y });
+          audio?.play('click');
+          haptics?.trigger('tap');
+          return;
+        }
         const res = sellBagItem(game, activeDrag.instanceId);
         if (res.ok) {
           selectedInstanceId = null;
+          clearSellConfirm();
           audio?.play('sell');
           haptics?.trigger('sell');
           persistState();
@@ -1695,7 +1800,6 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           }
         } else {
           triggerSnapBack({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
-          showToast('已取消购买 · 可点空格放入或点「一键购买」', '#94a3b8');
         }
       } else if (activeDrag.source === 'bag') {
         if (evalRes.status === 'valid' || evalRes.status === 'merge' || evalRes.status === 'swap') {
@@ -2241,7 +2345,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         drawButton(
           ctx,
           hitAreas.inlineQuickBuyBtn,
-          mergeCount > 0 ? '一键升阶' : '一键购买',
+          !affordable ? '金币不足' : mergeCount > 0 ? '一键升阶' : '一键购买',
           {
             bg: !affordable ? THEME.ironPanel : mergeCount > 0 ? THEME.moltenTop : THEME.emeraldForgeTop,
             bgEnd: !affordable ? THEME.ironPanelDark : mergeCount > 0 ? THEME.moltenBot : THEME.emeraldForgeBot,
@@ -2290,9 +2394,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillStyle = THEME.goldTier;
-        drawFittedText(ctx, '点选商店卡一键买 / 点亮格放入 · 支持拖拽换位', w / 2, 223, w - 40, 11.5, 9, '700');
+        drawFittedText(ctx, '点商店装备购买或拖入背包，两件相同可合成升阶', w / 2, 223, w - 40, 11.5, 9, '700');
         ctx.fillStyle = '#94A3B8';
-        drawFittedText(ctx, '同阶叠放 2合1 升阶 · 胜后点 + 格扩建背包', w / 2, 241, w - 40, 10.5, 9, '500');
+        drawFittedText(ctx, '相邻摆放可触发连携增益，备战完毕点击下方开战', w / 2, 241, w - 40, 10.5, 9, '500');
       } else if (shopHasMergeable) {
         drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
           fill: 'rgba(42, 28, 12, 0.56)',
@@ -2301,7 +2405,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.fillStyle = THEME.goldTier;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, '✦ 商店有可 2合1 升阶装备 · 点选后一键升阶或拖入', w / 2, 239, w - 40, 11, 9, '700');
+        drawFittedText(ctx, '✦ 商店有可合成升阶装备 · 点选后一键升阶或拖入', w / 2, 239, w - 40, 11, 9, '700');
       } else {
         drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
           fill: 'rgba(18, 22, 33, 0.72)',
@@ -2311,7 +2415,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const synLabel = activeSynergy.links.length > 0 ? `已激活连携 ×${activeSynergy.links.length} · ` : '';
-        drawFittedText(ctx, `${synLabel}点选买/放或拖拽换位 · 拖至底部半价回收`, w / 2, 239, w - 40, 11, 9, '600');
+        drawFittedText(ctx, `${synLabel}点选查看或拖拽换位 · 拖至下方可出售`, w / 2, 239, w - 40, 11, 9, '600');
       }
 
       // 4. Full-Width Aligned 5x5 Backpack Stage (y: 263..544)
@@ -2976,7 +3080,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             ctx.fillStyle = canMerge ? '#FEF3C7' : '#E0F2FE';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            drawFittedText(ctx, canMerge ? '点/拖金框升阶' : '点格/拖入购买', card.x + card.w / 2, card.y + 115, card.w - 30, 10, 8, '700');
+            drawFittedText(ctx, canMerge ? '再点升阶 / 拖入' : '再点购买 / 拖入', card.x + card.w / 2, card.y + 115, card.w - 30, 10, 8, '700');
           } else {
             ctx.fillStyle = '#94A3B8';
             ctx.font = font(10, '500');
@@ -3070,27 +3174,27 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         // 4 Symmetrical Metric Columns (no clunky blue-gray boxes!)
         const cols = [
           {
-            label: '总伤 / DPS',
+            label: '总伤 / 秒伤',
             primary: `${game.combat.totalDamageDealt}`,
             sub: `${dps}/s`,
             color: '#F8FAFC',
           },
           {
-            label: '暴击 / 偷金',
-            primary: `${st.critCount || 0}次`,
+            label: '暴击 / 赏金',
+            primary: `${st.critCount || 0} 次`,
             sub: `+${game.combat.goldStolen}G`,
             color: THEME.goldTier,
           },
           {
             label: '护盾 / 承伤',
-            primary: `盾${st.shieldGained || 0}`,
-            sub: `伤${st.damageTaken || 0}`,
+            primary: `护盾 ${st.shieldGained || 0}`,
+            sub: `承伤 ${st.damageTaken || 0}`,
             color: '#7DD3FC',
           },
           {
             label: '毒素 / 反伤',
-            primary: `毒${st.poisonDamage || 0}`,
-            sub: `反${(st.thornsDamage || 0) + (st.counterDamage || 0)}`,
+            primary: `毒伤 ${st.poisonDamage || 0}`,
+            sub: `反伤 ${(st.thornsDamage || 0) + (st.counterDamage || 0)}`,
             color: '#C4B5FD',
           },
         ];
@@ -3129,7 +3233,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
           ctx.font = font(11, '500');
           ctx.textAlign = 'center';
-          ctx.fillText('通关第 3 / 6 / 9 波后解锁永久肉鸽遗物', w / 2, 732);
+          ctx.fillText('通关第 3 / 6 / 9 波后解锁永久遗物', w / 2, 732);
         } else {
           const shown = game.ownedRelics.slice(0, 4);
           const itemW = Math.min(110, (w - 52) / shown.length);
@@ -3311,7 +3415,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           ctx.textBaseline = 'middle';
           drawFittedText(
             ctx,
-            `松手立即回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
+            drag.tier >= 2
+              ? `松手进入出售确认「${dragDef.name}${'★'.repeat(drag.tier)}」`
+              : `松手立即回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
             w / 2,
             banner.y + 17,
             banner.w - 20,
@@ -3399,7 +3505,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.font = font(20, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText('肉鸽强化 · 三选一', w / 2, 144);
+        ctx.fillText('战利品遗物 · 三选一', w / 2, 144);
 
         ctx.fillStyle = '#94A3B8';
         ctx.font = font(12, '600');
@@ -3506,9 +3612,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         // Structured 2x2 obsidian stat cards
         const endStats = [
           { label: '历史最高纪录', value: `第 ${Math.max(profile.bestWave, game.wave)} 波`, color: THEME.goldTier },
-          { label: '装备 / 肉鸽强化', value: `${game.grid.items.length} 件 · ${game.ownedRelics.length} 项`, color: '#7DD3FC' },
+          { label: '装备 / 遗物', value: `${game.grid.items.length} 件 · ${game.ownedRelics.length} 项`, color: '#7DD3FC' },
           { label: '本局累计输出', value: `${game.runStats?.totalDamage || 0}`, color: '#F8FAFC' },
-          { label: '暴击 / 升阶 / 金币', value: `${game.runStats?.totalCrits || 0}暴 · ${game.runStats?.totalMerges || 0}合 · ${game.gold}G`, color: '#C4B5FD' },
+          { label: '暴击 / 升阶 / 金币', value: `${game.runStats?.totalCrits || 0} 暴击 · ${game.runStats?.totalMerges || 0} 升阶 · ${game.gold}G`, color: '#C4B5FD' },
         ];
         endStats.forEach((st, idx) => {
           const col = idx % 2;
@@ -3541,7 +3647,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           topHighlight: 'rgba(229, 184, 91, 0.42)',
           glow: 'rgba(15, 76, 58, 0.45)',
         });
-        drawButton(ctx, hitAreas.endFeedBtn, '返回 Feed 试玩', {
+        drawButton(ctx, hitAreas.endFeedBtn, '返回首页试玩', {
           bg: THEME.ironPanel,
           bgEnd: THEME.ironPanelDark,
           border: 'rgba(148, 163, 184, 0.22)',

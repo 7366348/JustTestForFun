@@ -31,7 +31,7 @@ const FEED_WHETSTONE_CRIT_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.critB
 export const FEED_COMBO_HITS = [
   { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 92, fy: 462, minY: 446, life: 0.62, angle: -0.58, flip: 1, hitStop: 0.045 },
   { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 214, fy: 476, minY: 460, life: 0.54, angle: 0.62, flip: -1, hitStop: 0.048 },
-  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 96, fy: 550, minY: 534, life: 0.68, angle: -0.35, flip: 1, hitStop: 0.055 },
+  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 致命暴击!', fx: 96, fy: 550, minY: 534, life: 0.68, angle: -0.35, flip: 1, hitStop: 0.055 },
   { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
 
@@ -743,7 +743,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       ctx.fillStyle = THEME.goldTier;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, '背包流 Roguelike · 试玩体验', pillX + pillW / 2, 42, pillW - 18, 11, 9, '700');
+      drawFittedText(ctx, '背包策略 · 即点试玩', pillX + pillW / 2, 42, pillW - 18, 11, 9, '700');
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
@@ -1064,7 +1064,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.font = font(10, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('待嵌入', layout.whetstoneCard.x + layout.whetstoneCard.w - 37, layout.whetstoneCard.y + 23.5);
+        ctx.fillText('可放入', layout.whetstoneCard.x + layout.whetstoneCard.w - 37, layout.whetstoneCard.y + 23.5);
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
@@ -1080,7 +1080,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           '600'
         );
         ctx.fillStyle = '#94A3B8';
-        drawFittedText(ctx, '放入中格同时激活左右两把 ★★★ 短剑', textX, layout.whetstoneCard.y + 68, textMaxW, 10.5, 9, '500');
+        drawFittedText(ctx, '放入中格，同时激活左右双剑连携', textX, layout.whetstoneCard.y + 68, textMaxW, 10.5, 9, '500');
       } else {
         // Sleek Dynamic Resonance & Damage Ticker Strip
         const stripX = layout.whetstoneCard.x;
@@ -1296,7 +1296,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
 
         ctx.shadowBlur = 0;
         ctx.fillStyle = '#6EE7B7';
-        drawFittedText(ctx, `4 连击暴击 · 总伤 ${state.totalDamage}（溢出秒杀）`, 0, 31, 240, 11.5, 9.5, '700');
+        drawFittedText(ctx, `4 段连斩 · 总伤 ${state.totalDamage}`, 0, 31, 240, 11.5, 9.5, '700');
         ctx.restore();
       }
 
@@ -1445,7 +1445,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       // Bottom CTA Area: Shimmering Molten Forged CTA (Idle) / Side-by-Side 88x88 Replay + Emerald-Gold CTA (Victory)
       if (state.phase === 'idle') {
         const pulse = 0.75 + 0.25 * Math.sin(state.time * 3.8);
-        drawButton(ctx, layout.primaryBtn, '放入强化并开战', {
+        drawButton(ctx, layout.primaryBtn, '放入磨刀石并开战', {
           bg: THEME.moltenTop,
           bgEnd: THEME.moltenBot,
           border: THEME.gold,
@@ -1458,7 +1458,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           topHighlight: 'rgba(255, 231, 184, 0.56)',
           shimmerTime: state.time,
           leftIcon: 'crossed_swords',
-          subLabel: '一键连携暴击 · 4 段重斩秒杀猩红魔龙',
+          subLabel: '激活双剑连携 · 4 段重斩斩杀魔龙',
         });
       } else if (state.phase === 'victory') {
         // Left 88x88 forged iron Replay button (vector refresh icon + label)
@@ -1508,11 +1508,11 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.textBaseline = 'middle';
         const bottomStatusText =
           state.phase === 'flying'
-            ? '暴击磨刀石嵌入中…'
+            ? '暴击磨刀石放入中…'
             : state.phase === 'synergy'
-            ? '双剑金光共鸣充能中…'
+            ? '双剑共鸣充能中…'
             : state.phase === 'shatter'
-            ? '猩红魔龙崩碎消散中…'
+            ? '猩红魔龙溃散中…'
             : state.comboCount > 0
             ? `连携重斩爆发中 · COMBO ×${state.comboCount}`
             : '双剑连携爆发启动！';
@@ -1542,7 +1542,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, '嵌入暴击磨刀石 · 激活双剑共鸣与 4 段重斩', cx, 752, layout.contentW, 11, 9.5, '500');
+      drawFittedText(ctx, '放入暴击磨刀石，体验双剑 4 段连携暴击', cx, 752, layout.contentW, 11, 9.5, '500');
 
       ctx.restore();
     },

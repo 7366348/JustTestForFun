@@ -16,7 +16,7 @@ export const RELICS = [
     name: '时之齿轮',
     tag: '急速·冷却',
     glyph: '⏳',
-    desc: '所有装备冷却速度 +20%',
+    desc: '所有装备触发加速 +20%',
     color: '#22d3ee',
     apply(mods) {
       mods.hasteBonus += 0.2;
@@ -27,7 +27,7 @@ export const RELICS = [
     name: '钢铁壁垒',
     tag: '护盾·防御',
     glyph: '🛡',
-    desc: '所有护盾获取 +30%，开战获得 15 护盾',
+    desc: '护盾效果 +30%，开战自带 15 点护盾',
     color: '#38bdf8',
     apply(mods) {
       mods.shieldBonus += 0.3;
@@ -63,7 +63,7 @@ export const RELICS = [
     name: '生命圣杯',
     tag: '续航·生命',
     glyph: '♥',
-    desc: '最大生命 +20 并回 20 血，每波胜回 8 血',
+    desc: '生命上限 +20 并回复 20，每波胜利回 8 血',
     color: '#f43f5e',
     apply(mods, state) {
       mods.waveHeal += 8;
@@ -92,7 +92,7 @@ export const RELICS = [
     name: '狂战士印记',
     tag: '爆发·暴伤',
     glyph: '🔥',
-    desc: '暴击伤害 1.75×→2.25×，全武器暴击 +8%',
+    desc: '暴击伤害提升至 225%，全武器暴击率 +8%',
     color: '#fb923c',
     apply(mods) {
       mods.critMultiplier += 0.5;

@@ -69,10 +69,14 @@ test('Round 11 #2: Active shop tap, bag tap, successful rotation, and drag immed
   sceneA.onPointerDown({ x: card0.x + 20, y: card0.y + 30 });
   assert.equal(sceneA.getStateSnapshot().toastText, null, 'Tapping affordable shop card must clear info toast immediately');
 
-  // Case B: Tapping unaffordable shop card still displays insufficient gold error toast
+  // Case B: First tap on unaffordable shop card selects it cleanly (toastText === null); clicking quick-buy shows 金币不足
   const card1 = layout.shopCards[1];
   sceneA.onPointerDown({ x: card1.x + 20, y: card1.y + 30 });
-  assert.ok(sceneA.getStateSnapshot().toastText?.includes('金币不足'), 'Unaffordable shop tap must preserve error toast');
+  assert.equal(sceneA.getStateSnapshot().selectedShopSlot, 1, 'First tap on unaffordable shop card must select it for inspection');
+  assert.equal(sceneA.getStateSnapshot().toastText, null, 'First tap on unaffordable shop card must not block inspector with red toast');
+  const qBtn = layout.inlineQuickBuyBtn;
+  sceneA.onPointerDown({ x: qBtn.x + qBtn.w / 2, y: qBtn.y + qBtn.h / 2 });
+  assert.ok(sceneA.getStateSnapshot().toastText?.includes('金币不足'), 'Clicking disabled quick-buy button must show insufficient gold error toast');
 
   // Case C: Tapping bag item immediately clears restore toast
   const sceneB = createDetailScene({ switchScene: () => {}, storage });
@@ -105,8 +109,8 @@ test('Round 11 #4: Relic descriptions avoid orphan line wraps and no relic uses 
   const berserk = RELICS.find((r) => r.id === 'berserk_crit');
   const compass = RELICS.find((r) => r.id === 'golden_compass');
 
-  assert.equal(chalice.desc, '最大生命 +20 并回 20 血，每波胜回 8 血');
-  assert.equal(berserk.desc, '暴击伤害 1.75×→2.25×，全武器暴击 +8%');
+  assert.equal(chalice.desc, '生命上限 +20 并回复 20，每波胜利回 8 血');
+  assert.equal(berserk.desc, '暴击伤害提升至 225%，全武器暴击率 +8%');
   assert.notEqual(compass.glyph, '¥', 'golden_compass must not use ¥ fallback glyph');
 
   for (const relic of RELICS) {

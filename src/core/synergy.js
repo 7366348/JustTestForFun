@@ -206,7 +206,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
           const nDef = getItemDef(neighbor.itemId);
           const hBonus = getTierValue(nDef.hasteBonus, neighbor.tier);
           hasteBonus += hBonus;
-          synergyTags.push(`沙漏 冷却+${Math.round(hBonus * 100)}%`);
+          synergyTags.push(`沙漏 加速+${Math.round(hBonus * 100)}%`);
           links.push({
             fromId: neighbor.instanceId,
             toId: item.instanceId,
@@ -226,20 +226,20 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
       if (adjWeapons.length > 0) {
         moneyPouchMode = 'crit_steal';
         critStealGold = getTierValue(def.critStealGold, item.tier);
-        synergyTags.push(`邻武器 暴击偷+${critStealGold}G`);
+        synergyTags.push(`邻接武器 暴击+${critStealGold}G`);
         for (const w of adjWeapons) {
           links.push({
             fromId: item.instanceId,
             toId: w.instanceId,
             type: 'money_crit',
             color: '#fbbf24',
-            label: '偷金',
+            label: '赏金',
           });
         }
       } else {
         moneyPouchMode = 'wave_gold';
         waveGold = getTierValue(def.waveGold, item.tier);
-        synergyTags.push(`独立 每波+${waveGold}G`);
+        synergyTags.push(`独立生效 每波+${waveGold}G`);
       }
     }
 
@@ -303,7 +303,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
     if (toStats) toStats.synergyCount += 1;
 
     if (link.type === 'money_crit' && fromStats && toStats) {
-      pushExtraTag(link.toId, `钱袋 暴击偷+${fromStats.critStealGold}G`);
+      pushExtraTag(link.toId, `钱袋 暴击+${fromStats.critStealGold}G`);
     } else if (
       fromStats &&
       (link.type === 'whetstone' ||
