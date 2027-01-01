@@ -318,8 +318,8 @@ test('Round 5: High-detail 220x180 Crimson Dragon Boss SVG, VFX helpers, Feed 4-
   const feedLayout = getFeedLayout();
   assert.ok(feedLayout.primaryBtn.w >= 88 && feedLayout.primaryBtn.h >= 88, 'Feed primaryBtn >= 88x88');
   assert.ok(feedLayout.detailBtn.w >= 88 && feedLayout.detailBtn.h >= 88, 'Feed victory detailBtn >= 88x88');
-  assert.ok(feedLayout.resetBtn.w >= 44 && feedLayout.resetBtn.h >= 44, 'Feed resetBtn >= 44x44');
-  assert.ok(feedLayout.resetBtn.y - (feedLayout.detailBtn.y + feedLayout.detailBtn.h) >= 8, 'Feed detailBtn & resetBtn gap >= 8px');
+  assert.ok(feedLayout.resetBtn.w >= 88 && feedLayout.resetBtn.h >= 88, 'Feed resetBtn >= 88x88');
+  assert.ok(feedLayout.detailBtn.x - (feedLayout.resetBtn.x + feedLayout.resetBtn.w) >= 8, 'Feed resetBtn & detailBtn gap >= 8px');
   assert.equal(FEED_COMBO_HITS.length, 4, 'Feed showcase should have 4 escalating hits');
 
   const playedSfx = [];

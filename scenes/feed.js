@@ -9,6 +9,7 @@ import {
   drawObsidianPanel,
   drawStitchedLeatherCell,
   drawVectorCrown,
+  drawVectorRefresh,
   drawVectorSpeaker,
   fillRoundRect,
   font,
@@ -20,41 +21,72 @@ import { drawEnemyAvatar, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
 
 export const FEED_COMBO_HITS = [
-  { t: 0.06, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 108, fy: 454, angle: -0.58, flip: 1, hitStop: 0.045 },
-  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 278, fy: 468, angle: 0.62, flip: -1, hitStop: 0.048 },
-  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 112, fy: 504, angle: -0.35, flip: 1, hitStop: 0.055 },
-  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 195, fy: 448, angle: 0.22, flip: -1, hitStop: 0.065, finisher: true },
+  { t: 0.06, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 92, fy: 468, angle: -0.58, flip: 1, hitStop: 0.045 },
+  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 242, fy: 482, angle: 0.62, flip: -1, hitStop: 0.048 },
+  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 96, fy: 518, angle: -0.35, flip: 1, hitStop: 0.055 },
+  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 462, angle: 0.22, flip: -1, hitStop: 0.065, finisher: true },
 ];
 
 export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
   const w = viewport.logicalWidth;
-  const cellSize = 62;
+  const h = viewport.logicalHeight;
+
+  // Reserve >= 64px on right for Douyin Feed interaction bar (avatar/like/comment/favorite/share)
+  const safeLeft = 16;
+  const rightSafeReserve = 66;
+  const contentX = safeLeft;
+  const contentW = w - safeLeft - rightSafeReserve; // 308 on 390px logical width -> x: 16..324
+  const contentCenterX = Math.round(contentX + contentW / 2); // 170
+
+  const cellSize = 60;
   const gridW = cellSize * 3;
-  const gridX = Math.round((w - gridW) / 2);
-  const gridY = 102;
+  const gridX = Math.round(contentCenterX - gridW / 2);
+  const gridY = 104;
 
-  const cardW = 318;
-  const cardX = Math.round((w - cardW) / 2);
-  const cardY = 308;
-  const cardH = 74;
+  const centerSlot = {
+    x: gridX + cellSize,
+    y: gridY + cellSize,
+    w: cellSize,
+    h: cellSize,
+  };
+  const centerHitSize = 88;
+  const centerSlotHit = {
+    x: Math.round(centerSlot.x + centerSlot.w / 2 - centerHitSize / 2),
+    y: Math.round(centerSlot.y + centerSlot.h / 2 - centerHitSize / 2),
+    w: centerHitSize,
+    h: centerHitSize,
+  };
 
-  const bossCardW = 342;
-  const bossCardX = Math.round((w - bossCardW) / 2);
-  const bossCardY = 392;
-  const bossCardH = 222;
+  const cardW = contentW;
+  const cardX = contentX;
+  const cardY = 304;
+  const cardH = 88;
+
+  const bossCardW = contentW;
+  const bossCardX = contentX;
+  const bossCardY = 402;
+  const bossCardH = 218;
+
+  const ctaY = 632;
+  const ctaH = 88;
+  const victoryGap = 10;
+  const resetW = 88;
+  const detailW = contentW - resetW - victoryGap;
 
   return {
+    contentX,
+    contentW,
+    contentCenterX,
+    rightSafeReserve,
+    safeContentRect: { x: contentX, y: 0, w: contentW, h },
     gridX,
     gridY,
     cellSize,
-    muteBtn: { x: 14, y: 24, w: 44, h: 44 },
-    muteHit: { x: 10, y: 24, w: 52, h: 44 },
-    centerSlot: {
-      x: gridX + cellSize,
-      y: gridY + cellSize,
-      w: cellSize,
-      h: cellSize,
-    },
+    muteBtn: { x: contentX, y: 20, w: 44, h: 44 },
+    // Expanded >= 88x88 top-left tap hot-zone while keeping visual speaker icon compact
+    muteHit: { x: 4, y: 6, w: 88, h: 88 },
+    centerSlot,
+    centerSlotHit,
     leftSword: {
       x: gridX,
       y: gridY + cellSize,
@@ -69,11 +101,11 @@ export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalH
     },
     whetstoneCard: { x: cardX, y: cardY, w: cardW, h: cardH },
     bossCard: { x: bossCardX, y: bossCardY, w: bossCardW, h: bossCardH },
-    bossCenter: { x: Math.round(w / 2), y: bossCardY + 114 },
-    // Douyin Feed single-click hot-zone >= 88x88 logical px, centered inside safe area
-    primaryBtn: { x: 36, y: 626, w: w - 72, h: 88 },
-    detailBtn: { x: 36, y: 626, w: w - 72, h: 88 },
-    resetBtn: { x: 96, y: 724, w: w - 192, h: 46 },
+    bossCenter: { x: contentCenterX, y: bossCardY + 112 },
+    // Douyin Feed single-click hot-zones: every clickable target strictly >= 88x88 logical px
+    primaryBtn: { x: contentX, y: ctaY, w: contentW, h: ctaH },
+    resetBtn: { x: contentX, y: ctaY, w: resetW, h: ctaH },
+    detailBtn: { x: contentX + resetW + victoryGap, y: ctaY, w: detailW, h: ctaH },
   };
 }
 
@@ -151,7 +183,6 @@ export function createFeedScene({ switchScene, audio = null }) {
     swordFlash: [0, 0],
     swordScale: [1, 1],
     whetstonePlaced: false,
-    whetstoneDrag: null, // { x, y, startX, startY, moved }
     buttons: {},
   };
 
@@ -181,7 +212,6 @@ export function createFeedScene({ switchScene, audio = null }) {
     state.swordFlash = [0, 0];
     state.swordScale = [1, 1];
     state.whetstonePlaced = false;
-    state.whetstoneDrag = null;
   }
 
   function spawnRing(x, y, color, maxRadius = 64, lineWidth = 3.2) {
@@ -214,16 +244,11 @@ export function createFeedScene({ switchScene, audio = null }) {
     return getFeedLayout(viewport);
   }
 
-  function triggerFeedShowcase({ instantPlace = false } = {}) {
+  function triggerFeedShowcase() {
     if (state.phase !== 'idle') return;
-    state.whetstoneDrag = null;
-    if (instantPlace) {
-      enterSynergyPhase();
-    } else {
-      state.phase = 'flying';
-      state.phaseTimer = 0;
-      audio?.play('place');
-    }
+    state.phase = 'flying';
+    state.phaseTimer = 0;
+    audio?.play('place');
   }
 
   function enterSynergyPhase() {
@@ -345,8 +370,8 @@ export function createFeedScene({ switchScene, audio = null }) {
       if (state.phase === 'flying') {
         const dur = 0.36;
         const t = Math.min(1, state.phaseTimer / dur);
-        const startX = layout.whetstoneCard.x + 42;
-        const startY = layout.whetstoneCard.y + 37;
+        const startX = layout.whetstoneCard.x + 40;
+        const startY = layout.whetstoneCard.y + 44;
         const endX = layout.centerSlot.x + layout.cellSize / 2;
         const endY = layout.centerSlot.y + layout.cellSize / 2;
         const ctrlX = startX - 42;
@@ -492,19 +517,10 @@ export function createFeedScene({ switchScene, audio = null }) {
         return;
       }
       if (state.phase === 'idle') {
-        if (pointInRect(point.x, point.y, state.buttons.whetstoneCard)) {
-          state.whetstoneDrag = {
-            x: point.x,
-            y: point.y,
-            startX: point.x,
-            startY: point.y,
-            moved: false,
-          };
-          return;
-        }
         if (
           pointInRect(point.x, point.y, state.buttons.primaryBtn) ||
-          pointInRect(point.x, point.y, state.buttons.centerSlot)
+          pointInRect(point.x, point.y, state.buttons.whetstoneCard) ||
+          pointInRect(point.x, point.y, state.buttons.centerSlotHit)
         ) {
           triggerFeedShowcase();
           return;
@@ -523,47 +539,16 @@ export function createFeedScene({ switchScene, audio = null }) {
       }
     },
 
-    onPointerMove(point) {
-      if (!state.whetstoneDrag || state.phase !== 'idle') return;
-      state.whetstoneDrag.x = point.x;
-      state.whetstoneDrag.y = point.y;
-      if (!state.whetstoneDrag.moved && Math.hypot(point.x - state.whetstoneDrag.startX, point.y - state.whetstoneDrag.startY) >= 8) {
-        state.whetstoneDrag.moved = true;
-      }
-    },
-
-    onPointerUp(point) {
-      if (!state.whetstoneDrag || state.phase !== 'idle') return;
-      const drag = state.whetstoneDrag;
-      state.whetstoneDrag = null;
-      if (!drag.moved) {
-        // Simple tap on Whetstone card triggers the showcase smoothly
-        triggerFeedShowcase();
-        return;
-      }
-      // Dropped near the 3x3 backpack center slot -> instant slam-in resonance!
-      const cs = state.buttons.centerSlot;
-      const expandedCenter = cs
-        ? { x: cs.x - 36, y: cs.y - 36, w: cs.w + 72, h: cs.h + 72 }
-        : null;
-      if (pointInRect(point.x, point.y, expandedCenter)) {
-        triggerFeedShowcase({ instantPlace: true });
-      }
-    },
-
-    onPointerCancel() {
-      state.whetstoneDrag = null;
-    },
-
     render(ctx, viewport) {
       const w = viewport.logicalWidth;
       const h = viewport.logicalHeight;
       const layout = getLayout(viewport);
+      const cx = layout.contentCenterX;
       state.buttons = {
         muteHit: layout.muteHit,
         primaryBtn: layout.primaryBtn,
         whetstoneCard: layout.whetstoneCard,
-        centerSlot: layout.centerSlot,
+        centerSlotHit: layout.centerSlotHit,
         detailBtn: layout.detailBtn,
         resetBtn: layout.resetBtn,
       };
@@ -594,23 +579,25 @@ export function createFeedScene({ switchScene, audio = null }) {
         muted ? '#64748B' : '#E2E8F0'
       );
 
-      // Top Subtitle Pill & Hero Headline
-      drawObsidianPanel(ctx, 84, 28, w - 168, 26, 13, {
+      // Top Subtitle Pill & Hero Headline (framed inside left safe zone, clearing right Douyin overlay)
+      const pillX = layout.muteBtn.x + layout.muteBtn.w + 12;
+      const pillW = layout.contentX + layout.contentW - pillX;
+      drawObsidianPanel(ctx, pillX, 29, pillW, 26, 13, {
         fill: 'rgba(18, 22, 33, 0.84)',
         border: 'rgba(229, 184, 91, 0.3)',
       });
       ctx.fillStyle = THEME.goldTier;
-      ctx.font = font(11, '700');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('背包流 Roguelike · 试玩体验', w / 2, 41);
+      drawFittedText(ctx, '背包流 Roguelike · 试玩体验', pillX + pillW / 2, 42, pillW - 18, 11, 9, '700');
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
       ctx.shadowBlur = 6;
       ctx.fillStyle = '#F8FAFC';
-      ctx.font = font(20, '800');
-      ctx.fillText('一格连携，暴击秒杀魔龙', w / 2, 74);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawFittedText(ctx, '一格连携，暴击秒杀魔龙', cx, 77, layout.contentW, 19.5, 14, '800');
       ctx.restore();
 
       // Core Stage: Antique Bronze 3x3 Backpack Container (with micro-shake on Whetstone lock-in)
@@ -744,8 +731,8 @@ export function createFeedScene({ switchScene, audio = null }) {
       ctx.restore();
 
       // Directional flowing golden light motes from Whetstone card -> Center slot during idle
-      if (state.phase === 'idle' && !state.whetstoneDrag) {
-        const startX = layout.whetstoneCard.x + 42;
+      if (state.phase === 'idle') {
+        const startX = layout.whetstoneCard.x + 40;
         const startY = layout.whetstoneCard.y + 6;
         const endX = layout.centerSlot.x + layout.cellSize / 2;
         const endY = layout.centerSlot.y + layout.cellSize + 2;
@@ -765,7 +752,7 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.restore();
       }
 
-      // Mid Strip: Idle Floating Whetstone Card -> Active Resonance / Damage Ticker Strip
+      // Mid Strip: Idle Floating Whetstone Card (>=88px tall) -> Active Resonance / Damage Ticker Strip
       if (!state.whetstonePlaced) {
         drawObsidianPanel(
           ctx,
@@ -806,26 +793,28 @@ export function createFeedScene({ switchScene, audio = null }) {
         const hoverBob = Math.sin(state.time * 3.8) * 2.5;
         const iconBox = {
           x: layout.whetstoneCard.x + 12,
-          y: layout.whetstoneCard.y + 9 + hoverBob,
+          y: layout.whetstoneCard.y + 16 + hoverBob,
           w: 56,
           h: 56,
         };
-        if (state.phase === 'idle' && !(state.whetstoneDrag && state.whetstoneDrag.moved)) {
+        if (state.phase === 'idle') {
           drawPlacedItemTile(ctx, iconBox, 'whetstone', 3, { buffed: true, showName: false, time: state.time });
         }
 
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillStyle = THEME.goldTier;
-        ctx.font = font(14, '800');
-        ctx.fillText('暴击磨刀石 ★★★', layout.whetstoneCard.x + 80, layout.whetstoneCard.y + 12);
+        const textX = layout.whetstoneCard.x + 78;
+        const textMaxW = layout.whetstoneCard.w - 88;
 
-        // Action cue pill top-right
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = THEME.goldTier;
+        drawFittedText(ctx, '暴击磨刀石 ★★★', textX, layout.whetstoneCard.y + 23, textMaxW - 60, 14, 11, '800');
+
+        // Pure in-game mechanism status pill top-right
         fillRoundRect(
           ctx,
-          layout.whetstoneCard.x + layout.whetstoneCard.w - 78,
-          layout.whetstoneCard.y + 10,
-          68,
+          layout.whetstoneCard.x + layout.whetstoneCard.w - 64,
+          layout.whetstoneCard.y + 13,
+          54,
           20,
           10,
           'rgba(229, 184, 91, 0.18)',
@@ -836,22 +825,20 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.font = font(10, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('点击 / 拖入', layout.whetstoneCard.x + layout.whetstoneCard.w - 44, layout.whetstoneCard.y + 20.5);
+        ctx.fillText('待嵌入', layout.whetstoneCard.x + layout.whetstoneCard.w - 37, layout.whetstoneCard.y + 23.5);
 
         ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
+        ctx.textBaseline = 'middle';
         ctx.fillStyle = '#E2E8F0';
-        ctx.font = font(11.5, '600');
-        ctx.fillText('十字武器：伤害 +35% · 暴击 +15%', layout.whetstoneCard.x + 80, layout.whetstoneCard.y + 34);
+        drawFittedText(ctx, '十字武器：伤害 +35% · 暴击 +15%', textX, layout.whetstoneCard.y + 47, textMaxW, 11.5, 9.5, '600');
         ctx.fillStyle = '#94A3B8';
-        ctx.font = font(10.5, '500');
-        ctx.fillText('放入中格同时激活左右两把 ★★★ 短剑', layout.whetstoneCard.x + 80, layout.whetstoneCard.y + 52);
+        drawFittedText(ctx, '放入中格同时激活左右两把 ★★★ 短剑', textX, layout.whetstoneCard.y + 68, textMaxW, 10.5, 9, '500');
       } else {
-        // Sleek Dynamic Resonance & Damage Ticker Strip (replaces boring brown text bar!)
+        // Sleek Dynamic Resonance & Damage Ticker Strip
         const stripX = layout.whetstoneCard.x;
-        const stripY = layout.whetstoneCard.y + 8;
+        const stripY = layout.whetstoneCard.y + 14;
         const stripW = layout.whetstoneCard.w;
-        const stripH = 58;
+        const stripH = 60;
         drawObsidianPanel(ctx, stripX, stripY, stripW, stripH, 14, {
           fill: state.phase === 'victory' ? 'rgba(10, 44, 34, 0.88)' : 'rgba(28, 18, 14, 0.92)',
           border: state.phase === 'victory' ? 'rgba(78, 222, 163, 0.52)' : 'rgba(244, 200, 96, 0.52)',
@@ -944,36 +931,36 @@ export function createFeedScene({ switchScene, audio = null }) {
       drawAmbientEmbers(ctx, bc.x, bc.y, bc.w, bc.h, state.time * 1.25, 16);
 
       // Top Header inside Boss Stage: Boss Tag + Name (Left) & Elastic COMBO Counter (Right)
-      fillRoundRect(ctx, bc.x + 12, bc.y + 10, 96, 18, 9, 'rgba(153, 27, 27, 0.52)', 'rgba(248, 113, 113, 0.45)', 1);
+      fillRoundRect(ctx, bc.x + 10, bc.y + 10, 90, 18, 9, 'rgba(153, 27, 27, 0.52)', 'rgba(248, 113, 113, 0.45)', 1);
       ctx.fillStyle = '#FECACA';
-      ctx.font = font(10, '800');
+      ctx.font = font(9.5, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('第 10 波关底 Boss', bc.x + 60, bc.y + 19.5);
+      ctx.fillText('第 10 波关底 Boss', bc.x + 55, bc.y + 19.5);
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
       ctx.shadowBlur = 4;
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = font(17, '800');
+      ctx.font = font(16, '800');
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('猩红魔龙', bc.x + 116, bc.y + 19.5);
+      ctx.fillText('猩红魔龙', bc.x + 108, bc.y + 19.5);
       ctx.restore();
 
-      // Elastic COMBO x1 -> x4 Counter (top-right of Boss arena)
+      // Elastic COMBO x1 -> x4 Counter (top-right of Boss arena, inside safe zone)
       if (state.comboCount > 0) {
         const popScale = 1 + state.comboPop * 0.34;
-        const comboCx = bc.x + bc.w - 54;
-        const comboCy = bc.y + 26;
+        const comboCx = bc.x + bc.w - 46;
+        const comboCy = bc.y + 24;
         ctx.save();
         ctx.translate(comboCx, comboCy);
         ctx.scale(popScale, popScale);
-        fillRoundRect(ctx, -44, -15, 88, 30, 10, 'rgba(180, 83, 9, 0.88)', '#FEF08A', 1.6);
+        fillRoundRect(ctx, -40, -14, 80, 28, 10, 'rgba(180, 83, 9, 0.88)', '#FEF08A', 1.6);
         ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
         ctx.shadowBlur = 4;
         ctx.fillStyle = '#FFFBEB';
-        ctx.font = font(13, '900');
+        ctx.font = font(12, '900');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(`COMBO ×${state.comboCount}`, 0, 1);
@@ -991,7 +978,7 @@ export function createFeedScene({ switchScene, audio = null }) {
           },
           layout.bossCenter.x,
           layout.bossCenter.y - 4,
-          52,
+          49,
           {
             time: state.time,
             knockbackX: state.bossKnockX,
@@ -1010,17 +997,17 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.globalAlpha = reveal;
 
         // Radiant emerald-gold victory halo
-        const vHalo = ctx.createRadialGradient(0, 0, 8, 0, 0, 118);
+        const vHalo = ctx.createRadialGradient(0, 0, 8, 0, 0, 114);
         vHalo.addColorStop(0, 'rgba(244, 200, 96, 0.36)');
         vHalo.addColorStop(0.55, 'rgba(16, 185, 129, 0.18)');
         vHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = vHalo;
         ctx.beginPath();
-        ctx.arc(0, 0, 118, 0, Math.PI * 2);
+        ctx.arc(0, 0, 114, 0, Math.PI * 2);
         ctx.fill();
 
         // Gilded crest ribbon panel
-        drawBronzeFrame(ctx, -138, -50, 276, 100, 16, {
+        drawBronzeFrame(ctx, -132, -48, 264, 96, 16, {
           fill: 'rgba(12, 24, 22, 0.94)',
           border: THEME.gold,
           borderDark: THEME.goldMuted,
@@ -1033,23 +1020,21 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.strokeStyle = THEME.gold;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(0, -24, 17, 0, Math.PI * 2);
+        ctx.arc(0, -23, 16, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        drawVectorCrown(ctx, 0, -23, 18, THEME.goldBright);
+        drawVectorCrown(ctx, 0, -22, 17, THEME.goldBright);
 
         ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
         ctx.shadowBlur = 4;
         ctx.fillStyle = '#FEF08A';
-        ctx.font = font(18, '900');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('BOSS 斩杀 · 连携清场!', 0, 9);
+        drawFittedText(ctx, 'BOSS 斩杀 · 连携清场!', 0, 9, 240, 17.5, 13, '900');
 
         ctx.shadowBlur = 0;
         ctx.fillStyle = '#6EE7B7';
-        ctx.font = font(12, '700');
-        ctx.fillText(`4 连击暴击 · 总伤 ${state.totalDamage}（溢出秒杀）`, 0, 32);
+        drawFittedText(ctx, `4 连击暴击 · 总伤 ${state.totalDamage}（溢出秒杀）`, 0, 31, 240, 11.5, 9.5, '700');
         ctx.restore();
       }
 
@@ -1093,7 +1078,7 @@ export function createFeedScene({ switchScene, audio = null }) {
         const t = Math.min(1, state.phaseTimer / 0.36);
         const eased = easeOutBack(t);
         const startX = layout.whetstoneCard.x + 12;
-        const startY = layout.whetstoneCard.y + 9;
+        const startY = layout.whetstoneCard.y + 16;
         const ctrlX = startX - 42;
         const ctrlY = (startY + layout.centerSlot.y) * 0.5 - 12;
         const inv = 1 - Math.min(1, t);
@@ -1111,22 +1096,6 @@ export function createFeedScene({ switchScene, audio = null }) {
           { buffed: true, time: state.time }
         );
         ctx.restore();
-      }
-
-      // Direct drag ghost when player drags Whetstone from card to center slot
-      if (state.whetstoneDrag && state.whetstoneDrag.moved && state.phase === 'idle') {
-        drawPlacedItemTile(
-          ctx,
-          {
-            x: state.whetstoneDrag.x - layout.cellSize / 2,
-            y: state.whetstoneDrag.y - layout.cellSize / 2,
-            w: layout.cellSize,
-            h: layout.cellSize,
-          },
-          'whetstone',
-          3,
-          { buffed: true, selected: true, time: state.time }
-        );
       }
 
       // Shockwave rings
@@ -1196,7 +1165,7 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.restore();
       }
 
-      // Bottom CTA Area: Shimmering Molten Forged CTA (Idle) / Shimmering Emerald-Gold CTA (Victory)
+      // Bottom CTA Area: Shimmering Molten Forged CTA (Idle) / Side-by-Side 88x88 Replay + Emerald-Gold CTA (Victory)
       if (state.phase === 'idle') {
         const pulse = 0.75 + 0.25 * Math.sin(state.time * 3.8);
         drawButton(ctx, layout.primaryBtn, '放入强化并开战', {
@@ -1204,7 +1173,7 @@ export function createFeedScene({ switchScene, audio = null }) {
           bgEnd: THEME.moltenBot,
           border: THEME.gold,
           innerBorder: 'rgba(254, 240, 138, 0.32)',
-          fontSize: 19,
+          fontSize: 18,
           radius: 16,
           glow: `rgba(217, 119, 6, ${0.42 * pulse})`,
           bevelColor: THEME.moltenBevel,
@@ -1215,12 +1184,31 @@ export function createFeedScene({ switchScene, audio = null }) {
           subLabel: '一键连携暴击 · 4 段重斩秒杀猩红魔龙',
         });
       } else if (state.phase === 'victory') {
+        // Left 88x88 forged iron Replay button (vector refresh icon + label)
+        drawButton(ctx, layout.resetBtn, '', {
+          bg: THEME.ironPanel,
+          bgEnd: THEME.ironPanelDark,
+          border: 'rgba(197, 155, 73, 0.32)',
+          innerBorder: 'rgba(226, 232, 240, 0.12)',
+          radius: 16,
+          bevelColor: THEME.ironBevel,
+          bevelHeight: 4,
+        });
+        const rCx = layout.resetBtn.x + layout.resetBtn.w / 2;
+        const rCy = layout.resetBtn.y + (layout.resetBtn.h - 4) / 2;
+        drawVectorRefresh(ctx, rCx, rCy - 12, 22, '#E2E8F0');
+        ctx.fillStyle = '#CBD5E1';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        drawFittedText(ctx, '再看演示', rCx, rCy + 17, layout.resetBtn.w - 12, 12, 10, '700');
+
+        // Right wide emerald-gold primary CTA (210x88 >= 88x88)
         drawButton(ctx, layout.detailBtn, '进入完整 10 波冒险 ▸', {
           bg: THEME.emeraldForgeTop,
           bgEnd: THEME.emeraldForgeBot,
           border: THEME.gold,
           innerBorder: 'rgba(253, 230, 138, 0.34)',
-          fontSize: 18,
+          fontSize: 16,
           radius: 16,
           glow: 'rgba(16, 185, 129, 0.5)',
           bevelColor: THEME.emeraldForgeBevel,
@@ -1228,38 +1216,32 @@ export function createFeedScene({ switchScene, audio = null }) {
           topHighlight: 'rgba(229, 184, 91, 0.52)',
           shimmerTime: state.time,
           leftIcon: 'crossed_swords',
-          subLabel: '解锁 5×5 扩格背包 · 肉鸽遗物与 2合1 升阶',
-        });
-        drawButton(ctx, layout.resetBtn, '再看一次演示', {
-          bg: THEME.ironPanel,
-          bgEnd: THEME.ironPanelDark,
-          border: 'rgba(148, 163, 184, 0.22)',
-          textColor: '#CBD5E1',
-          fontSize: 13,
-          radius: 12,
-          bevelColor: THEME.ironBevel,
-          bevelHeight: 3,
+          subLabel: '5×5 扩格背包 · 遗物与升阶',
         });
       } else {
         // High-energy active combat status bar (no dead gray button!)
         const activePulse = 0.65 + 0.35 * Math.sin(state.time * 12);
-        drawObsidianPanel(ctx, layout.primaryBtn.x, layout.primaryBtn.y + 14, layout.primaryBtn.w, 56, 15, {
+        drawObsidianPanel(ctx, layout.primaryBtn.x, layout.primaryBtn.y + 15, layout.primaryBtn.w, 58, 15, {
           fill: 'rgba(38, 16, 12, 0.92)',
           border: `rgba(250, 204, 21, ${0.45 + activePulse * 0.4})`,
           lineWidth: 1.5,
         });
         ctx.fillStyle = '#FEF08A';
-        ctx.font = font(16, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(
+        drawFittedText(
+          ctx,
           state.phase === 'shatter'
             ? '猩红魔龙崩碎消散中…'
             : state.comboCount > 0
             ? `连携重斩爆发中 · COMBO ×${state.comboCount}`
             : '暴击磨刀石共鸣充能中…',
-          w / 2,
-          layout.primaryBtn.y + 42
+          cx,
+          layout.primaryBtn.y + 44,
+          layout.primaryBtn.w - 24,
+          15.5,
+          12,
+          '800'
         );
       }
 
@@ -1276,12 +1258,11 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.restore();
       }
 
-      // Subtle footer caption inside safe zone (clears Douyin bottom bar)
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
-      ctx.font = font(11, '500');
+      // Pure in-game mechanism footer caption inside safe zone (clears Douyin bottom & right bars)
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Feed 互动试玩 · 单击或拖入磨刀石触发高燃连携', w / 2, h - 42);
+      drawFittedText(ctx, '嵌入暴击磨刀石 · 激活双剑共鸣与 4 段重斩', cx, 752, layout.contentW, 11, 9.5, '500');
 
       ctx.restore();
     },

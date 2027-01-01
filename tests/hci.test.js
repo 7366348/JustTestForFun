@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { computeViewportLayout, LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
-import { getFeedLayout } from '../scenes/feed.js';
+import { createFeedScene, getFeedLayout } from '../scenes/feed.js';
 import {
   createDetailScene,
   getDetailLayout,
@@ -64,14 +67,31 @@ function createMockCtx(charWidthRatio = 0.6) {
   };
 }
 
-test('Feed and Detail interactive controls satisfy >=44x44 touch targets, >=88x88 Feed CTA, spacing, and safe areas', () => {
+test('Feed and Detail interactive controls satisfy >=44x44 touch targets, >=88x88 Feed hot-zones, spacing, and safe areas', () => {
   const feed = getFeedLayout();
   assertMinTouchTarget(feed.primaryBtn, 88, 88, 'Feed primaryBtn');
   assertMinTouchTarget(feed.muteBtn, 44, 44, 'Feed muteBtn');
-  assertMinTouchTarget(feed.muteHit, 44, 44, 'Feed muteHit');
-  assertMinTouchTarget(feed.detailBtn, 44, 44, 'Feed detailBtn');
-  assertMinTouchTarget(feed.resetBtn, 44, 44, 'Feed resetBtn');
-  assert.ok(verticalGap(feed.detailBtn, feed.resetBtn) >= 8, 'Feed detailBtn & resetBtn need >=8px gap');
+  assertMinTouchTarget(feed.muteHit, 88, 88, 'Feed muteHit');
+  assertMinTouchTarget(feed.whetstoneCard, 88, 88, 'Feed whetstoneCard');
+  assertMinTouchTarget(feed.centerSlotHit, 88, 88, 'Feed centerSlotHit');
+  assertMinTouchTarget(feed.detailBtn, 88, 88, 'Feed detailBtn');
+  assertMinTouchTarget(feed.resetBtn, 88, 88, 'Feed resetBtn');
+  assert.ok(horizontalGap(feed.resetBtn, feed.detailBtn) >= 8, 'Feed resetBtn & detailBtn need >=8px horizontal gap');
+  assert.ok(feed.rightSafeReserve >= 64, 'Feed must reserve >=64px on right for Douyin interaction bar');
+  for (const [name, rect] of [
+    ['primaryBtn', feed.primaryBtn],
+    ['detailBtn', feed.detailBtn],
+    ['resetBtn', feed.resetBtn],
+    ['whetstoneCard', feed.whetstoneCard],
+    ['bossCard', feed.bossCard],
+    ['centerSlotHit', feed.centerSlotHit],
+    ['muteHit', feed.muteHit],
+  ]) {
+    assert.ok(
+      rect.x + rect.w <= LOGICAL_WIDTH - 64,
+      `Feed ${name} right edge (${rect.x + rect.w}) must stay clear of right 64px Douyin bar`
+    );
+  }
 
   const detail = getDetailLayout();
   const controls = [
@@ -352,4 +372,116 @@ test('Multi-cell tile visual metrics orient rotated items cleanly and prevent 3-
   const wsVert = computeTileVisualMetrics({ x: 0, y: 0, w: 54, h: 108 }, 1, 1, 'wooden_shield', true, true);
   assert.ok(Math.abs(pdHoriz.iconAngle + Math.PI / 2) < 0.001);
   assert.ok(Math.abs(wsVert.iconAngle - Math.PI / 2) < 0.001);
+});
+
+function collectRuntimeFiles(rootDir) {
+  const results = [];
+  const entries = ['index.html', 'scenes', 'src'];
+  const walk = (target) => {
+    const stat = fs.statSync(target);
+    if (stat.isDirectory()) {
+      for (const name of fs.readdirSync(target)) {
+        walk(path.join(target, name));
+      }
+    } else if (/\.(html|js|mjs|css)$/i.test(target)) {
+      results.push(target);
+    }
+  };
+  for (const rel of entries) {
+    const full = path.join(rootDir, rel);
+    if (fs.existsSync(full)) walk(full);
+  }
+  return results;
+}
+
+test('Douyin mini-site compliance: tap-only Feed, >=88x88 hot-zones, right-bar avoidance, clean copy, zero network/inputs/forbidden assets', () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const feedPath = path.join(repoRoot, 'scenes', 'feed.js');
+  const feedSource = fs.readFileSync(feedPath, 'utf8');
+
+  // 1. Feed scene is strictly Tap-Only: no onPointerMove drag handler or whetstoneDrag state
+  assert.ok(!feedSource.includes('onPointerMove'), 'scenes/feed.js must not define onPointerMove drag handling');
+  assert.ok(!feedSource.includes('whetstoneDrag'), 'scenes/feed.js must not contain whetstoneDrag state');
+
+  let muteToggled = false;
+  let switchedTo = null;
+  const feedScene = createFeedScene({
+    switchScene: (name) => {
+      switchedTo = name;
+    },
+    audio: {
+      play: () => {},
+      isMuted: () => muteToggled,
+      toggleMute: () => {
+        muteToggled = !muteToggled;
+        return muteToggled;
+      },
+    },
+  });
+  assert.equal(typeof feedScene.onPointerMove, 'undefined', 'Feed scene must not expose onPointerMove');
+  assert.equal(typeof feedScene.onPointerUp, 'undefined', 'Feed scene must not expose onPointerUp drag logic');
+
+  const noopGrad = { addColorStop() {} };
+  const noopCtx = {
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {},
+    ellipse() {}, quadraticCurveTo() {}, bezierCurveTo() {}, roundRect() {}, rect() {},
+    clip() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {},
+    measureText: (s) => ({ width: String(s).length * 8 }),
+    createLinearGradient: () => noopGrad,
+    createRadialGradient: () => noopGrad,
+  };
+
+  // Verify all 3 tap triggers (whetstoneCard, centerSlotHit, primaryBtn) directly trigger showcase
+  const layout = getFeedLayout();
+  for (const [label, rect] of [
+    ['whetstoneCard', layout.whetstoneCard],
+    ['centerSlotHit', layout.centerSlotHit],
+    ['primaryBtn', layout.primaryBtn],
+  ]) {
+    feedScene.onEnter();
+    feedScene.render(noopCtx, { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT });
+    feedScene.onPointerDown({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
+    assert.equal(feedScene.getStateSnapshot().phase, 'flying', `Tapping ${label} must directly trigger flying phase`);
+  }
+
+  // Verify muteHit (>=88x88) toggles mute
+  feedScene.onEnter();
+  feedScene.render(noopCtx, { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT });
+  feedScene.onPointerDown({ x: layout.muteHit.x + 70, y: layout.muteHit.y + 70 });
+  assert.equal(muteToggled, true, 'Tapping expanded 88x88 muteHit must toggle mute');
+
+  // Verify victory replay (resetBtn) and detail entry (detailBtn)
+  feedScene.onPointerDown({ x: layout.primaryBtn.x + 40, y: layout.primaryBtn.y + 40 });
+  for (let i = 0; i < 120; i += 1) feedScene.update(0.03);
+  assert.equal(feedScene.getStateSnapshot().phase, 'victory');
+  feedScene.onPointerDown({ x: layout.resetBtn.x + 44, y: layout.resetBtn.y + 44 });
+  assert.equal(feedScene.getStateSnapshot().phase, 'idle', 'Tapping 88x88 resetBtn must reset Feed demo');
+  feedScene.onPointerDown({ x: layout.primaryBtn.x + 40, y: layout.primaryBtn.y + 40 });
+  for (let i = 0; i < 120; i += 1) feedScene.update(0.03);
+  feedScene.onPointerDown({ x: layout.detailBtn.x + 44, y: layout.detailBtn.y + 44 });
+  assert.equal(switchedTo, 'detail', 'Tapping detailBtn must switch to detail scene');
+
+  // 2. Clean in-game mechanism copy in scenes/feed.js (zero tap-bait or drag-prompt wording)
+  const forbiddenFeedCopy = ['点一下', '点击', '轻触', '拖入', '拖拽', '拖动', '单击'];
+  for (const phrase of forbiddenFeedCopy) {
+    assert.ok(!feedSource.includes(phrase), `scenes/feed.js must not contain forbidden prompt copy: "${phrase}"`);
+  }
+
+  // 3. Zero free-text inputs, forbidden media formats, or network/external links across runtime files
+  const runtimeFiles = collectRuntimeFiles(repoRoot);
+  assert.ok(runtimeFiles.length > 0, 'Must scan runtime files');
+  for (const filePath of runtimeFiles) {
+    const rel = path.relative(repoRoot, filePath);
+    const content = fs.readFileSync(filePath, 'utf8');
+    assert.ok(!/<input\b|<textarea\b|\bprompt\s*\(/i.test(content), `${rel} must not contain free-text inputs`);
+    assert.ok(!/\.(webp|ogg|woff2)\b/i.test(content), `${rel} must not reference forbidden asset formats`);
+    assert.ok(
+      !/\b(fetch\s*\(|XMLHttpRequest|WebSocket|window\.open\s*\()/.test(content),
+      `${rel} must not perform network requests or window.open`
+    );
+    const strippedXmlns = content.replaceAll('http://www.w3.org/2000/svg', '');
+    assert.ok(!/https?:\/\//i.test(strippedXmlns), `${rel} must not contain external http(s) links`);
+  }
 });
