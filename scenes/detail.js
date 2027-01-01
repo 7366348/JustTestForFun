@@ -10,7 +10,15 @@ import {
   getItemCells,
   getUnlockableCells,
 } from '../src/core/grid.js';
-import { getItemDef, getItemDimensions, getItemSellPrice, getTierValue, MAX_TIER } from '../src/core/items.js';
+import {
+  getItemDef,
+  getItemDesc,
+  getItemDimensions,
+  getItemSellPrice,
+  getItemShortDesc,
+  getTierValue,
+  MAX_TIER,
+} from '../src/core/items.js';
 import { computeSynergies, getSynergyStarCells } from '../src/core/synergy.js';
 import { REFRESH_COST } from '../src/core/shop.js';
 import {
@@ -20,11 +28,13 @@ import {
   createGameState,
   getPreviewWave,
   moveBagItem,
+  quickBuyShopItem,
   refreshShop,
   rotateBagItem,
   sellBagItem,
   startWaveCombat,
   toggleLockShop,
+  tryBuyShopItemAtCell,
   unlockGridCell,
 } from '../src/core/gameState.js';
 import {
@@ -202,10 +212,10 @@ export function getDetailLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logica
     goldPill: { x: 216, y: 18, w: 62, h: 44 },
     resetHudBtn: { x: 284, y: 18, w: 44, h: 44 },
     muteHudBtn: { x: 336, y: 18, w: 44, h: 44 },
-    // Mid bar controls (>= 44x44, 8px gap between Rotate and Sell to prevent accidental selling)
+    // Mid bar controls (>= 44x44, >= 8px gap from inspector text panel)
     speedBtn: { x: 290, y: 217, w: 86, h: 44 },
-    inlineRotateBtn: { x: 240, y: 217, w: 66, h: 44 },
-    inlineSellBtn: { x: 314, y: 217, w: 66, h: 44 },
+    inlineSellBtn: { x: 300, y: 217, w: 78, h: 44 },
+    inlineQuickBuyBtn: { x: 294, y: 217, w: 84, h: 44 },
     // Shop & Recycle
     shopCards,
     recycleZone: { x: 16, y: 546, w: 358, h: 140 },
@@ -254,7 +264,7 @@ function buildShopPreviewSummary(itemId, tier = 1) {
   if (def.cooldown) parts.push(`CD ${def.cooldown}s`);
   return {
     line1: parts.join(' · '),
-    line2: `★ ${def.desc}`,
+    line2: `★ ${getItemDesc(itemId, tier)}`,
   };
 }
 
@@ -276,9 +286,10 @@ function buildBagInspectorSummary(item, stats) {
   if (stats?.moneyPouchMode === 'wave_gold') parts.push(`每波+${stats.waveGold}G`);
 
   const synCount = stats?.synergyCount || 0;
-  let line2 = `★ ${def.shortDesc}`;
+  const tierShortDesc = getItemShortDesc(item.itemId, item.tier);
+  let line2 = `★ ${tierShortDesc}`;
   if (synCount > 0) {
-    const tags = stats?.synergyTags?.length ? stats.synergyTags.join(' · ') : def.shortDesc;
+    const tags = stats?.synergyTags?.length ? stats.synergyTags.join(' · ') : tierShortDesc;
     line2 = `✦连携×${synCount} · ${tags}`;
   }
 
@@ -308,13 +319,62 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
   let shakeMag = 0;
   let screenFlash = { alpha: 0, color: '#facc15', isCrit: false };
   let waveBanner = null; // { title, subtitle, color, timer, maxTimer }
-  let toast = null; // { text, color, timer }
+  let toast = null; // { text, color, timer, maxTimer }
   let resetConfirmTimer = 0;
+  let sellConfirmInstanceId = null;
+  let sellConfirmTimer = 0;
   let initialized = false;
   let hitAreas = {};
 
   function showToast(text, color = '#fde047', duration = 1.6) {
-    toast = { text, color, timer: duration };
+    toast = { text, color, timer: duration, maxTimer: duration };
+  }
+
+  function clearSellConfirm() {
+    sellConfirmInstanceId = null;
+    sellConfirmTimer = 0;
+  }
+
+  function hasPendingUnlockStage() {
+    return game.phase === 'PREP' && game.pendingUnlocks > 0 && getUnlockableCells(game.grid).length > 0;
+  }
+
+  function canRotateCurrentTarget() {
+    if (game.phase !== 'PREP') return false;
+    if (drag) {
+      const def = getItemDef(drag.itemId);
+      return def.width !== def.height;
+    }
+    if (selectedInstanceId !== null) {
+      const sel = game.grid.items.find((it) => it.instanceId === selectedInstanceId);
+      if (!sel) return false;
+      const def = getItemDef(sel.itemId);
+      return def.width !== def.height;
+    }
+    return false;
+  }
+
+  function handlePurchaseSuccess(res) {
+    selectedInstanceId = res.item.instanceId;
+    selectedShopSlot = null;
+    clearSellConfirm();
+    const center = getItemCenter(res.item);
+    if (res.merged) {
+      const isMaxTier = res.item.tier >= MAX_TIER;
+      audio?.play(isMaxTier ? 'synergy_burst' : 'merge');
+      haptics?.trigger(isMaxTier ? 'synergy_burst' : 'merge');
+      spawnMergeCelebration(center, res.item.tier);
+      showToast(
+        isMaxTier ? '★★★ 满阶觉醒！战力质变！' : `2合1 升阶成功！${'★'.repeat(res.item.tier)}`,
+        isMaxTier ? '#fef08a' : '#facc15',
+        isMaxTier ? 2.2 : 1.6
+      );
+    } else {
+      audio?.play('buy');
+      haptics?.trigger('buy');
+      spawnRing(center.x, center.y, '#4ade80', 34);
+    }
+    persistState();
   }
 
   function triggerShake(duration = 0.16, magnitude = 8) {
@@ -426,6 +486,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     screenFlash = { alpha: 0, color: '#facc15', isCrit: false };
     waveBanner = null;
     resetConfirmTimer = 0;
+    clearSellConfirm();
     storage?.clearRun();
     persistState();
     if (!silent) {
@@ -683,26 +744,23 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
 
   function tryRotateSelectedOrDragged() {
     if (drag) {
+      const def = getItemDef(drag.itemId);
+      if (def.width === def.height) return;
       drag.rotated = !drag.rotated;
       audio?.play('rotate');
       haptics?.trigger('rotate');
       return;
     }
     if (selectedInstanceId !== null && game.phase === 'PREP') {
+      if (!canRotateCurrentTarget()) return;
       const res = rotateBagItem(game, selectedInstanceId);
-      if (res.ok) {
+      if (res.ok && !res.unchanged) {
         audio?.play('rotate');
         haptics?.trigger('rotate');
-        if (res.unchanged) {
-          showToast('1×1 / 2×2 方形装备无需旋转', '#94a3b8', 1.1);
-        } else {
-          persistState();
-        }
-      } else {
+        persistState();
+      } else if (!res.ok) {
         showToast('周围空间不足，无法旋转', '#f87171');
       }
-    } else if (game.phase === 'PREP') {
-      showToast('先点选背包内装备，再点击旋转', '#94a3b8');
     }
   }
 
@@ -746,6 +804,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         activeSynergyLinks: syn.links.length,
         selectedInstanceId,
         selectedShopSlot,
+        canRotateSelected: canRotateCurrentTarget(),
+        sellConfirmInstanceId,
+        isUnlockStage: hasPendingUnlockStage(),
         shopLocked: game.shop.locked,
         isDragging: Boolean(drag && drag.moved),
         hasSnapBack: Boolean(snapBack),
@@ -762,6 +823,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       }
       if (resetConfirmTimer > 0) {
         resetConfirmTimer = Math.max(0, resetConfirmTimer - dt);
+      }
+      if (sellConfirmTimer > 0) {
+        sellConfirmTimer = Math.max(0, sellConfirmTimer - dt);
+        if (sellConfirmTimer <= 0) sellConfirmInstanceId = null;
       }
       if (toast) {
         toast.timer -= dt;
@@ -919,23 +984,62 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         return;
       }
 
-      // PREP phase interactions
-      if (selectedInstanceId !== null && game.pendingUnlocks === 0) {
-        if (pointInRect(point.x, point.y, hitAreas.inlineRotateBtn)) {
-          tryRotateSelectedOrDragged();
-          return;
-        }
+      // PREP phase interactions (allowed even while pendingUnlocks > 0!)
+      if (selectedInstanceId !== null) {
         if (pointInRect(point.x, point.y, hitAreas.inlineSellBtn)) {
-          const res = sellBagItem(game, selectedInstanceId);
-          if (res.ok) {
-            selectedInstanceId = null;
-            audio?.play('sell');
-            haptics?.trigger('sell');
-            persistState();
-            showToast(`出售成功 +${res.refund}G`, '#fbbf24');
+          const selItem = game.grid.items.find((it) => it.instanceId === selectedInstanceId);
+          if (selItem) {
+            const def = getItemDef(selItem.itemId);
+            const refund = getItemSellPrice(selItem.itemId, selItem.tier);
+            if (
+              selItem.tier >= 2 &&
+              !(sellConfirmInstanceId === selItem.instanceId && sellConfirmTimer > 0)
+            ) {
+              sellConfirmInstanceId = selItem.instanceId;
+              sellConfirmTimer = 3.0;
+              audio?.play('click');
+              haptics?.trigger('tap');
+              showToast(
+                `再次点击确认出售 ${def.name}${'★'.repeat(selItem.tier)} (+${refund}G)`,
+                '#fbbf24',
+                2.8
+              );
+              return;
+            }
+            const res = sellBagItem(game, selectedInstanceId);
+            if (res.ok) {
+              selectedInstanceId = null;
+              clearSellConfirm();
+              audio?.play('sell');
+              haptics?.trigger('sell');
+              persistState();
+              showToast(`出售成功 +${res.refund}G`, '#fbbf24');
+            }
           }
           return;
         }
+      }
+
+      if (
+        selectedShopSlot !== null &&
+        game.shop.slots[selectedShopSlot] &&
+        !game.shop.slots[selectedShopSlot].sold &&
+        pointInRect(point.x, point.y, hitAreas.inlineQuickBuyBtn)
+      ) {
+        const offer = game.shop.slots[selectedShopSlot];
+        if (game.gold < offer.cost) {
+          audio?.play('click');
+          showToast(`金币不足（需要 ${offer.cost}G）`, '#f87171');
+          return;
+        }
+        const res = quickBuyShopItem(game, selectedShopSlot);
+        if (res.ok) {
+          handlePurchaseSuccess(res);
+        } else {
+          audio?.play('click');
+          showToast('背包空间不足，请先扩格或出售装备', '#f87171');
+        }
+        return;
       }
 
       // Shop control buttons
@@ -943,6 +1047,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const res = refreshShop(game);
         if (res.ok) {
           selectedShopSlot = null;
+          clearSellConfirm();
           audio?.play('click');
           haptics?.trigger('tap');
           persistState();
@@ -960,7 +1065,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         return;
       }
       if (pointInRect(point.x, point.y, hitAreas.rotateBtn)) {
-        tryRotateSelectedOrDragged();
+        if (canRotateCurrentTarget()) {
+          tryRotateSelectedOrDragged();
+        }
         return;
       }
       if (pointInRect(point.x, point.y, hitAreas.battleBtn)) {
@@ -970,6 +1077,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
         selectedInstanceId = null;
         selectedShopSlot = null;
+        clearSellConfirm();
         toast = null;
         const res = startWaveCombat(game);
         if (res.ok && game.combat) {
@@ -981,8 +1089,8 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             title: `第 ${game.wave} 波 · ${game.combat.waveTitle}`,
             subtitle: isBoss ? '关底 Boss · 周期狂暴' : isElite ? '精英强敌来袭' : '自动战斗开始',
             color: isBoss ? '#f87171' : isElite ? '#facc15' : '#38bdf8',
-            timer: 1.4,
-            maxTimer: 1.4,
+            timer: 0.95,
+            maxTimer: 0.95,
           };
         }
         return;
@@ -995,6 +1103,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (pointInRect(point.x, point.y, hitAreas.shopCards[i])) {
           selectedShopSlot = i;
           selectedInstanceId = null;
+          clearSellConfirm();
           if (game.gold < offer.cost) {
             audio?.play('click');
             showToast(`金币不足（需要 ${offer.cost}G）`, '#f87171');
@@ -1022,11 +1131,11 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
       }
 
-      // Check Grid cells: unlock adjacent cell OR select/drag existing bag item
+      // Check Grid cells: unlock adjacent cell OR tap-to-buy/merge selected shop offer OR select/drag bag item
       const gridCol = Math.floor((point.x - GRID_X) / CELL_SIZE);
       const gridRow = Math.floor((point.y - GRID_Y) / CELL_SIZE);
       if (gridRow >= 0 && gridRow < GRID_SIZE && gridCol >= 0 && gridCol < GRID_SIZE) {
-        if (game.pendingUnlocks > 0 && canUnlockCell(game.grid, gridRow, gridCol)) {
+        if (hasPendingUnlockStage() && canUnlockCell(game.grid, gridRow, gridCol)) {
           const res = unlockGridCell(game, gridRow, gridCol);
           if (res.ok) {
             audio?.play('unlock');
@@ -1047,7 +1156,61 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
 
         const item = getItemAtCell(game.grid, gridRow, gridCol);
+        const activeOffer =
+          selectedShopSlot !== null &&
+          game.shop.slots[selectedShopSlot] &&
+          !game.shop.slots[selectedShopSlot].sold
+            ? game.shop.slots[selectedShopSlot]
+            : null;
+
+        // If a shop offer is selected:
+        // 1) Tapping a matching mergeable bag item immediately buys & merges (even when bag is full!)
+        // 2) Tapping an unlocked empty cell tries to buy & place there (auto-rotating if needed)
+        if (activeOffer) {
+          if (
+            item &&
+            item.itemId === activeOffer.itemId &&
+            item.tier === activeOffer.tier &&
+            item.tier < MAX_TIER
+          ) {
+            if (game.gold < activeOffer.cost) {
+              audio?.play('click');
+              showToast(`金币不足（需要 ${activeOffer.cost}G）`, '#f87171');
+              return;
+            }
+            const res = buyAndPlaceShopItem(
+              game,
+              selectedShopSlot,
+              item.row,
+              item.col,
+              item.rotated
+            );
+            if (res.ok) {
+              handlePurchaseSuccess(res);
+            }
+            return;
+          }
+          if (!item && game.grid.unlocked[gridRow][gridCol]) {
+            if (game.gold < activeOffer.cost) {
+              audio?.play('click');
+              showToast(`金币不足（需要 ${activeOffer.cost}G）`, '#f87171');
+              return;
+            }
+            const res = tryBuyShopItemAtCell(game, selectedShopSlot, gridRow, gridCol);
+            if (res.ok) {
+              handlePurchaseSuccess(res);
+            } else {
+              audio?.play('click');
+              showToast('该位置放不下，可点其他空格或「一键购买」', '#f87171');
+            }
+            return;
+          }
+        }
+
         if (item) {
+          if (selectedInstanceId !== item.instanceId) {
+            clearSellConfirm();
+          }
           selectedInstanceId = item.instanceId;
           selectedShopSlot = null;
           const itemCenter = getItemCenter(item);
@@ -1074,6 +1237,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
 
       selectedInstanceId = null;
       selectedShopSlot = null;
+      clearSellConfirm();
     },
 
     onPointerMove(point) {
@@ -1141,31 +1305,13 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             activeDrag.rotated
           );
           if (res.ok) {
-            selectedInstanceId = res.item.instanceId;
-            selectedShopSlot = null;
-            const center = getItemCenter(res.item);
-            if (res.merged) {
-              const isMaxTier = res.item.tier >= MAX_TIER;
-              audio?.play(isMaxTier ? 'synergy_burst' : 'merge');
-              haptics?.trigger(isMaxTier ? 'synergy_burst' : 'merge');
-              spawnMergeCelebration(center, res.item.tier);
-              showToast(
-                isMaxTier ? '★★★ 满阶觉醒！战力质变！' : `2合1 升阶成功！${'★'.repeat(res.item.tier)}`,
-                isMaxTier ? '#fef08a' : '#facc15',
-                isMaxTier ? 2.2 : 1.6
-              );
-            } else {
-              audio?.play('buy');
-              haptics?.trigger('buy');
-              spawnRing(center.x, center.y, '#4ade80', 34);
-            }
-            persistState();
+            handlePurchaseSuccess(res);
           } else {
             triggerSnapBack({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
           }
         } else {
           triggerSnapBack({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
-          showToast('已取消购买 · 请拖入已解锁空格或同阶叠放', '#94a3b8');
+          showToast('已取消购买 · 可点空格放入或点「一键购买」', '#94a3b8');
         }
       } else if (activeDrag.source === 'bag') {
         if (evalRes.status === 'valid' || evalRes.status === 'merge' || evalRes.status === 'swap') {
@@ -1363,10 +1509,12 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       const isBossWave = waveData.type === 'boss' || waveData.waveType === 'boss';
       drawAmbientEmbers(ctx, 12, 68, w - 24, 142, time, isBossWave ? 16 : 10);
 
-      ctx.fillStyle = isBossWave ? '#FCA5A5' : '#E2E8F0';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      drawFittedText(ctx, waveTitle, w / 2, 74, w - 48, 12, 10, '700');
+      if (!(waveBanner && game.phase === 'COMBAT')) {
+        ctx.fillStyle = isBossWave ? '#FCA5A5' : '#E2E8F0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        drawFittedText(ctx, waveTitle, w / 2, 74, w - 48, 12, 10, '700');
+      }
 
       // Left: Standing Ironclad Knight Hero (unclipped over ground shadow, living idle breath)
       const playerShield = game.phase === 'COMBAT' && game.combat
@@ -1507,18 +1655,28 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
       });
 
-      // Wave announcement banner inside arena
+      // Compact top-edge wave announcement banner inside arena (replaces wave title, never obscures Hero/VS/Enemy!)
       if (waveBanner && game.phase === 'COMBAT') {
-        const alpha = Math.min(1, waveBanner.timer * 2.2);
+        const elapsed = waveBanner.maxTimer - waveBanner.timer;
+        const fadeIn = Math.min(1, elapsed / 0.12);
+        const fadeOut = Math.min(1, waveBanner.timer / 0.25);
+        const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
         ctx.save();
         ctx.globalAlpha = alpha;
-        fillRoundRect(ctx, 48, 102, w - 96, 56, 14, 'rgba(2, 6, 23, 0.94)', waveBanner.color, 2);
-        ctx.fillStyle = '#f8fafc';
+        fillRoundRect(ctx, 24, 70, w - 48, 26, 13, 'rgba(9, 13, 22, 0.94)', waveBanner.color, 1.4);
+        ctx.fillStyle = '#F8FAFC';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, waveBanner.title, w / 2, 122, w - 116, 15, 11, '800');
-        ctx.fillStyle = waveBanner.color;
-        drawFittedText(ctx, waveBanner.subtitle, w / 2, 143, w - 116, 11, 9, '700');
+        drawFittedText(
+          ctx,
+          `${waveBanner.title} · ${waveBanner.subtitle}`,
+          w / 2,
+          83.5,
+          w - 72,
+          11.5,
+          9.5,
+          '800'
+        );
         ctx.restore();
       }
 
@@ -1562,6 +1720,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       })();
 
       // 3. Mid Status / Inspector Bar (y: 216..262, 46px tall)
+      const isUnlockStage = hasPendingUnlockStage();
       const shopHasMergeable =
         game.phase === 'PREP' &&
         game.shop.slots.some(
@@ -1596,30 +1755,6 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           radius: 10,
           bevelHeight: 2.5,
         });
-      } else if (game.pendingUnlocks > 0) {
-        const unlockPulse = 0.5 + 0.5 * Math.sin(time * 6);
-        drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
-          fill: `rgba(15, 76, 58, ${0.38 + unlockPulse * 0.14})`,
-          border: 'rgba(78, 222, 163, 0.58)',
-        });
-        ctx.fillStyle = '#DCFCE7';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        drawFittedText(
-          ctx,
-          '扩格阶段 · 点击高亮绿色 + 格扩建背包',
-          22,
-          239,
-          248,
-          12,
-          10,
-          '800'
-        );
-        fillRoundRect(ctx, w - 102, 225, 80, 28, 8, THEME.emeraldForgeTop, THEME.goldMuted, 1.2);
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        drawFittedText(ctx, `剩余 ${game.pendingUnlocks} 格`, w - 62, 239, 72, 12, 10, '800');
       } else if (drag && drag.moved) {
         const previewId = drag.source === 'bag' ? drag.instanceId : -1;
         const previewStats = activeSynergy.statsById.get(previewId);
@@ -1645,35 +1780,29 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (selItem) {
           const st = activeSynergy.statsById.get(selItem.instanceId);
           const info = buildBagInspectorSummary(selItem, st);
+          const isPendingConfirm =
+            selItem.tier >= 2 && sellConfirmInstanceId === selItem.instanceId && sellConfirmTimer > 0;
 
-          drawObsidianPanel(ctx, 12, 216, 222, 46, 11, {
+          drawObsidianPanel(ctx, 12, 216, 280, 46, 11, {
             fill: THEME.obsidianPanelDeep,
             border: 'rgba(56, 189, 248, 0.34)',
           });
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
           ctx.fillStyle = '#F8FAFC';
-          drawFittedText(ctx, info.line1, 20, 223, 206, 11, 9, '800');
+          drawFittedText(ctx, info.line1, 20, 223, 264, 11.5, 9, '800');
           ctx.fillStyle = st?.synergyCount > 0 ? THEME.goldTier : '#CBD5E1';
-          drawFittedText(ctx, info.line2, 20, 241, 206, 10, 9, '600');
+          drawFittedText(ctx, info.line2, 20, 241, 264, 10, 9, '600');
 
-          drawButton(ctx, hitAreas.inlineRotateBtn, '↻ 旋转', {
-            bg: '#0E4F6E',
-            bgEnd: '#082F49',
-            border: 'rgba(125, 211, 252, 0.5)',
-            fontSize: 12,
-            radius: 10,
-            bevelHeight: 2.5,
-          });
           drawButton(
             ctx,
             hitAreas.inlineSellBtn,
-            `卖+${getItemSellPrice(selItem.itemId, selItem.tier)}G`,
+            isPendingConfirm ? '确认卖?' : `卖 +${getItemSellPrice(selItem.itemId, selItem.tier)}G`,
             {
-              bg: '#7F1D1D',
-              bgEnd: '#450A0A',
-              border: 'rgba(248, 113, 113, 0.52)',
-              fontSize: 11,
+              bg: isPendingConfirm ? '#B45309' : '#7F1D1D',
+              bgEnd: isPendingConfirm ? '#7C2D12' : '#450A0A',
+              border: isPendingConfirm ? '#FDE047' : 'rgba(248, 113, 113, 0.52)',
+              fontSize: 12,
               radius: 10,
               bevelHeight: 2.5,
             }
@@ -1684,21 +1813,60 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const info = buildShopPreviewSummary(offer.itemId, offer.tier);
         const affordable = game.gold >= offer.cost;
         const mergeCount = findMergeableBagItems(game.grid, offer.itemId, offer.tier).length;
-        drawObsidianPanel(ctx, 12, 216, w - 24, 46, 11, {
+        drawObsidianPanel(ctx, 12, 216, 274, 46, 11, {
           fill: THEME.obsidianPanelDeep,
           border: mergeCount > 0 ? 'rgba(229, 184, 91, 0.48)' : affordable ? 'rgba(56, 189, 248, 0.34)' : 'rgba(248, 113, 113, 0.34)',
         });
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = '#F8FAFC';
-        const suffix = !affordable
-          ? ' · 金币不足'
-          : mergeCount > 0
-          ? ' · 拖至高亮装备 2合1 升阶'
-          : ' · 拖入背包购买';
-        drawFittedText(ctx, `${info.line1}${suffix}`, 22, 223, w - 44, 11, 9, '800');
+        drawFittedText(ctx, info.line1, 20, 223, 258, 11, 9, '800');
         ctx.fillStyle = mergeCount > 0 ? THEME.goldTier : '#CBD5E1';
-        drawFittedText(ctx, info.line2, 22, 241, w - 44, 10, 9, '600');
+        drawFittedText(ctx, info.line2, 20, 241, 258, 10, 9, '600');
+
+        drawButton(
+          ctx,
+          hitAreas.inlineQuickBuyBtn,
+          mergeCount > 0 ? '一键升阶' : '一键购买',
+          {
+            bg: !affordable ? THEME.ironPanel : mergeCount > 0 ? THEME.moltenTop : THEME.emeraldForgeTop,
+            bgEnd: !affordable ? THEME.ironPanelDark : mergeCount > 0 ? THEME.moltenBot : THEME.emeraldForgeBot,
+            border: !affordable
+              ? 'rgba(148, 163, 184, 0.18)'
+              : mergeCount > 0
+              ? THEME.gold
+              : 'rgba(78, 222, 163, 0.65)',
+            textColor: affordable ? '#FFFFFF' : '#94A3B8',
+            fontSize: 12,
+            radius: 10,
+            bevelHeight: 2.5,
+            disabled: !affordable,
+          }
+        );
+      } else if (isUnlockStage) {
+        const unlockPulse = 0.5 + 0.5 * Math.sin(time * 6);
+        drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
+          fill: `rgba(15, 76, 58, ${0.38 + unlockPulse * 0.14})`,
+          border: 'rgba(78, 222, 163, 0.58)',
+        });
+        ctx.fillStyle = '#DCFCE7';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        drawFittedText(
+          ctx,
+          '扩格阶段 · 点击高亮绿色 + 格扩建背包',
+          22,
+          239,
+          248,
+          12,
+          10,
+          '800'
+        );
+        fillRoundRect(ctx, w - 102, 225, 80, 28, 8, THEME.emeraldForgeTop, THEME.goldMuted, 1.2);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        drawFittedText(ctx, `剩余 ${game.pendingUnlocks} 格`, w - 62, 239, 72, 12, 10, '800');
       } else if (game.wave === 1 && game.grid.items.length <= 1) {
         // Spacious, clean Wave 1 onboarding hint
         drawObsidianPanel(ctx, 12, 216, w - 24, 46, 11, {
@@ -1708,7 +1876,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillStyle = THEME.goldTier;
-        drawFittedText(ctx, '拖下方装备入亮格购买 · 点装备看 ★ 羁绊', w / 2, 223, w - 40, 11.5, 9, '700');
+        drawFittedText(ctx, '点选商店卡一键买 / 点亮格放入 · 支持拖拽换位', w / 2, 223, w - 40, 11.5, 9, '700');
         ctx.fillStyle = '#94A3B8';
         drawFittedText(ctx, '同阶叠放 2合1 升阶 · 胜后点 + 格扩建背包', w / 2, 241, w - 40, 10.5, 9, '500');
       } else if (shopHasMergeable) {
@@ -1719,7 +1887,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.fillStyle = THEME.goldTier;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, '✦ 商店有可 2合1 升阶装备 · 拖至背包同名装备升阶', w / 2, 239, w - 40, 11, 9, '700');
+        drawFittedText(ctx, '✦ 商店有可 2合1 升阶装备 · 点选后一键升阶或拖入', w / 2, 239, w - 40, 11, 9, '700');
       } else {
         drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
           fill: 'rgba(18, 22, 33, 0.72)',
@@ -1729,12 +1897,11 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const synLabel = activeSynergy.links.length > 0 ? `已激活连携 ×${activeSynergy.links.length} · ` : '';
-        drawFittedText(ctx, `${synLabel}拖拽放置/换位 · 拖至底部半价出售`, w / 2, 239, w - 40, 11, 9, '600');
+        drawFittedText(ctx, `${synLabel}点选买/放或拖拽换位 · 拖至底部半价回收`, w / 2, 239, w - 40, 11, 9, '600');
       }
 
       // 4. Full-Width Aligned 5x5 Backpack Stage (y: 263..544)
       // Seamless dark-leather & forged-metal recessed plinth with soft side shadow vignettes (no stiff empty pillars!)
-      const isUnlockStage = game.phase === 'PREP' && game.pendingUnlocks > 0;
       drawObsidianPanel(ctx, 12, GRID_Y - 5, w - 24, GRID_PIXEL_SIZE + 10, 16, {
         fill: 'rgba(13, 17, 26, 0.94)',
         surface: 'wood_tray',
@@ -1852,6 +2019,62 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
       }
 
+      // Build synergy link item map & render glowing synergy beams UNDERNEATH placed item tiles (above cell base)
+      const itemMap = new Map(game.grid.items.map((it) => [it.instanceId, it]));
+      if (drag && drag.moved && dragEval) {
+        if (dragEval.status === 'valid') {
+          itemMap.set(drag.source === 'bag' ? drag.instanceId : -1, {
+            instanceId: drag.source === 'bag' ? drag.instanceId : -1,
+            itemId: drag.itemId,
+            tier: drag.tier,
+            row: dragEval.row,
+            col: dragEval.col,
+            rotated: drag.rotated,
+          });
+        } else if (dragEval.status === 'swap' && dragEval.swapPlan) {
+          const sp = dragEval.swapPlan;
+          itemMap.set(drag.instanceId, {
+            instanceId: drag.instanceId,
+            itemId: drag.itemId,
+            tier: drag.tier,
+            row: dragEval.row,
+            col: dragEval.col,
+            rotated: drag.rotated,
+          });
+          itemMap.set(sp.target.instanceId, {
+            instanceId: sp.target.instanceId,
+            itemId: sp.target.itemId,
+            tier: sp.target.tier,
+            row: sp.targetNewRow,
+            col: sp.targetNewCol,
+            rotated: sp.targetNewRotated,
+          });
+        }
+      }
+
+      // Subtle under-tile synergy conduit glow (never slashes across item artwork!)
+      for (const link of activeSynergy.links) {
+        const from = itemMap.get(link.fromId);
+        const to = itemMap.get(link.toId);
+        if (!from || !to) continue;
+        const p1 = getItemCenter(from);
+        const p2 = getItemCenter(to);
+        const pulsed = linkPulseByItem.has(link.fromId) || linkPulseByItem.has(link.toId);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = link.color;
+        ctx.globalAlpha = pulsed ? 0.85 : 0.42;
+        ctx.lineWidth = pulsed ? 6.5 : 4.2;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = link.color;
+        ctx.shadowBlur = pulsed ? 14 : 7;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Draw placed items (dim the one currently being dragged; pulse mergeable targets)
       const combatStateById = new Map();
       if (game.phase === 'COMBAT' && game.combat) {
@@ -1895,6 +2118,38 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.restore();
       }
 
+      // Refined seam-border rune nodes at shared cell edges (cleanly indicates active synergy without occluding icons)
+      for (const link of activeSynergy.links) {
+        const from = itemMap.get(link.fromId);
+        const to = itemMap.get(link.toId);
+        if (!from || !to) continue;
+        const p1 = getItemCenter(from);
+        const p2 = getItemCenter(to);
+        const mx = (p1.x + p2.x) / 2;
+        const my = (p1.y + p2.y) / 2;
+        const pulsed = linkPulseByItem.has(link.fromId) || linkPulseByItem.has(link.toId);
+        const r = pulsed ? 5.2 : 3.8;
+        ctx.save();
+        ctx.shadowColor = link.color;
+        ctx.shadowBlur = pulsed ? 12 : 6;
+        ctx.fillStyle = '#0B101C';
+        ctx.strokeStyle = link.color;
+        ctx.lineWidth = pulsed ? 1.8 : 1.3;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - r);
+        ctx.lineTo(mx + r, my);
+        ctx.lineTo(mx, my + r);
+        ctx.lineTo(mx - r, my);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFFBEB';
+        ctx.beginPath();
+        ctx.arc(mx, my, pulsed ? 1.8 : 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Draw ★ synergy target cell markers when inspecting or dragging an item
       if (game.phase === 'PREP') {
         let starOrigin = null;
@@ -1934,66 +2189,6 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             ctx.restore();
           }
         }
-      }
-
-      // Draw active synergy lines on the grid (with combat pulse glow!)
-      const itemMap = new Map(game.grid.items.map((it) => [it.instanceId, it]));
-      if (drag && drag.moved && dragEval) {
-        if (dragEval.status === 'valid') {
-          itemMap.set(drag.source === 'bag' ? drag.instanceId : -1, {
-            instanceId: drag.source === 'bag' ? drag.instanceId : -1,
-            itemId: drag.itemId,
-            tier: drag.tier,
-            row: dragEval.row,
-            col: dragEval.col,
-            rotated: drag.rotated,
-          });
-        } else if (dragEval.status === 'swap' && dragEval.swapPlan) {
-          const sp = dragEval.swapPlan;
-          itemMap.set(drag.instanceId, {
-            instanceId: drag.instanceId,
-            itemId: drag.itemId,
-            tier: drag.tier,
-            row: dragEval.row,
-            col: dragEval.col,
-            rotated: drag.rotated,
-          });
-          itemMap.set(sp.target.instanceId, {
-            instanceId: sp.target.instanceId,
-            itemId: sp.target.itemId,
-            tier: sp.target.tier,
-            row: sp.targetNewRow,
-            col: sp.targetNewCol,
-            rotated: sp.targetNewRotated,
-          });
-        }
-      }
-
-      for (const link of activeSynergy.links) {
-        const from = itemMap.get(link.fromId);
-        const to = itemMap.get(link.toId);
-        if (!from || !to) continue;
-        const p1 = getItemCenter(from);
-        const p2 = getItemCenter(to);
-        const pulsed = linkPulseByItem.has(link.fromId) || linkPulseByItem.has(link.toId);
-        ctx.save();
-        ctx.strokeStyle = link.color;
-        ctx.lineWidth = pulsed ? 4.2 : 2.4;
-        if (pulsed) {
-          ctx.shadowColor = link.color;
-          ctx.shadowBlur = 12;
-        }
-        ctx.setLineDash(pulsed ? [] : [5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = link.color;
-        ctx.beginPath();
-        ctx.arc((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, pulsed ? 4.8 : 3.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
       }
 
       // Drag placement preview highlight (valid / merge / swap / invalid)
@@ -2346,13 +2541,13 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             ctx.fillStyle = canMerge ? '#FEF3C7' : '#E0F2FE';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            drawFittedText(ctx, canMerge ? '拖至金框升阶' : '拖入背包购买', card.x + card.w / 2, card.y + 115, card.w - 30, 10, 8, '700');
+            drawFittedText(ctx, canMerge ? '点/拖金框升阶' : '点格/拖入购买', card.x + card.w / 2, card.y + 115, card.w - 30, 10, 8, '700');
           } else {
             ctx.fillStyle = '#94A3B8';
             ctx.font = font(10, '500');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
-            drawWrappedText(ctx, def.shortDesc, card.x + card.w / 2, card.y + 104, card.w - 12, 13, 2);
+            drawWrappedText(ctx, getItemShortDesc(offer.itemId, offer.tier), card.x + card.w / 2, card.y + 104, card.w - 12, 13, 2);
           }
 
           ctx.restore();
@@ -2380,16 +2575,17 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           bevelColor: THEME.ironBevel,
           bevelHeight: 3,
         });
-        drawButton(ctx, hitAreas.rotateBtn, '↻ 旋转 (R)', {
-          bg: selectedInstanceId !== null ? '#0E4F6E' : THEME.ironPanel,
-          bgEnd: selectedInstanceId !== null ? '#082F49' : THEME.ironPanelDark,
-          border: selectedInstanceId !== null ? 'rgba(125, 211, 252, 0.52)' : 'rgba(148, 163, 184, 0.16)',
-          textColor: selectedInstanceId !== null ? '#E0F2FE' : '#94A3B8',
+        const rotateEnabled = canRotateCurrentTarget();
+        drawButton(ctx, hitAreas.rotateBtn, '↻ 旋转', {
+          bg: rotateEnabled ? '#0E4F6E' : THEME.ironPanel,
+          bgEnd: rotateEnabled ? '#082F49' : THEME.ironPanelDark,
+          border: rotateEnabled ? 'rgba(125, 211, 252, 0.58)' : 'rgba(148, 163, 184, 0.14)',
+          textColor: rotateEnabled ? '#E0F2FE' : '#64748B',
           fontSize: 13,
           radius: 10,
           bevelColor: THEME.ironBevel,
           bevelHeight: 3,
-          disabled: selectedInstanceId === null,
+          disabled: !rotateEnabled,
         });
 
         // Primary CTA: Forged Deep Emerald & Antique Gold Button (inner hairline frame + crossed swords + shimmer sweep)
@@ -2679,14 +2875,21 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         });
       }
 
-      // Toast banner
+      // Non-occluding Toast banner (docked neatly above shop tray at y: 506, never covers combat arena or Hero/Dragon!)
       if (toast) {
-        fillRoundRect(ctx, 44, 70, w - 88, 30, 15, 'rgba(15, 23, 42, 0.96)', toast.color, 1.5);
+        const maxT = toast.maxTimer || 1.6;
+        const elapsed = maxT - toast.timer;
+        const fadeIn = Math.min(1, elapsed / 0.12);
+        const fadeOut = Math.min(1, toast.timer / 0.28);
+        const toastAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
+        ctx.save();
+        ctx.globalAlpha = toastAlpha;
+        fillRoundRect(ctx, 28, 506, w - 56, 28, 14, 'rgba(9, 13, 22, 0.95)', toast.color, 1.4);
         ctx.fillStyle = toast.color;
-        ctx.font = font(12, '700');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(toast.text, w / 2, 85);
+        drawFittedText(ctx, toast.text, w / 2, 520.5, w - 76, 11.5, 9.5, '700');
+        ctx.restore();
       }
 
       // 6. Modals: RELIC (3-choice) / VICTORY / DEFEAT (Antique Bronze Main Frames + Obsidian Relic Cards)

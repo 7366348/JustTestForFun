@@ -1,13 +1,18 @@
 import {
   createGrid,
   canUnlockCell,
+  canPlaceItem,
+  findMergeableBagItems,
+  getItemAtCell,
+  getLockedCount,
   unlockCell,
   placeItem,
   moveItem,
   removeItem,
   rotateItem,
 } from './grid.js';
-import { getItemSellPrice, MAX_TIER } from './items.js';
+import { getItemDef, getItemDimensions, getItemSellPrice, MAX_TIER } from './items.js';
+import { computeSynergies } from './synergy.js';
 import { createShop, rollShopSlots, markOfferSold, toggleShopLock, REFRESH_COST } from './shop.js';
 import { createRelicMods, rollRelicChoices } from './relics.js';
 import { TOTAL_WAVES, getWaveGoldReward, isRelicWave, getWaveDefinition } from './waves.js';
@@ -71,7 +76,7 @@ export function unlockGridCell(state, row, col) {
     return { ok: false, reason: 'invalid_cell' };
   }
   unlockCell(state.grid, row, col);
-  state.pendingUnlocks -= 1;
+  state.pendingUnlocks = Math.max(0, Math.min(state.pendingUnlocks - 1, getLockedCount(state.grid)));
   return { ok: true, remaining: state.pendingUnlocks };
 }
 
@@ -112,6 +117,88 @@ export function buyAndPlaceShopItem(state, slotIndex, row, col, rotated = false)
     state.runStats.totalMerges += 1;
   }
   return { ok: true, merged: res.merged, item: res.item };
+}
+
+export function findBestPlacementForItem(grid, relicMods, itemId, tier = 1) {
+  const def = getItemDef(itemId);
+  const orientations = def.width === def.height ? [false] : [false, true];
+  let best = null;
+
+  for (const rotated of orientations) {
+    for (let r = 0; r < grid.size; r += 1) {
+      for (let c = 0; c < grid.size; c += 1) {
+        if (!canPlaceItem(grid, itemId, r, c, rotated).ok) continue;
+        const syn = computeSynergies(grid, relicMods, {
+          instanceId: -1,
+          itemId,
+          tier,
+          row: r,
+          col: c,
+          rotated,
+        });
+        const centerDist = Math.abs(r - 2) + Math.abs(c - 2);
+        const score = syn.links.length * 100 - centerDist * 4 - (rotated ? 1 : 0);
+        if (!best || score > best.score) {
+          best = { row: r, col: c, rotated, synergyLinks: syn.links.length, score };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+export function quickBuyShopItem(state, slotIndex) {
+  if (state.phase !== 'PREP') return { ok: false, reason: 'wrong_phase' };
+  const offer = state.shop.slots[slotIndex];
+  if (!offer || offer.sold) return { ok: false, reason: 'not_available' };
+  if (state.gold < offer.cost) return { ok: false, reason: 'insufficient_gold' };
+
+  // Priority 1: instant 2-in-1 merge with an existing matching bag item (works even when bag is full!)
+  const mergeables = findMergeableBagItems(state.grid, offer.itemId, offer.tier);
+  if (mergeables.length > 0) {
+    const target = mergeables[0];
+    return buyAndPlaceShopItem(state, slotIndex, target.row, target.col, target.rotated);
+  }
+
+  // Priority 2: best empty slot maximizing active synergy links
+  const best = findBestPlacementForItem(state.grid, state.relicMods, offer.itemId, offer.tier);
+  if (!best) {
+    return { ok: false, reason: 'no_space' };
+  }
+  return buyAndPlaceShopItem(state, slotIndex, best.row, best.col, best.rotated);
+}
+
+export function tryBuyShopItemAtCell(state, slotIndex, row, col) {
+  if (state.phase !== 'PREP') return { ok: false, reason: 'wrong_phase' };
+  const offer = state.shop.slots[slotIndex];
+  if (!offer || offer.sold) return { ok: false, reason: 'not_available' };
+  if (state.gold < offer.cost) return { ok: false, reason: 'insufficient_gold' };
+
+  // Direct tap on a mergeable bag item -> instant 2-in-1 merge
+  const existing = getItemAtCell(state.grid, row, col);
+  if (existing) {
+    if (existing.itemId === offer.itemId && existing.tier === offer.tier && existing.tier < MAX_TIER) {
+      return buyAndPlaceShopItem(state, slotIndex, existing.row, existing.col, existing.rotated);
+    }
+    return { ok: false, reason: 'occupied' };
+  }
+
+  // Try placing at tapped empty cell (default orientation first, then auto-rotated, plus anchor shifts covering (row, col))
+  const def = getItemDef(offer.itemId);
+  const orientations = def.width === def.height ? [false] : [false, true];
+  for (const rotated of orientations) {
+    const { width, height } = getItemDimensions(offer.itemId, rotated);
+    for (let dr = 0; dr < height; dr += 1) {
+      for (let dc = 0; dc < width; dc += 1) {
+        const anchorRow = row - dr;
+        const anchorCol = col - dc;
+        if (canPlaceItem(state.grid, offer.itemId, anchorRow, anchorCol, rotated).ok) {
+          return buyAndPlaceShopItem(state, slotIndex, anchorRow, anchorCol, rotated);
+        }
+      }
+    }
+  }
+  return { ok: false, reason: 'no_space' };
 }
 
 export function moveBagItem(state, instanceId, row, col, rotated = null) {
@@ -203,8 +290,9 @@ export function resolveWaveVictory(state) {
     return;
   }
 
-  // Grant 2 adjacent grid cell unlocks
-  state.pendingUnlocks += UNLOCKS_PER_WAVE;
+  // Grant up to 2 adjacent grid cell unlocks, strictly clamped to remaining locked cells
+  const lockedCount = getLockedCount(state.grid);
+  state.pendingUnlocks = Math.min(state.pendingUnlocks + UNLOCKS_PER_WAVE, lockedCount);
   state.wave += 1;
 
   // Roll shop for next wave (respects lock)

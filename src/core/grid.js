@@ -400,3 +400,7 @@ export function getUnlockedCount(grid) {
   }
   return count;
 }
+
+export function getLockedCount(grid) {
+  return Math.max(0, grid.size * grid.size - getUnlockedCount(grid));
+}

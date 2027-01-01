@@ -99,8 +99,8 @@ test('Feed and Detail interactive controls satisfy >=44x44 touch targets, >=88x8
     ['resetHudBtn', detail.resetHudBtn],
     ['muteHudBtn', detail.muteHudBtn],
     ['speedBtn', detail.speedBtn],
-    ['inlineRotateBtn', detail.inlineRotateBtn],
     ['inlineSellBtn', detail.inlineSellBtn],
+    ['inlineQuickBuyBtn', detail.inlineQuickBuyBtn],
     ['refreshBtn', detail.refreshBtn],
     ['lockBtn', detail.lockBtn],
     ['rotateBtn', detail.rotateBtn],
@@ -116,7 +116,7 @@ test('Feed and Detail interactive controls satisfy >=44x44 touch targets, >=88x8
 
   // Spacing between adjacent / destructive controls
   assert.ok(horizontalGap(detail.resetHudBtn, detail.muteHudBtn) >= 8, 'resetHudBtn & muteHudBtn gap >= 8px');
-  assert.ok(horizontalGap(detail.inlineRotateBtn, detail.inlineSellBtn) >= 8, 'inlineRotateBtn & inlineSellBtn gap >= 8px');
+  assert.equal(detail.inlineRotateBtn, undefined, 'duplicate inlineRotateBtn should be removed');
   assert.ok(horizontalGap(detail.refreshBtn, detail.lockBtn) >= 8, 'refreshBtn & lockBtn gap >= 8px');
   assert.ok(horizontalGap(detail.lockBtn, detail.rotateBtn) >= 8, 'lockBtn & rotateBtn gap >= 8px');
   assert.ok(verticalGap(detail.restartBtn, detail.endFeedBtn) >= 8, 'restartBtn & endFeedBtn gap >= 8px');

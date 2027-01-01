@@ -20,11 +20,16 @@ import {
   roundRectPath,
 } from '../src/ui/canvasUtils.js';
 import { THEME } from '../src/ui/artAssets.js';
+import { getItemDef, getTierValue } from '../src/core/items.js';
 import { drawEnemyAvatar, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
 
+const FEED_WHETSTONE_DEF = getItemDef('whetstone');
+const FEED_WHETSTONE_DMG_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.damageBonus, 3) * 100);
+const FEED_WHETSTONE_CRIT_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.critBonus, 3) * 100);
+
 export const FEED_COMBO_HITS = [
-  { t: 0.06, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 94, fy: 478, angle: -0.58, flip: 1, hitStop: 0.045 },
+  { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 94, fy: 478, angle: -0.58, flip: 1, hitStop: 0.045 },
   { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 238, fy: 492, angle: 0.62, flip: -1, hitStop: 0.048 },
   { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 98, fy: 528, angle: -0.35, flip: 1, hitStop: 0.055 },
   { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 494, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
@@ -337,13 +342,15 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
     state.starbursts.push({
       x: cx,
       y: cy,
-      radius: 54,
+      radius: 44,
       spikes: 10,
       speedLines: 8,
       outerColor: '#F59E0B',
       midColor: '#FEF08A',
       life: 0.36,
       maxLife: 0.36,
+      layer: 'grid_back',
+      maxAlpha: 0.52,
     });
   }
 
@@ -814,6 +821,54 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.restore();
       }
 
+      // Back-layer resonance aura, beams & restrained starburst (strictly beneath tile text & stars)
+      if (state.whetstonePlaced) {
+        const scx = layout.centerSlot.x + layout.cellSize / 2;
+        const scy = layout.centerSlot.y + layout.cellSize / 2;
+        const lcx = layout.leftSword.x + layout.cellSize / 2;
+        const rcx = layout.rightSword.x + layout.cellSize / 2;
+
+        for (const sb of state.starbursts) {
+          if (sb.layer !== 'grid_back') continue;
+          const progress = 1 - Math.max(0, sb.life / sb.maxLife);
+          drawImpactStarburst(ctx, sb.x, sb.y, sb.radius, progress, {
+            outerColor: sb.outerColor,
+            midColor: sb.midColor,
+            spikes: sb.spikes || 10,
+            speedLines: sb.speedLines || 8,
+            alpha: Math.min(sb.maxAlpha ?? 0.52, (sb.life / sb.maxLife) * 0.8),
+          });
+        }
+
+        drawRuneAuraRing(ctx, lcx, scy, 31, state.time, {
+          primary: '#F4C860',
+          secondary: '#FEF08A',
+          glowColor: 'rgba(244, 200, 96, 0.28)',
+          alpha: 0.62,
+          speed: 1.15,
+          motes: 4,
+        });
+        drawRuneAuraRing(ctx, rcx, scy, 31, state.time, {
+          primary: '#F4C860',
+          secondary: '#FEF08A',
+          glowColor: 'rgba(244, 200, 96, 0.28)',
+          alpha: 0.62,
+          speed: -1.15,
+          motes: 4,
+        });
+        drawRuneAuraRing(ctx, scx, scy, 33, state.time, {
+          primary: '#F97316',
+          secondary: '#FFFBEB',
+          glowColor: 'rgba(249, 115, 22, 0.32)',
+          alpha: 0.68,
+          speed: 1.4,
+          motes: 6,
+        });
+
+        drawEnergyBeam(ctx, scx, scy, lcx, scy, state.time);
+        drawEnergyBeam(ctx, scx, scy, rcx, scy, state.time);
+      }
+
       // High-tier backpack items: 2x Tier-3 Short Swords flanking the center slot (with charge scale pop)
       const buffed = state.whetstonePlaced;
       const drawScaledTile = (rect, itemId, tier, scale, opts) => {
@@ -858,48 +913,17 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         { opacity: 0.94, time: state.time }
       );
 
-      // Dual-layer golden electric resonance beams + rotating awakening rune rings once Whetstone locks in
+      // Center awakened ★★★ Whetstone tile + zero-overlap buff micro-capsules
       if (state.whetstonePlaced) {
-        const scx = layout.centerSlot.x + layout.cellSize / 2;
-        const scy = layout.centerSlot.y + layout.cellSize / 2;
         const lcx = layout.leftSword.x + layout.cellSize / 2;
         const rcx = layout.rightSword.x + layout.cellSize / 2;
-
-        // Rotating golden rune aura rings around both awakened swords & central whetstone
-        drawRuneAuraRing(ctx, lcx, scy, 33, state.time, {
-          primary: '#F4C860',
-          secondary: '#FEF08A',
-          glowColor: 'rgba(244, 200, 96, 0.35)',
-          alpha: 0.78,
-          speed: 1.15,
-          motes: 4,
-        });
-        drawRuneAuraRing(ctx, rcx, scy, 33, state.time, {
-          primary: '#F4C860',
-          secondary: '#FEF08A',
-          glowColor: 'rgba(244, 200, 96, 0.35)',
-          alpha: 0.78,
-          speed: -1.15,
-          motes: 4,
-        });
-        drawRuneAuraRing(ctx, scx, scy, 35, state.time, {
-          primary: '#F97316',
-          secondary: '#FFFBEB',
-          glowColor: 'rgba(249, 115, 22, 0.42)',
-          alpha: 0.86,
-          speed: 1.4,
-          motes: 6,
-        });
-
-        drawEnergyBeam(ctx, scx, scy, lcx, scy, state.time);
-        drawEnergyBeam(ctx, scx, scy, rcx, scy, state.time);
         drawPlacedItemTile(ctx, layout.centerSlot, 'whetstone', 3, {
           buffed: true,
           synergyCount: 2,
           time: state.time,
         });
 
-        // Sleek zero-overlap buff micro-capsules anchored cleanly below each awakened sword (inside empty row 2, never touching Hourglass/Money Pouch!)
+        // Sleek zero-overlap buff micro-capsules anchored cleanly below each awakened sword (inside empty row 2)
         const pillY = layout.leftSword.y + layout.cellSize + 8;
         const pillW = 76;
         const pillH = 20;
@@ -918,7 +942,16 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           ctx.fillStyle = '#FEF08A';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          drawFittedText(ctx, '+35%伤/+15%暴', pxCenter, pillY + pillH / 2 + 0.5, pillW - 8, 9.5, 8, '800');
+          drawFittedText(
+            ctx,
+            `+${FEED_WHETSTONE_DMG_PCT}%伤/+${FEED_WHETSTONE_CRIT_PCT}%暴`,
+            pxCenter,
+            pillY + pillH / 2 + 0.5,
+            pillW - 8,
+            9.5,
+            8,
+            '800'
+          );
         }
       }
       ctx.restore();
@@ -1023,7 +1056,16 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#E2E8F0';
-        drawFittedText(ctx, '十字武器：伤害 +35% · 暴击 +15%', textX, layout.whetstoneCard.y + 47, textMaxW, 11.5, 9.5, '600');
+        drawFittedText(
+          ctx,
+          `十字武器：伤害 +${FEED_WHETSTONE_DMG_PCT}% · 暴击 +${FEED_WHETSTONE_CRIT_PCT}%`,
+          textX,
+          layout.whetstoneCard.y + 47,
+          textMaxW,
+          11.5,
+          9.5,
+          '600'
+        );
         ctx.fillStyle = '#94A3B8';
         drawFittedText(ctx, '放入中格同时激活左右两把 ★★★ 短剑', textX, layout.whetstoneCard.y + 68, textMaxW, 10.5, 9, '500');
       } else {
@@ -1037,13 +1079,17 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           border: state.phase === 'victory' ? 'rgba(78, 222, 163, 0.52)' : 'rgba(244, 200, 96, 0.52)',
         });
 
-        // Left resonance badge + status copy
+        // Left resonance badge + status copy (strictly consistent with bottom status bar)
         const statusTitle =
           state.phase === 'synergy'
-            ? '金光共鸣充能完成！双剑暴击倍率激增'
+            ? '金光共鸣充能中！双剑暴击倍率激增'
+            : state.phase === 'shatter'
+            ? '4 段重斩斩杀达成！猩红魔龙崩碎中…'
             : state.phase === 'victory'
             ? '连携暴击清场！4 段重斩溢出秒杀 Boss'
-            : `双剑连携爆发中 · 第 ${Math.max(1, state.comboCount)} 段重斩`;
+            : state.comboCount > 0
+            ? `双剑连携爆发中 · 第 ${state.comboCount} 段重斩`
+            : '双剑连携爆发启动！';
 
         ctx.fillStyle = state.phase === 'victory' ? '#6EE7B7' : '#FEF08A';
         ctx.textAlign = 'left';
@@ -1328,8 +1374,9 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         });
       }
 
-      // Multi-pointed Radial Impact Starbursts & Speed Lines (Additive Glow)
+      // Multi-pointed Radial Impact Starbursts & Speed Lines (Additive Glow; grid_back already rendered under tiles)
       for (const sb of state.starbursts) {
+        if (sb.layer === 'grid_back') continue;
         const progress = 1 - Math.max(0, sb.life / sb.maxLife);
         drawImpactStarburst(ctx, sb.x, sb.y, sb.radius, progress, {
           outerColor: sb.outerColor,
@@ -1445,13 +1492,19 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.fillStyle = '#FEF08A';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(
-          ctx,
-          state.phase === 'shatter'
+        const bottomStatusText =
+          state.phase === 'flying'
+            ? '暴击磨刀石嵌入中…'
+            : state.phase === 'synergy'
+            ? '双剑金光共鸣充能中…'
+            : state.phase === 'shatter'
             ? '猩红魔龙崩碎消散中…'
             : state.comboCount > 0
             ? `连携重斩爆发中 · COMBO ×${state.comboCount}`
-            : '暴击磨刀石共鸣充能中…',
+            : '双剑连携爆发启动！';
+        drawFittedText(
+          ctx,
+          bottomStatusText,
           cx,
           layout.primaryBtn.y + 44,
           layout.primaryBtn.w - 24,

@@ -1,4 +1,4 @@
-import { GRID_SIZE, createGrid, inBounds } from './grid.js';
+import { GRID_SIZE, createGrid, getLockedCount, inBounds } from './grid.js';
 import { ITEMS, MAX_TIER } from './items.js';
 import { RELICS, createRelicMods } from './relics.js';
 import { createShop } from './shop.js';
@@ -87,7 +87,7 @@ export function deserializeRunState(data, rng = Math.random) {
   const maxHp = Math.max(1, Math.floor(Number(data.maxHp) || INITIAL_HP));
   const hp = Math.max(0, Math.min(maxHp, Math.floor(Number(data.hp) ?? maxHp)));
   const gold = Math.max(0, Math.floor(Number(data.gold) ?? INITIAL_GOLD));
-  const pendingUnlocks = Math.max(0, Math.min(16, Math.floor(Number(data.pendingUnlocks) || 0)));
+  const rawPendingUnlocks = Math.max(0, Math.min(16, Math.floor(Number(data.pendingUnlocks) || 0)));
 
   // Validate grid unlocked matrix
   if (
@@ -100,6 +100,7 @@ export function deserializeRunState(data, rng = Math.random) {
   }
 
   const grid = createGrid(data.grid.unlocked);
+  const pendingUnlocks = Math.min(rawPendingUnlocks, getLockedCount(grid));
   let maxId = 0;
 
   if (Array.isArray(data.grid.items)) {
