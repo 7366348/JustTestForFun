@@ -70,15 +70,22 @@ export function drawButton(ctx, rect, label, options = {}) {
   ctx.fillStyle = textColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const textMaxW = Math.max(12, rect.w - 10);
   if (subLabel) {
-    ctx.font = font(fontSize, '700');
-    ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 - 8);
-    ctx.font = font(Math.max(10, fontSize - 4), '500');
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText(subLabel, rect.x + rect.w / 2, rect.y + rect.h / 2 + 10);
+    drawFittedText(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 - 9, textMaxW, fontSize, 10, '700');
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    drawFittedText(
+      ctx,
+      subLabel,
+      rect.x + rect.w / 2,
+      rect.y + rect.h / 2 + 11,
+      textMaxW,
+      Math.max(10, fontSize - 4),
+      9,
+      '500'
+    );
   } else {
-    ctx.font = font(fontSize, '700');
-    ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
+    drawFittedText(ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, textMaxW, fontSize, 9, '700');
   }
   ctx.restore();
 }
@@ -91,30 +98,93 @@ export function drawBar(ctx, x, y, w, h, ratio, fillColor, bgColor = 'rgba(15,23
   }
 }
 
-export function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
+export function drawFittedText(
+  ctx,
+  text,
+  x,
+  y,
+  maxWidth,
+  baseSize = 13,
+  minSize = 9,
+  weight = '700'
+) {
+  const str = String(text);
+  let size = baseSize;
+  ctx.font = font(size, weight);
+  while (size > minSize && ctx.measureText(str).width > maxWidth) {
+    size -= 1;
+    ctx.font = font(size, weight);
+  }
+  let output = str;
+  if (ctx.measureText(output).width > maxWidth) {
+    while (output.length > 1 && ctx.measureText(output + '…').width > maxWidth) {
+      output = output.slice(0, -1);
+    }
+    output = output.length < str.length ? `${output}…` : output;
+  }
+  ctx.fillText(output, x, y);
+  return { text: output, fontSize: size };
+}
+
+const NO_LINE_START_CHARS = new Set(['%', ')', '）', '、', '，', '。', '！', '？', '·', '/', ':', '：']);
+
+export function wrapTextLines(ctx, text, maxWidth, maxLines = 3) {
   const chars = Array.from(String(text));
+  const lines = [];
   let line = '';
-  let lineCount = 0;
-  for (let i = 0; i < chars.length; i += 1) {
-    const testLine = line + chars[i];
+  let i = 0;
+
+  while (i < chars.length) {
+    const ch = chars[i];
+    const testLine = line + ch;
     if (ctx.measureText(testLine).width > maxWidth && line.length > 0) {
-      ctx.fillText(line, x, y + lineCount * lineHeight);
-      line = chars[i];
-      lineCount += 1;
-      if (lineCount >= maxLines - 1) {
-        const rest = chars.slice(i).join('');
+      if (lines.length >= maxLines - 1) {
+        const rest = line + chars.slice(i).join('');
         let clipped = rest;
         while (ctx.measureText(clipped + '…').width > maxWidth && clipped.length > 1) {
           clipped = clipped.slice(0, -1);
         }
-        ctx.fillText(clipped === rest ? clipped : clipped + '…', x, y + lineCount * lineHeight);
-        return;
+        lines.push(clipped === rest ? clipped : `${clipped}…`);
+        return lines;
       }
+
+      // Avoid starting the next line with '%' or punctuation (e.g. "15" / "%暴" -> pull digits/char down)
+      if (NO_LINE_START_CHARS.has(ch) && line.length > 2) {
+        let pullCount = 1;
+        while (
+          pullCount < Math.min(4, line.length - 1) &&
+          /[0-9.+-]/.test(line[line.length - pullCount])
+        ) {
+          pullCount += 1;
+        }
+        const splitAt = line.length - pullCount + (/[0-9.+-]/.test(line[line.length - pullCount]) ? 0 : 1);
+        if (splitAt > 0 && splitAt < line.length) {
+          const carried = line.slice(splitAt);
+          lines.push(line.slice(0, splitAt));
+          line = carried + ch;
+          i += 1;
+          continue;
+        }
+      }
+
+      lines.push(line);
+      line = ch;
     } else {
       line = testLine;
     }
+    i += 1;
   }
+
   if (line) {
-    ctx.fillText(line, x, y + lineCount * lineHeight);
+    lines.push(line);
   }
+  return lines;
+}
+
+export function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 3) {
+  const lines = wrapTextLines(ctx, text, maxWidth, maxLines);
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    ctx.fillText(lines[idx], x, y + idx * lineHeight);
+  }
+  return lines;
 }

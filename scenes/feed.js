@@ -1,5 +1,57 @@
-import { drawBar, drawButton, fillRoundRect, font, pointInRect } from '../src/ui/canvasUtils.js';
-import { drawEnemyAvatar, drawItemIcon, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
+import { drawBar, drawButton, drawFittedText, fillRoundRect, font, pointInRect } from '../src/ui/canvasUtils.js';
+import { drawEnemyAvatar, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
+
+export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
+  const w = viewport.logicalWidth;
+  const cellSize = 66;
+  const gridW = cellSize * 3;
+  const gridX = Math.round((w - gridW) / 2);
+  const gridY = 116;
+
+  const cardW = 318;
+  const cardX = Math.round((w - cardW) / 2);
+  const cardY = 332;
+  const cardH = 88;
+
+  const bossCardW = 318;
+  const bossCardX = Math.round((w - bossCardW) / 2);
+  const bossCardY = 438;
+  const bossCardH = 166;
+
+  return {
+    gridX,
+    gridY,
+    cellSize,
+    muteBtn: { x: 14, y: 24, w: 44, h: 44 },
+    muteHit: { x: 10, y: 24, w: 52, h: 44 },
+    centerSlot: {
+      x: gridX + cellSize,
+      y: gridY + cellSize,
+      w: cellSize,
+      h: cellSize,
+    },
+    leftSword: {
+      x: gridX,
+      y: gridY + cellSize,
+      w: cellSize,
+      h: cellSize,
+    },
+    rightSword: {
+      x: gridX + cellSize * 2,
+      y: gridY + cellSize,
+      w: cellSize,
+      h: cellSize,
+    },
+    whetstoneCard: { x: cardX, y: cardY, w: cardW, h: cardH },
+    bossCard: { x: bossCardX, y: bossCardY, w: bossCardW, h: bossCardH },
+    bossCenter: { x: bossCardX + 78, y: bossCardY + 86 },
+    // Douyin Feed single-click hot-zone >= 88x88 logical px, centered inside safe area
+    primaryBtn: { x: 36, y: 624, w: w - 72, h: 88 },
+    detailBtn: { x: 36, y: 624, w: w - 72, h: 64 },
+    resetBtn: { x: 96, y: 700, w: w - 192, h: 46 },
+  };
+}
 
 function easeOutBack(t) {
   const c1 = 1.70158;
@@ -68,54 +120,7 @@ export function createFeedScene({ switchScene, audio = null }) {
   }
 
   function getLayout(viewport) {
-    const w = viewport.logicalWidth;
-    const cellSize = 66;
-    const gridW = cellSize * 3;
-    const gridX = Math.round((w - gridW) / 2);
-    const gridY = 116;
-
-    const cardW = 318;
-    const cardX = Math.round((w - cardW) / 2);
-    const cardY = 332;
-    const cardH = 88;
-
-    const bossCardW = 318;
-    const bossCardX = Math.round((w - bossCardW) / 2);
-    const bossCardY = 438;
-    const bossCardH = 166;
-
-    return {
-      gridX,
-      gridY,
-      cellSize,
-      muteBtn: { x: 14, y: 30, w: 44, h: 32 },
-      muteHit: { x: 8, y: 24, w: 56, h: 44 },
-      centerSlot: {
-        x: gridX + cellSize,
-        y: gridY + cellSize,
-        w: cellSize,
-        h: cellSize,
-      },
-      leftSword: {
-        x: gridX,
-        y: gridY + cellSize,
-        w: cellSize,
-        h: cellSize,
-      },
-      rightSword: {
-        x: gridX + cellSize * 2,
-        y: gridY + cellSize,
-        w: cellSize,
-        h: cellSize,
-      },
-      whetstoneCard: { x: cardX, y: cardY, w: cardW, h: cardH },
-      bossCard: { x: bossCardX, y: bossCardY, w: bossCardW, h: bossCardH },
-      bossCenter: { x: bossCardX + 82, y: bossCardY + 86 },
-      // Douyin Feed single-click hot-zone >= 88x88 logical px, centered inside safe area
-      primaryBtn: { x: 36, y: 626, w: w - 72, h: 88 },
-      detailBtn: { x: 36, y: 624, w: w - 72, h: 64 },
-      resetBtn: { x: 96, y: 700, w: w - 192, h: 44 },
-    };
+    return getFeedLayout(viewport);
   }
 
   function triggerFeedShowcase() {
@@ -191,8 +196,8 @@ export function createFeedScene({ switchScene, audio = null }) {
         spawnBurst(195, 215, '#facc15', 28);
         spawnRing(195, 215, '#fde047', 88);
         state.floats.push(
-          { x: 122, y: 176, text: '伤害+35% 暴击+15%', color: '#fde047', size: 13, life: 1.0 },
-          { x: 268, y: 176, text: '伤害+35% 暴击+15%', color: '#fde047', size: 13, life: 1.0 }
+          { x: 129, y: 274, text: '+35%伤 +15%暴', color: '#fde047', size: 12, life: 0.95 },
+          { x: 261, y: 274, text: '+35%伤 +15%暴', color: '#fde047', size: 12, life: 0.95 }
         );
       } else if (state.phase === 'synergy' && state.phaseTimer >= 0.55) {
         state.phase = 'combat';
@@ -200,9 +205,9 @@ export function createFeedScene({ switchScene, audio = null }) {
         state.combatStep = 0;
       } else if (state.phase === 'combat') {
         const hits = [
-          { t: 0.08, dmg: 76, sword: 0, label: '暴击 -76!' },
-          { t: 0.28, dmg: 82, sword: 1, label: '暴击 -82!' },
-          { t: 0.48, dmg: 82, sword: 0, label: '终结暴击 -82!' },
+          { t: 0.08, dmg: 76, sword: 0, label: '暴击 -76!', fx: 102, fy: 470 },
+          { t: 0.28, dmg: 82, sword: 1, label: '暴击 -82!', fx: 120, fy: 506 },
+          { t: 0.48, dmg: 82, sword: 0, label: '终结 -82!', fx: 108, fy: 544 },
         ];
         while (
           state.combatStep < hits.length &&
@@ -217,37 +222,37 @@ export function createFeedScene({ switchScene, audio = null }) {
           state.shakeTimer = 0.26;
           state.swordFlash[hit.sword] = 1;
           audio?.play('crit');
-          spawnRing(118, 524, '#facc15', 58);
+          spawnRing(114, 524, '#facc15', 54);
           state.slashes.push({
-            x: 118 + (Math.random() - 0.5) * 26,
-            y: 524 + (Math.random() - 0.5) * 20,
+            x: 114 + (Math.random() - 0.5) * 20,
+            y: 524 + (Math.random() - 0.5) * 18,
             angle: hit.sword === 0 ? -0.6 : 0.6,
             life: 0.28,
           });
           state.floats.push({
-            x: 130 + (hit.sword === 0 ? -12 : 24),
-            y: 492,
+            x: hit.fx,
+            y: hit.fy,
             text: hit.label,
             color: '#facc15',
-            size: 18,
-            life: 0.85,
+            size: 16,
+            life: 0.72,
           });
-          spawnBurst(118, 524, '#f97316', 18);
+          spawnBurst(114, 524, '#f97316', 18);
         }
 
         if (state.combatStep >= hits.length && state.phaseTimer >= 0.95) {
           state.phase = 'victory';
           state.phaseTimer = 0;
           audio?.play('victory');
-          spawnBurst(118, 524, '#fde047', 34);
-          spawnRing(118, 524, '#4ade80', 84);
+          spawnBurst(114, 524, '#fde047', 34);
+          spawnRing(114, 524, '#4ade80', 80);
           state.floats.push({
-            x: 195,
-            y: 432,
-            text: 'Boss 秒杀通关! 总伤 240',
+            x: 114,
+            y: 486,
+            text: '秒杀! -240',
             color: '#4ade80',
             size: 16,
-            life: 1.1,
+            life: 1.0,
           });
         }
       }
@@ -476,15 +481,19 @@ export function createFeedScene({ switchScene, audio = null }) {
           1.5
         );
         ctx.fillStyle = '#fde047';
-        ctx.font = font(15, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(
+        drawFittedText(
+          ctx,
           state.phase === 'victory'
             ? '连携暴击触发成功！两把短剑瞬间清场'
             : '金光连携已激活！双短剑暴击连斩中…',
           w / 2,
-          layout.whetstoneCard.y + 43
+          layout.whetstoneCard.y + 43,
+          layout.whetstoneCard.w - 20,
+          14,
+          11,
+          '800'
         );
       }
 

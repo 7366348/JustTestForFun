@@ -338,25 +338,30 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     );
   }
 
-  // Icon
-  const iconSize = Math.min(rect.w, rect.h) * (showName ? 0.72 : 0.85);
-  const iconCy = showName ? rect.y + rect.h * 0.44 : rect.y + rect.h * 0.5;
+  // Icon (sized & centered to stay clear of top stars/badges and bottom label)
+  const minDim = Math.min(rect.w, rect.h);
+  const iconSize = minDim * (showName ? 0.58 : 0.78);
+  const iconCy = showName ? rect.y + rect.h * 0.50 : rect.y + rect.h * 0.52;
   drawItemIcon(ctx, itemId, rect.x + rect.w / 2, iconCy, iconSize);
 
-  // Tier stars top-left
-  ctx.fillStyle = style.star;
-  ctx.font = font(10, '800');
+  // Tier stars top-left (crisp outline so stars never blend into icon)
+  const starSize = rect.w <= 56 ? 9 : 10;
+  ctx.font = font(starSize, '800');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('★'.repeat(tier), rect.x + 6, rect.y + 5);
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeText('★'.repeat(tier), rect.x + 5, rect.y + 4);
+  ctx.fillStyle = style.star;
+  ctx.fillText('★'.repeat(tier), rect.x + 5, rect.y + 4);
 
-  // Active synergy count badge top-right
+  // Active synergy count badge top-right (high-contrast pill)
   if (synergyCount > 0) {
     const badgeW = 20;
     const badgeH = 13;
-    const bx = rect.x + rect.w - badgeW - 4;
-    const by = rect.y + 4;
-    fillRoundRect(ctx, bx, by, badgeW, badgeH, 5, 'rgba(250, 204, 21, 0.24)', 'rgba(250, 204, 21, 0.85)', 1);
+    const bx = rect.x + rect.w - badgeW - 3;
+    const by = rect.y + 3;
+    fillRoundRect(ctx, bx, by, badgeW, badgeH, 5, 'rgba(15, 23, 42, 0.88)', '#facc15', 1.1);
     ctx.fillStyle = '#fef08a';
     ctx.font = font(8, '800');
     ctx.textAlign = 'center';
@@ -364,13 +369,17 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     ctx.fillText(`✦${synergyCount}`, bx + badgeW / 2, by + badgeH / 2 + 0.5);
   }
 
-  // Short item name bottom
+  // Short item name bottom (with dark halo for legibility over CD bar)
   if (showName) {
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = font(Math.min(11, Math.max(9, Math.floor(rect.w / 5))), '700');
+    const nameSize = Math.min(11, Math.max(9, Math.floor(rect.w / 5.2)));
+    ctx.font = font(nameSize, '700');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(def.name, rect.x + rect.w / 2, rect.y + rect.h - 4);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.lineWidth = 2.6;
+    ctx.strokeText(def.name, rect.x + rect.w / 2, rect.y + rect.h - 3);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(def.name, rect.x + rect.w / 2, rect.y + rect.h - 3);
   }
 
   ctx.restore();

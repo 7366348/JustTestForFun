@@ -29,17 +29,76 @@ import {
 import {
   drawBar,
   drawButton,
+  drawFittedText,
   drawWrappedText,
   fillRoundRect,
   font,
   pointInRect,
 } from '../src/ui/canvasUtils.js';
 import { drawEnemyAvatar, drawItemIcon, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
+import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
 
-const CELL_SIZE = 54;
-const GRID_X = 60;
-const GRID_Y = 272;
-const GRID_PIXEL_SIZE = CELL_SIZE * GRID_SIZE;
+export const CELL_SIZE = 54;
+export const GRID_X = 60;
+export const GRID_Y = 268;
+export const GRID_PIXEL_SIZE = CELL_SIZE * GRID_SIZE;
+export const DRAG_THRESHOLD = 10;
+export const TOUCH_DRAG_OFFSET_Y = -44;
+
+export function isModalPhase(phase) {
+  return phase === 'RELIC' || phase === 'VICTORY' || phase === 'DEFEAT';
+}
+
+export function computeDragPoint(point, pointerType = 'mouse', moved = true) {
+  const offsetY = pointerType === 'touch' && moved ? TOUCH_DRAG_OFFSET_Y : 0;
+  return {
+    x: point.x,
+    y: Math.max(24, point.y + offsetY),
+  };
+}
+
+export function getDetailLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
+  const w = viewport.logicalWidth;
+  const shopCards = [0, 1, 2].map((i) => ({
+    x: 16 + i * 123,
+    y: 546,
+    w: 112,
+    h: 140,
+  }));
+  return {
+    logicalWidth: w,
+    logicalHeight: viewport.logicalHeight,
+    gridRect: { x: GRID_X, y: GRID_Y, w: GRID_PIXEL_SIZE, h: GRID_PIXEL_SIZE },
+    // Top HUD (all interactive controls >= 44x44 logical px, >= 8px gap between destructive/adjacent buttons)
+    backBtn: { x: 10, y: 18, w: 56, h: 44 },
+    wavePill: { x: 70, y: 18, w: 66, h: 44 },
+    hpPill: { x: 140, y: 18, w: 72, h: 44 },
+    goldPill: { x: 216, y: 18, w: 62, h: 44 },
+    resetHudBtn: { x: 284, y: 18, w: 44, h: 44 },
+    muteHudBtn: { x: 336, y: 18, w: 44, h: 44 },
+    // Mid bar controls (>= 44x44, 8px gap between Rotate and Sell to prevent accidental selling)
+    speedBtn: { x: 290, y: 217, w: 86, h: 44 },
+    inlineRotateBtn: { x: 240, y: 217, w: 66, h: 44 },
+    inlineSellBtn: { x: 314, y: 217, w: 66, h: 44 },
+    // Shop & Recycle
+    shopCards,
+    recycleZone: { x: 16, y: 546, w: 358, h: 140 },
+    // Bottom action row (>= 44px tall, 11px spacing)
+    refreshBtn: { x: 16, y: 694, w: 112, h: 44 },
+    lockBtn: { x: 139, y: 694, w: 112, h: 44 },
+    rotateBtn: { x: 262, y: 694, w: 112, h: 44 },
+    battleBtn: { x: 16, y: 746, w: 358, h: 56 },
+    // Modals
+    relicCards: [0, 1, 2].map((i) => ({
+      x: 26,
+      y: 234 + i * 124,
+      w: 338,
+      h: 110,
+    })),
+    restartBtn: { x: 48, y: 504, w: 294, h: 52 },
+    endFeedBtn: { x: 84, y: 568, w: 222, h: 46 },
+  };
+}
 
 function getItemRect(row, col, itemId, rotated) {
   const { width, height } = getItemDimensions(itemId, rotated);
@@ -108,7 +167,8 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
   let time = 0;
   let selectedInstanceId = null;
   let selectedShopSlot = null;
-  let drag = null; // { source: 'shop'|'bag', slotIndex?, instanceId?, itemId, tier, rotated, x, y, startX, startY, moved }
+  let drag = null; // { source: 'shop'|'bag', slotIndex?, instanceId?, itemId, tier, rotated, x, y, rawX, rawY, startX, startY, originX, originY, pointerType, moved }
+  let snapBack = null; // { itemId, tier, rotated, fromX, fromY, toX, toY, timer, maxTimer }
   let floats = [];
   let slashes = [];
   let particles = [];
@@ -168,6 +228,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
     selectedInstanceId = null;
     selectedShopSlot = null;
     drag = null;
+    snapBack = null;
     floats = [];
     slashes = [];
     particles = [];
@@ -198,9 +259,9 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
   function getEnemyPosition(index, count) {
     if (count === 1) {
-      return { x: 266, y: 142 };
+      return { x: 266, y: 136 };
     }
-    return index === 0 ? { x: 214, y: 142 } : { x: 318, y: 142 };
+    return index === 0 ? { x: 214, y: 136 } : { x: 318, y: 136 };
   }
 
   function handleCombatEvents(events) {
@@ -375,33 +436,21 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
   }
 
   function getStaticHitAreas() {
-    const shopCards = [0, 1, 2].map((i) => ({
-      x: 16 + i * 123,
-      y: 556,
-      w: 112,
-      h: 140,
-    }));
-    return {
-      backBtn: { x: 12, y: 26, w: 58, h: 34 },
-      resetHudBtn: { x: 292, y: 26, w: 38, h: 34 },
-      muteHudBtn: { x: 334, y: 26, w: 44, h: 34 },
-      speedBtn: { x: 294, y: 228, w: 82, h: 34 },
-      inlineRotateBtn: { x: 248, y: 226, w: 62, h: 38 },
-      inlineSellBtn: { x: 314, y: 226, w: 62, h: 38 },
-      shopCards,
-      recycleZone: { x: 16, y: 558, w: 358, h: 116 },
-      refreshBtn: { x: 16, y: 704, w: 112, h: 42 },
-      lockBtn: { x: 139, y: 704, w: 112, h: 42 },
-      rotateBtn: { x: 262, y: 704, w: 112, h: 42 },
-      battleBtn: { x: 16, y: 754, w: 358, h: 52 },
-      relicCards: [0, 1, 2].map((i) => ({
-        x: 28,
-        y: 236 + i * 128,
-        w: 334,
-        h: 112,
-      })),
-      restartBtn: { x: 48, y: 504, w: 294, h: 52 },
-      endFeedBtn: { x: 84, y: 568, w: 222, h: 44 },
+    return getDetailLayout();
+  }
+
+  function triggerSnapBack(activeDrag) {
+    if (!activeDrag || !activeDrag.moved) return;
+    snapBack = {
+      itemId: activeDrag.itemId,
+      tier: activeDrag.tier,
+      rotated: activeDrag.rotated,
+      fromX: activeDrag.x,
+      fromY: activeDrag.y,
+      toX: activeDrag.originX ?? activeDrag.startX,
+      toY: activeDrag.originY ?? activeDrag.startY,
+      timer: 0.18,
+      maxTimer: 0.18,
     };
   }
 
@@ -468,6 +517,9 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         activeSynergyLinks: syn.links.length,
         selectedInstanceId,
         selectedShopSlot,
+        shopLocked: game.shop.locked,
+        isDragging: Boolean(drag && drag.moved),
+        hasSnapBack: Boolean(snapBack),
         ownedRelics: game.ownedRelics.map((r) => r.id),
         runStats: game.runStats,
       };
@@ -475,6 +527,10 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
     update(dt) {
       time += dt;
+      if (snapBack) {
+        snapBack.timer -= dt;
+        if (snapBack.timer <= 0) snapBack = null;
+      }
       if (resetConfirmTimer > 0) {
         resetConfirmTimer = Math.max(0, resetConfirmTimer - dt);
       }
@@ -542,33 +598,11 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       }
     },
 
-    onPointerDown(point) {
+    onPointerDown(point, rawEvent = null) {
       hitAreas = getStaticHitAreas();
+      const pointerType = rawEvent?.pointerType || 'mouse';
 
-      // Top HUD buttons (always active)
-      if (pointInRect(point.x, point.y, hitAreas.backBtn)) {
-        audio?.play('click');
-        persistState();
-        switchScene('feed');
-        return;
-      }
-      if (pointInRect(point.x, point.y, hitAreas.muteHudBtn)) {
-        audio?.toggleMute();
-        audio?.play('click');
-        return;
-      }
-      if (pointInRect(point.x, point.y, hitAreas.resetHudBtn)) {
-        audio?.play('click');
-        if (resetConfirmTimer > 0) {
-          resetRun();
-        } else {
-          resetConfirmTimer = 3.0;
-          showToast('再次点击 ↺ 确认重置本局进度', '#fbbf24', 2.6);
-        }
-        return;
-      }
-
-      // Modals take priority
+      // Modals take absolute priority and intercept ALL background clicks (including Top HUD)
       if (game.phase === 'RELIC') {
         for (let i = 0; i < game.relicChoices.length; i += 1) {
           if (pointInRect(point.x, point.y, hitAreas.relicCards[i])) {
@@ -593,6 +627,29 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           audio?.play('click');
           switchScene('feed');
           return;
+        }
+        return;
+      }
+
+      // Top HUD buttons (active during PREP and COMBAT)
+      if (pointInRect(point.x, point.y, hitAreas.backBtn)) {
+        audio?.play('click');
+        persistState();
+        switchScene('feed');
+        return;
+      }
+      if (pointInRect(point.x, point.y, hitAreas.muteHudBtn)) {
+        audio?.toggleMute();
+        audio?.play('click');
+        return;
+      }
+      if (pointInRect(point.x, point.y, hitAreas.resetHudBtn)) {
+        audio?.play('click');
+        if (resetConfirmTimer > 0) {
+          resetRun();
+        } else {
+          resetConfirmTimer = 3.0;
+          showToast('再次点击 ↺ 确认重置本局进度', '#fbbf24', 2.6);
         }
         return;
       }
@@ -683,6 +740,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             showToast(`金币不足（需要 ${offer.cost}G）`, '#f87171');
             return;
           }
+          const cardRect = hitAreas.shopCards[i];
           drag = {
             source: 'shop',
             slotIndex: i,
@@ -691,8 +749,13 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             rotated: false,
             x: point.x,
             y: point.y,
+            rawX: point.x,
+            rawY: point.y,
             startX: point.x,
             startY: point.y,
+            originX: cardRect.x + cardRect.w / 2,
+            originY: cardRect.y + 56,
+            pointerType,
             moved: false,
           };
           return;
@@ -726,6 +789,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         if (item) {
           selectedInstanceId = item.instanceId;
           selectedShopSlot = null;
+          const itemCenter = getItemCenter(item);
           drag = {
             source: 'bag',
             instanceId: item.instanceId,
@@ -734,8 +798,13 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             rotated: item.rotated,
             x: point.x,
             y: point.y,
+            rawX: point.x,
+            rawY: point.y,
             startX: point.x,
             startY: point.y,
+            originX: itemCenter.x,
+            originY: itemCenter.y,
+            pointerType,
             moved: false,
           };
           return;
@@ -748,11 +817,14 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
     onPointerMove(point) {
       if (!drag) return;
-      drag.x = point.x;
-      drag.y = point.y;
-      if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) > 6) {
+      drag.rawX = point.x;
+      drag.rawY = point.y;
+      if (!drag.moved && Math.hypot(point.x - drag.startX, point.y - drag.startY) >= DRAG_THRESHOLD) {
         drag.moved = true;
       }
+      const effective = computeDragPoint(point, drag.pointerType, drag.moved);
+      drag.x = effective.x;
+      drag.y = effective.y;
     },
 
     onPointerUp(point) {
@@ -776,7 +848,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         return;
       }
 
-      // Dropping an owned bag item onto the bottom Recycle/Sell zone
+      // Dropping an owned bag item onto the bottom Recycle/Sell zone (check raw pointer position)
       if (
         activeDrag.source === 'bag' &&
         pointInRect(point.x, point.y, hitAreas.recycleZone)
@@ -791,7 +863,8 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         return;
       }
 
-      const evalRes = getDragEvaluation({ ...activeDrag, x: point.x, y: point.y });
+      const dropPoint = computeDragPoint(point, activeDrag.pointerType, activeDrag.moved);
+      const evalRes = getDragEvaluation({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
 
       if (activeDrag.source === 'shop') {
         if (evalRes.status === 'valid' || evalRes.status === 'merge') {
@@ -816,9 +889,12 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
               spawnRing(center.x, center.y, '#4ade80', 34);
             }
             persistState();
+          } else {
+            triggerSnapBack({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
           }
         } else {
-          showToast('请拖入已解锁的空网格，或叠放同阶装备升阶', '#94a3b8');
+          triggerSnapBack({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
+          showToast('已取消购买 · 请拖入已解锁空格或同阶叠放', '#94a3b8');
         }
       } else if (activeDrag.source === 'bag') {
         if (evalRes.status === 'valid' || evalRes.status === 'merge' || evalRes.status === 'swap') {
@@ -845,15 +921,21 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
               audio?.play('place');
             }
             persistState();
+          } else {
+            triggerSnapBack({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
           }
         } else {
-          showToast('位置冲突或未解锁，已还原', '#f87171');
+          triggerSnapBack({ ...activeDrag, x: dropPoint.x, y: dropPoint.y });
+          showToast('位置冲突或未解锁，已回弹还原', '#f87171');
         }
       }
     },
 
     onPointerCancel() {
-      drag = null;
+      if (drag) {
+        triggerSnapBack(drag);
+        drag = null;
+      }
     },
 
     render(ctx, viewport) {
@@ -875,56 +957,55 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // 1. Top HUD Bar (y: 26..60)
+      // 1. Top HUD Bar (y: 18..62, 44px tall touch targets)
       drawButton(ctx, hitAreas.backBtn, '← Feed', {
-        bg: 'rgba(30, 41, 59, 0.92)',
-        border: 'rgba(148, 163, 184, 0.4)',
+        bg: 'rgba(30, 41, 59, 0.94)',
+        border: 'rgba(148, 163, 184, 0.45)',
         fontSize: 11,
         radius: 10,
       });
 
-      fillRoundRect(ctx, 74, 26, 72, 34, 10, 'rgba(30, 41, 59, 0.9)', 'rgba(96, 165, 250, 0.4)', 1);
+      const { wavePill, hpPill, goldPill } = hitAreas;
+      fillRoundRect(ctx, wavePill.x, wavePill.y, wavePill.w, wavePill.h, 10, 'rgba(30, 41, 59, 0.92)', 'rgba(96, 165, 250, 0.45)', 1.2);
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = font(12, '700');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${game.wave}/${game.totalWaves} 波`, 110, 43);
+      drawFittedText(ctx, `${game.wave}/${game.totalWaves} 波`, wavePill.x + wavePill.w / 2, wavePill.y + wavePill.h / 2, wavePill.w - 8, 12, 9, '700');
 
-      fillRoundRect(ctx, 150, 26, 74, 34, 10, 'rgba(30, 41, 59, 0.9)', 'rgba(248, 113, 113, 0.45)', 1);
+      fillRoundRect(ctx, hpPill.x, hpPill.y, hpPill.w, hpPill.h, 10, 'rgba(30, 41, 59, 0.92)', 'rgba(248, 113, 113, 0.5)', 1.2);
       ctx.fillStyle = '#fca5a5';
-      ctx.fillText(`♥${game.hp}/${game.maxHp}`, 187, 43);
+      drawFittedText(ctx, `♥${game.hp}/${game.maxHp}`, hpPill.x + hpPill.w / 2, hpPill.y + hpPill.h / 2, hpPill.w - 8, 12, 9, '700');
 
-      fillRoundRect(ctx, 228, 26, 60, 34, 10, 'rgba(30, 41, 59, 0.9)', 'rgba(250, 204, 21, 0.5)', 1);
+      fillRoundRect(ctx, goldPill.x, goldPill.y, goldPill.w, goldPill.h, 10, 'rgba(30, 41, 59, 0.92)', 'rgba(250, 204, 21, 0.55)', 1.2);
       ctx.fillStyle = '#fde047';
-      ctx.fillText(`¥${game.gold}`, 258, 43);
+      drawFittedText(ctx, `¥${game.gold}`, goldPill.x + goldPill.w / 2, goldPill.y + goldPill.h / 2, goldPill.w - 8, 12, 9, '700');
 
       drawButton(ctx, hitAreas.resetHudBtn, '↺', {
-        bg: resetConfirmTimer > 0 ? 'rgba(180, 83, 9, 0.9)' : 'rgba(30, 41, 59, 0.92)',
-        border: resetConfirmTimer > 0 ? '#fde047' : 'rgba(148, 163, 184, 0.4)',
-        fontSize: 15,
+        bg: resetConfirmTimer > 0 ? 'rgba(180, 83, 9, 0.94)' : 'rgba(30, 41, 59, 0.94)',
+        border: resetConfirmTimer > 0 ? '#fde047' : 'rgba(148, 163, 184, 0.45)',
+        fontSize: 16,
         radius: 10,
       });
 
       const muted = audio ? audio.isMuted() : false;
       drawButton(ctx, hitAreas.muteHudBtn, muted ? '🔇' : '🔊', {
-        bg: muted ? 'rgba(51, 65, 85, 0.85)' : 'rgba(30, 41, 59, 0.92)',
-        border: muted ? 'rgba(148, 163, 184, 0.35)' : 'rgba(250, 204, 21, 0.45)',
-        fontSize: 14,
+        bg: muted ? 'rgba(51, 65, 85, 0.9)' : 'rgba(30, 41, 59, 0.94)',
+        border: muted ? 'rgba(148, 163, 184, 0.4)' : 'rgba(250, 204, 21, 0.5)',
+        fontSize: 15,
         radius: 10,
       });
 
-      // 2. Combat / Preview Arena (y: 66..218)
-      fillRoundRect(ctx, 14, 66, w - 28, 152, 16, 'rgba(15, 23, 42, 0.92)', 'rgba(71, 85, 105, 0.5)', 1.5);
+      // 2. Combat / Preview Arena (y: 68..210, 142px tall)
+      fillRoundRect(ctx, 12, 68, w - 24, 142, 16, 'rgba(15, 23, 42, 0.92)', 'rgba(71, 85, 105, 0.5)', 1.5);
 
       const waveData = game.phase === 'COMBAT' && game.combat ? game.combat : getPreviewWave(game);
       const enemies = game.phase === 'COMBAT' && game.combat ? game.combat.enemies : waveData.enemies;
       const waveTitle = game.phase === 'COMBAT' && game.combat ? game.combat.waveTitle : waveData.title;
 
       ctx.fillStyle = waveData.type === 'boss' || waveData.waveType === 'boss' ? '#fca5a5' : '#93c5fd';
-      ctx.font = font(12, '700');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(waveTitle, w / 2, 74);
+      drawFittedText(ctx, waveTitle, w / 2, 74, w - 48, 12, 10, '700');
 
       // Left: Player side
       const playerShield = game.phase === 'COMBAT' && game.combat
@@ -934,64 +1015,72 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
       ctx.save();
       if (playerShield > 0) {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(82, 138, 32, 0, Math.PI * 2);
+        ctx.arc(80, 132, 31, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.fillStyle = playerHitFlash > 0 ? '#ffffff' : '#1e3a8a';
       ctx.strokeStyle = playerHitFlash > 0 ? '#f87171' : '#60a5fa';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(82, 138, 27, 0, Math.PI * 2);
+      ctx.arc(80, 132, 26, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = playerHitFlash > 0 ? '#0f172a' : '#f8fafc';
-      ctx.font = font(13, '800');
+      ctx.font = font(12, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('冒险者', 82, 138);
+      ctx.fillText('冒险者', 80, 132);
       ctx.restore();
 
-      drawBar(ctx, 32, 174, 100, 12, game.hp / game.maxHp, '#22c55e', 'rgba(15,23,42,0.9)', 5);
+      drawBar(ctx, 28, 166, 104, 12, game.hp / game.maxHp, '#22c55e', 'rgba(15,23,42,0.9)', 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawFittedText(ctx, `${game.hp}/${game.maxHp}`, 80, 172, 96, 9, 8, '700');
+
       ctx.fillStyle = playerShield > 0 ? '#7dd3fc' : '#cbd5e1';
-      ctx.font = font(10, '700');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(
+      drawFittedText(
+        ctx,
         playerShield > 0 ? `🛡 护盾 ${playerShield} · 遗物×${game.ownedRelics.length}` : `遗物 ×${game.ownedRelics.length}`,
-        82,
-        192
+        80,
+        184,
+        122,
+        10,
+        8,
+        '700'
       );
 
       // VS divider
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
       ctx.font = font(14, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('VS', 148, 138);
+      ctx.fillText('VS', 146, 132);
 
       // Right: Enemies
       enemies.forEach((enemy, idx) => {
         const pos = getEnemyPosition(idx, enemies.length);
-        const radius = enemies.length === 1 ? (enemy.kind === 'boss' ? 33 : 29) : 23;
+        const radius = enemies.length === 1 ? (enemy.kind === 'boss' ? 31 : 27) : 22;
         ctx.save();
         if (enemy.hp <= 0) ctx.globalAlpha = 0.25;
-        drawEnemyAvatar(ctx, enemy, pos.x, pos.y - 6, radius);
+        drawEnemyAvatar(ctx, enemy, pos.x, pos.y - 4, radius);
         ctx.restore();
 
         const barW = enemies.length === 1 ? 132 : 92;
-        drawBar(ctx, pos.x - barW / 2, 174, barW, 12, enemy.hp / enemy.maxHp, '#ef4444', 'rgba(15,23,42,0.9)', 5);
+        drawBar(ctx, pos.x - barW / 2, 166, barW, 12, enemy.hp / enemy.maxHp, '#ef4444', 'rgba(15,23,42,0.9)', 5);
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = font(9, '700');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${enemy.hp}/${enemy.maxHp}`, pos.x, 180);
+        drawFittedText(ctx, `${enemy.hp}/${enemy.maxHp}`, pos.x, 172, barW - 8, 9, 8, '700');
 
         if (game.phase === 'COMBAT' && enemy.hp > 0) {
-          drawBar(ctx, pos.x - barW / 2, 189, barW, 5, enemy.cdProgress || 0, '#f59e0b', 'rgba(15,23,42,0.8)', 2);
+          drawBar(ctx, pos.x - barW / 2, 180, barW, 5, enemy.cdProgress || 0, '#f59e0b', 'rgba(15,23,42,0.8)', 2);
         }
 
         const tags = [`攻${enemy.attack}`];
@@ -999,10 +1088,9 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         if (enemy.poison > 0) tags.push(`毒${enemy.poison}`);
         if (enemy.enrageStacks > 0) tags.push(`狂×${enemy.enrageStacks}`);
         ctx.fillStyle = enemy.enrageStacks > 0 ? '#fca5a5' : enemy.poison > 0 ? '#86efac' : '#cbd5e1';
-        ctx.font = font(10, '700');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText(tags.join(' · '), pos.x, 197);
+        drawFittedText(ctx, tags.join(' · '), pos.x, 188, enemies.length === 1 ? 196 : 100, 10, 8, '700');
       });
 
       // Wave announcement banner inside arena
@@ -1010,15 +1098,13 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         const alpha = Math.min(1, waveBanner.timer * 2.2);
         ctx.save();
         ctx.globalAlpha = alpha;
-        fillRoundRect(ctx, 48, 108, w - 96, 56, 14, 'rgba(2, 6, 23, 0.92)', waveBanner.color, 2);
+        fillRoundRect(ctx, 48, 102, w - 96, 56, 14, 'rgba(2, 6, 23, 0.94)', waveBanner.color, 2);
         ctx.fillStyle = '#f8fafc';
-        ctx.font = font(15, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(waveBanner.title, w / 2, 128);
+        drawFittedText(ctx, waveBanner.title, w / 2, 122, w - 116, 15, 11, '800');
         ctx.fillStyle = waveBanner.color;
-        ctx.font = font(11, '700');
-        ctx.fillText(waveBanner.subtitle, w / 2, 149);
+        drawFittedText(ctx, waveBanner.subtitle, w / 2, 143, w - 116, 11, 9, '700');
         ctx.restore();
       }
 
@@ -1061,27 +1147,43 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         return computeSynergies(game.grid, game.relicMods);
       })();
 
-      // 3. Mid Status / Inspector Bar (y: 224..266, 42px tall)
+      // 3. Mid Status / Inspector Bar (y: 216..262, 46px tall)
       if (game.phase === 'COMBAT') {
-        fillRoundRect(ctx, 14, 226, w - 28, 38, 10, 'rgba(15, 23, 42, 0.85)', 'rgba(56, 189, 248, 0.3)', 1);
+        fillRoundRect(ctx, 12, 217, 272, 44, 10, 'rgba(15, 23, 42, 0.88)', 'rgba(56, 189, 248, 0.35)', 1.2);
         ctx.fillStyle = '#93c5fd';
-        ctx.font = font(12, '700');
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`自动战斗中 · 已激活连携 ×${activeSynergy.links.length}`, 24, 245);
+        drawFittedText(
+          ctx,
+          `⚔ 自动战斗中（背包锁定）· 连携×${activeSynergy.links.length}`,
+          22,
+          239,
+          252,
+          12,
+          9,
+          '700'
+        );
         drawButton(ctx, hitAreas.speedBtn, `${game.battleSpeed}x 速度`, {
           bg: game.battleSpeed === 2 ? '#0284c7' : '#334155',
-          border: game.battleSpeed === 2 ? '#7dd3fc' : 'rgba(148,163,184,0.4)',
+          border: game.battleSpeed === 2 ? '#7dd3fc' : 'rgba(148,163,184,0.45)',
           fontSize: 12,
-          radius: 9,
+          radius: 10,
         });
       } else if (game.pendingUnlocks > 0) {
-        fillRoundRect(ctx, 14, 226, w - 28, 38, 10, 'rgba(34, 197, 94, 0.16)', 'rgba(74, 222, 128, 0.65)', 1.2);
+        fillRoundRect(ctx, 12, 217, w - 24, 44, 10, 'rgba(34, 197, 94, 0.18)', 'rgba(74, 222, 128, 0.72)', 1.4);
         ctx.fillStyle = '#86efac';
-        ctx.font = font(13, '700');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`点击外围绿色高亮暗格扩建背包（剩余 ${game.pendingUnlocks} 格）`, w / 2, 245);
+        drawFittedText(
+          ctx,
+          `点击外围绿色 + 格扩建背包（剩余 ${game.pendingUnlocks} 格）`,
+          w / 2,
+          239,
+          w - 44,
+          13,
+          10,
+          '800'
+        );
       } else if (drag && drag.moved) {
         const previewId = drag.source === 'bag' ? drag.instanceId : -1;
         const previewStats = activeSynergy.statsById.get(previewId);
@@ -1092,36 +1194,32 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             )
           : buildShopPreviewSummary(drag.itemId, drag.tier);
 
-        fillRoundRect(ctx, 14, 224, w - 28, 42, 10, 'rgba(30, 41, 59, 0.94)', 'rgba(250, 204, 21, 0.55)', 1.2);
+        fillRoundRect(ctx, 12, 216, w - 24, 46, 10, 'rgba(30, 41, 59, 0.96)', 'rgba(250, 204, 21, 0.65)', 1.4);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = '#f8fafc';
-        ctx.font = font(11, '800');
-        ctx.fillText(info.line1, 22, 230);
+        drawFittedText(ctx, info.line1, 22, 223, w - 44, 11, 9, '800');
         ctx.fillStyle = '#fde047';
-        ctx.font = font(10, '600');
-        drawWrappedText(ctx, info.line2, 22, 247, w - 44, 12, 1);
+        drawFittedText(ctx, info.line2, 22, 241, w - 44, 10, 9, '600');
       } else if (selectedInstanceId !== null) {
         const selItem = game.grid.items.find((it) => it.instanceId === selectedInstanceId);
         if (selItem) {
           const st = activeSynergy.statsById.get(selItem.instanceId);
           const info = buildBagInspectorSummary(selItem, st);
 
-          fillRoundRect(ctx, 14, 224, 228, 42, 10, 'rgba(30, 41, 59, 0.94)', 'rgba(56, 189, 248, 0.5)', 1.2);
+          fillRoundRect(ctx, 12, 216, 222, 46, 10, 'rgba(30, 41, 59, 0.96)', 'rgba(56, 189, 248, 0.55)', 1.3);
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
           ctx.fillStyle = '#f8fafc';
-          ctx.font = font(11, '800');
-          drawWrappedText(ctx, info.line1, 22, 230, 214, 13, 1);
-          ctx.fillStyle = st?.synergyCount > 0 ? '#fde047' : '#94a3b8';
-          ctx.font = font(10, '600');
-          drawWrappedText(ctx, info.line2, 22, 248, 214, 12, 1);
+          drawFittedText(ctx, info.line1, 20, 223, 206, 11, 9, '800');
+          ctx.fillStyle = st?.synergyCount > 0 ? '#fde047' : '#cbd5e1';
+          drawFittedText(ctx, info.line2, 20, 241, 206, 10, 9, '600');
 
           drawButton(ctx, hitAreas.inlineRotateBtn, '↻ 旋转', {
             bg: '#0369a1',
             border: '#7dd3fc',
             fontSize: 12,
-            radius: 9,
+            radius: 10,
           });
           drawButton(
             ctx,
@@ -1131,30 +1229,47 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
               bg: '#991b1b',
               border: '#fca5a5',
               fontSize: 11,
-              radius: 9,
+              radius: 10,
             }
           );
         }
       } else if (selectedShopSlot !== null && game.shop.slots[selectedShopSlot] && !game.shop.slots[selectedShopSlot].sold) {
         const offer = game.shop.slots[selectedShopSlot];
         const info = buildShopPreviewSummary(offer.itemId, offer.tier);
-        fillRoundRect(ctx, 14, 224, w - 28, 42, 10, 'rgba(30, 41, 59, 0.94)', 'rgba(250, 204, 21, 0.45)', 1.2);
+        const affordable = game.gold >= offer.cost;
+        fillRoundRect(
+          ctx,
+          12,
+          216,
+          w - 24,
+          46,
+          10,
+          'rgba(30, 41, 59, 0.96)',
+          affordable ? 'rgba(250, 204, 21, 0.55)' : 'rgba(248, 113, 113, 0.55)',
+          1.3
+        );
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = '#f8fafc';
-        ctx.font = font(11, '800');
-        ctx.fillText(info.line1, 22, 230);
+        drawFittedText(ctx, `${info.line1}${affordable ? ' · 拖入背包购买' : ' · 金币不足'}`, 22, 223, w - 44, 11, 9, '800');
+        ctx.fillStyle = '#e2e8f0';
+        drawFittedText(ctx, info.line2, 22, 241, w - 44, 10, 9, '600');
+      } else if (game.wave === 1 && game.grid.items.length <= 1) {
+        // First-time onboarding hint (clear rules at a glance)
+        fillRoundRect(ctx, 12, 216, w - 24, 46, 10, 'rgba(30, 41, 59, 0.88)', 'rgba(250, 204, 21, 0.45)', 1.2);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#fde047';
+        drawFittedText(ctx, '① 拖下方装备入亮格购买  ② 点装备看 ★ 羁绊与旋转', w / 2, 223, w - 40, 11, 9, '700');
         ctx.fillStyle = '#cbd5e1';
-        ctx.font = font(10, '600');
-        drawWrappedText(ctx, info.line2, 22, 248, w - 44, 12, 1);
+        drawFittedText(ctx, '③ 同阶叠放 2合1 升阶  ④ 胜后点绿色 + 格扩建背包', w / 2, 241, w - 40, 10, 9, '600');
       } else {
-        fillRoundRect(ctx, 14, 226, w - 28, 38, 10, 'rgba(15, 23, 42, 0.72)', 'rgba(71, 85, 105, 0.35)', 1);
+        fillRoundRect(ctx, 12, 217, w - 24, 44, 10, 'rgba(15, 23, 42, 0.78)', 'rgba(71, 85, 105, 0.4)', 1);
         ctx.fillStyle = '#cbd5e1';
-        ctx.font = font(11, '600');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const synLabel = activeSynergy.links.length > 0 ? `当前已激活连携 ×${activeSynergy.links.length} · ` : '';
-        ctx.fillText(`${synLabel}拖拽放置/换位 · 同阶叠放 2合1 升阶`, w / 2, 245);
+        const synLabel = activeSynergy.links.length > 0 ? `已激活连携 ×${activeSynergy.links.length} · ` : '';
+        drawFittedText(ctx, `${synLabel}拖拽放置/换位 · 同阶叠放 2合1 升阶`, w / 2, 239, w - 40, 11, 9, '600');
       }
 
       // 4. 5x5 Backpack Grid (y: 272..542)
@@ -1434,7 +1549,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
       // 5. Bottom Dock: Shop / Recycle Zone / Combat Telemetry
       if (drag && drag.source === 'bag' && drag.moved) {
-        const hoveringRecycle = pointInRect(drag.x, drag.y, hitAreas.recycleZone);
+        const hoveringRecycle = pointInRect(drag.rawX ?? drag.x, drag.rawY ?? drag.y, hitAreas.recycleZone);
         const refund = getItemSellPrice(drag.itemId, drag.tier);
         fillRoundRect(
           ctx,
@@ -1443,25 +1558,23 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           hitAreas.recycleZone.w,
           hitAreas.recycleZone.h,
           16,
-          hoveringRecycle ? 'rgba(220, 38, 38, 0.42)' : 'rgba(127, 29, 29, 0.32)',
-          hoveringRecycle ? '#fca5a5' : 'rgba(248, 113, 113, 0.65)',
+          hoveringRecycle ? 'rgba(220, 38, 38, 0.44)' : 'rgba(127, 29, 29, 0.34)',
+          hoveringRecycle ? '#fca5a5' : 'rgba(248, 113, 113, 0.7)',
           2
         );
         ctx.fillStyle = '#fecaca';
-        ctx.font = font(16, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`拖至此处半价回收出售（+${refund} 金币）`, w / 2, hitAreas.recycleZone.y + 44);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = font(12, '500');
-        ctx.fillText('或拖回网格直接换位 / 叠放同阶装备 2合1 升阶（按 R 旋转）', w / 2, hitAreas.recycleZone.y + 76);
+        drawFittedText(ctx, `拖至此处半价回收出售（+${refund} 金币）`, w / 2, hitAreas.recycleZone.y + 52, 336, 16, 12, '800');
+        ctx.fillStyle = '#e2e8f0';
+        drawFittedText(ctx, '或拖回网格直接换位 / 叠放同阶装备 2合1 升阶（按 R 旋转）', w / 2, hitAreas.recycleZone.y + 88, 336, 12, 10, '500');
       } else if (game.phase === 'PREP') {
         for (let i = 0; i < game.shop.slots.length; i += 1) {
           const offer = game.shop.slots[i];
           const card = hitAreas.shopCards[i];
           if (!offer || offer.sold) {
-            fillRoundRect(ctx, card.x, card.y, card.w, card.h, 12, 'rgba(15, 23, 42, 0.5)', 'rgba(51, 65, 85, 0.4)', 1);
-            ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+            fillRoundRect(ctx, card.x, card.y, card.w, card.h, 12, 'rgba(15, 23, 42, 0.55)', 'rgba(51, 65, 85, 0.45)', 1);
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
             ctx.font = font(12, '700');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1472,65 +1585,101 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const def = getItemDef(offer.itemId);
           const affordable = game.gold >= offer.cost;
           const isSelectedShop = selectedShopSlot === i;
+          const isLocked = game.shop.locked;
           ctx.save();
-          if (!affordable) ctx.globalAlpha = 0.58;
+          if (!affordable) ctx.globalAlpha = 0.86;
 
-          fillRoundRect(
-            ctx,
-            card.x,
-            card.y,
-            card.w,
-            card.h,
-            12,
-            isSelectedShop ? 'rgba(30, 58, 138, 0.65)' : 'rgba(30, 41, 59, 0.92)',
-            isSelectedShop ? '#fde047' : affordable ? def.color : 'rgba(71, 85, 105, 0.6)',
-            isSelectedShop ? 2.2 : 1.6
-          );
+          const cardBg = isSelectedShop
+            ? 'rgba(30, 58, 138, 0.72)'
+            : !affordable
+            ? 'rgba(15, 23, 42, 0.92)'
+            : 'rgba(30, 41, 59, 0.95)';
+          const cardBorder = isSelectedShop
+            ? '#fde047'
+            : isLocked
+            ? '#38bdf8'
+            : affordable
+            ? def.color
+            : 'rgba(100, 116, 139, 0.65)';
 
-          fillRoundRect(ctx, card.x + 6, card.y + 6, 30, 17, 5, 'rgba(15, 23, 42, 0.85)');
-          ctx.fillStyle = '#cbd5e1';
+          fillRoundRect(ctx, card.x, card.y, card.w, card.h, 12, cardBg, cardBorder, isSelectedShop || isLocked ? 2.2 : 1.6);
+
+          // Size badge top-left
+          fillRoundRect(ctx, card.x + 6, card.y + 6, 30, 17, 5, 'rgba(15, 23, 42, 0.88)');
+          ctx.fillStyle = '#e2e8f0';
           ctx.font = font(10, '700');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(`${def.width}×${def.height}`, card.x + 21, card.y + 15);
 
-          fillRoundRect(ctx, card.x + card.w - 38, card.y + 6, 32, 17, 5, 'rgba(250, 204, 21, 0.2)');
-          ctx.fillStyle = '#fde047';
+          // Locked indicator top-center when shop is locked
+          if (isLocked) {
+            fillRoundRect(ctx, card.x + 40, card.y + 6, 28, 17, 5, 'rgba(2, 132, 199, 0.32)', 'rgba(125, 211, 252, 0.75)', 1);
+            ctx.fillStyle = '#bae6fd';
+            ctx.font = font(9, '800');
+            ctx.fillText('🔒', card.x + 54, card.y + 15);
+          }
+
+          // Price badge top-right (clear contrast between affordable gold vs unaffordable crimson)
+          fillRoundRect(
+            ctx,
+            card.x + card.w - 38,
+            card.y + 6,
+            32,
+            17,
+            5,
+            affordable ? 'rgba(250, 204, 21, 0.22)' : 'rgba(220, 38, 38, 0.34)',
+            affordable ? 'rgba(250, 204, 21, 0.5)' : 'rgba(248, 113, 113, 0.75)',
+            1
+          );
+          ctx.fillStyle = affordable ? '#fde047' : '#fecaca';
+          ctx.font = font(10, '800');
           ctx.fillText(`¥${offer.cost}`, card.x + card.w - 22, card.y + 15);
 
-          drawItemIcon(ctx, offer.itemId, card.x + card.w / 2, card.y + 56, 50);
+          drawItemIcon(ctx, offer.itemId, card.x + card.w / 2, card.y + 52, 46);
 
-          ctx.fillStyle = '#f8fafc';
-          ctx.font = font(13, '800');
+          ctx.fillStyle = affordable ? '#f8fafc' : '#cbd5e1';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.fillText(def.name, card.x + card.w / 2, card.y + 90);
+          drawFittedText(ctx, def.name, card.x + card.w / 2, card.y + 82, card.w - 12, 13, 10, '800');
 
-          ctx.fillStyle = '#94a3b8';
-          ctx.font = font(10, '500');
-          drawWrappedText(ctx, def.shortDesc, card.x + card.w / 2, card.y + 110, card.w - 12, 13, 2);
+          if (!affordable) {
+            fillRoundRect(ctx, card.x + 22, card.y + 102, card.w - 44, 18, 6, 'rgba(127, 29, 29, 0.65)', 'rgba(248, 113, 113, 0.55)', 1);
+            ctx.fillStyle = '#fecaca';
+            ctx.font = font(10, '700');
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('金币不足', card.x + card.w / 2, card.y + 111);
+          } else {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = font(10, '500');
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            drawWrappedText(ctx, def.shortDesc, card.x + card.w / 2, card.y + 102, card.w - 12, 13, 2);
+          }
 
           ctx.restore();
         }
 
         drawButton(ctx, hitAreas.refreshBtn, `刷新 (${REFRESH_COST}G)`, {
           bg: '#1e293b',
-          border: 'rgba(250, 204, 21, 0.5)',
+          border: game.gold >= REFRESH_COST ? 'rgba(250, 204, 21, 0.55)' : 'rgba(100, 116, 139, 0.35)',
           fontSize: 13,
           radius: 10,
           disabled: game.gold < REFRESH_COST,
         });
         drawButton(ctx, hitAreas.lockBtn, game.shop.locked ? '已锁定 🔒' : '锁定商店', {
           bg: game.shop.locked ? '#0369a1' : '#1e293b',
-          border: game.shop.locked ? '#7dd3fc' : 'rgba(148, 163, 184, 0.4)',
+          border: game.shop.locked ? '#7dd3fc' : 'rgba(148, 163, 184, 0.45)',
           fontSize: 13,
           radius: 10,
         });
         drawButton(ctx, hitAreas.rotateBtn, '↻ 旋转 (R)', {
           bg: selectedInstanceId !== null ? '#0369a1' : '#1e293b',
-          border: selectedInstanceId !== null ? '#7dd3fc' : 'rgba(148, 163, 184, 0.4)',
+          border: selectedInstanceId !== null ? '#7dd3fc' : 'rgba(148, 163, 184, 0.35)',
           fontSize: 13,
           radius: 10,
+          disabled: selectedInstanceId === null,
         });
 
         drawButton(ctx, hitAreas.battleBtn, `开始第 ${game.wave} 波战斗`, {
@@ -1545,14 +1694,14 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         const st = game.combat.stats || {};
         const dps = game.combat.elapsed > 0.2 ? (game.combat.totalDamageDealt / game.combat.elapsed).toFixed(1) : '0.0';
 
-        fillRoundRect(ctx, 16, 558, 358, 236, 16, 'rgba(15, 23, 42, 0.9)', 'rgba(56, 189, 248, 0.35)', 1.5);
+        fillRoundRect(ctx, 16, 548, 358, 250, 16, 'rgba(15, 23, 42, 0.92)', 'rgba(56, 189, 248, 0.4)', 1.5);
         ctx.fillStyle = '#e2e8f0';
         ctx.font = font(14, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText('实时战况统计', w / 2, 574);
+        ctx.fillText('实时战况统计', w / 2, 562);
 
-        // 2x2 KPI cards
+        // 2x2 KPI cards (auto-fitted for 3-4 digit extreme values)
         const kpis = [
           { label: '累计输出 / DPS', value: `${game.combat.totalDamageDealt} (${dps}/s)`, color: '#f8fafc' },
           { label: '暴击次数 / 偷金', value: `${st.critCount || 0} 次 · +${game.combat.goldStolen}G`, color: '#fde047' },
@@ -1563,25 +1712,30 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const col = idx % 2;
           const row = Math.floor(idx / 2);
           const kx = 26 + col * 172;
-          const ky = 602 + row * 62;
-          fillRoundRect(ctx, kx, ky, 164, 52, 10, 'rgba(30, 41, 59, 0.85)', 'rgba(71, 85, 105, 0.45)', 1);
-          ctx.fillStyle = '#94a3b8';
+          const ky = 590 + row * 62;
+          fillRoundRect(ctx, kx, ky, 164, 52, 10, 'rgba(30, 41, 59, 0.88)', 'rgba(71, 85, 105, 0.5)', 1);
+          ctx.fillStyle = '#cbd5e1';
           ctx.font = font(10, '600');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.fillText(kpi.label, kx + 82, ky + 9);
+          ctx.fillText(kpi.label, kx + 82, ky + 8);
           ctx.fillStyle = kpi.color;
-          ctx.font = font(13, '800');
-          ctx.fillText(kpi.value, kx + 82, ky + 28);
+          drawFittedText(ctx, kpi.value, kx + 82, ky + 27, 150, 13, 9, '800');
         });
 
         ctx.fillStyle = '#cbd5e1';
         ctx.font = font(11, '600');
         ctx.textAlign = 'center';
-        ctx.fillText(
-          `已激活羁绊连线：${game.combat.links.length} 条  ·  遗物：${game.ownedRelics.length > 0 ? game.ownedRelics.map((r) => r.name).join(' / ') : '暂无'}`,
+        ctx.textBaseline = 'top';
+        const relicList = game.ownedRelics.length > 0 ? game.ownedRelics.map((r) => r.name).join(' / ') : '暂无';
+        drawWrappedText(
+          ctx,
+          `已激活羁绊连线：${game.combat.links.length} 条  ·  遗物：${relicList}`,
           w / 2,
-          738
+          724,
+          332,
+          16,
+          2
         );
       }
 
@@ -1621,6 +1775,29 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
+
+      // Snap-back rebound animation when drag is cancelled or dropped on invalid cell
+      if (snapBack) {
+        const progress = 1 - Math.max(0, snapBack.timer / snapBack.maxTimer);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const curX = snapBack.fromX + (snapBack.toX - snapBack.fromX) * eased;
+        const curY = snapBack.fromY + (snapBack.toY - snapBack.fromY) * eased;
+        const { width, height } = getItemDimensions(snapBack.itemId, snapBack.rotated);
+        const ghostW = width * CELL_SIZE;
+        const ghostH = height * CELL_SIZE;
+        drawPlacedItemTile(
+          ctx,
+          {
+            x: curX - ghostW / 2,
+            y: curY - ghostH / 2,
+            w: ghostW,
+            h: ghostH,
+          },
+          snapBack.itemId,
+          snapBack.tier,
+          { opacity: 0.78 * (1 - progress * 0.35) }
+        );
       }
 
       // Floating drag ghost rendered above everything except modals
@@ -1678,18 +1855,19 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
       // 6. Modals: RELIC (3-choice) / VICTORY / DEFEAT
       if (game.phase === 'RELIC') {
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
         ctx.fillRect(0, 0, w, h);
 
+        fillRoundRect(ctx, 42, 136, w - 84, 78, 16, 'rgba(15, 23, 42, 0.94)', 'rgba(250, 204, 21, 0.5)', 1.5);
         ctx.fillStyle = '#fde047';
-        ctx.font = font(22, '800');
+        ctx.font = font(21, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText('肉鸽强化 · 三选一', w / 2, 154);
+        ctx.fillText('肉鸽强化 · 三选一', w / 2, 150);
 
         ctx.fillStyle = '#cbd5e1';
-        ctx.font = font(13, '500');
-        ctx.fillText('选择 1 项永久增益，立即生效', w / 2, 190);
+        ctx.font = font(12, '600');
+        ctx.fillText('选择 1 项永久增益，立即生效', w / 2, 184);
 
         game.relicChoices.forEach((relic, i) => {
           const card = hitAreas.relicCards[i];
@@ -1704,17 +1882,17 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           ctx.font = font(13, '500');
           drawWrappedText(ctx, relic.desc, card.x + 20, card.y + 48, card.w - 40, 20, 2);
 
-          fillRoundRect(ctx, card.x + card.w - 76, card.y + 16, 58, 24, 8, 'rgba(255,255,255,0.12)');
+          fillRoundRect(ctx, card.x + card.w - 78, card.y + 14, 60, 28, 9, 'rgba(255,255,255,0.14)', 'rgba(255,255,255,0.28)', 1);
           ctx.fillStyle = '#ffffff';
-          ctx.font = font(11, '700');
+          ctx.font = font(12, '700');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('选择', card.x + card.w - 47, card.y + 28);
+          ctx.fillText('选择', card.x + card.w - 48, card.y + 28);
         });
       }
 
       if (game.phase === 'VICTORY' || game.phase === 'DEFEAT') {
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
         ctx.fillRect(0, 0, w, h);
 
         const won = game.phase === 'VICTORY';
@@ -1722,12 +1900,12 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
         fillRoundRect(
           ctx,
-          32,
-          216,
-          w - 64,
-          422,
+          30,
+          212,
+          w - 60,
+          428,
           20,
-          'rgba(15, 23, 42, 0.96)',
+          'rgba(15, 23, 42, 0.97)',
           won ? '#4ade80' : '#f87171',
           2
         );
@@ -1736,25 +1914,29 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.font = font(28, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText(won ? '通关胜利！' : '挑战失败', w / 2, 248);
+        ctx.fillText(won ? '通关胜利！' : '挑战失败', w / 2, 244);
 
         ctx.fillStyle = '#e2e8f0';
-        ctx.font = font(14, '600');
-        ctx.fillText(
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        drawFittedText(
+          ctx,
           won ? '成功击败第 10 波关底 Boss · 猩红魔龙' : `止步于第 ${game.wave} 波`,
           w / 2,
-          296
+          292,
+          w - 92,
+          14,
+          11,
+          '600'
         );
 
         ctx.fillStyle = '#fde047';
-        ctx.font = font(12, '700');
-        ctx.fillText(`历史最高纪录：第 ${Math.max(profile.bestWave, game.wave)} 波`, w / 2, 326);
+        drawFittedText(ctx, `历史最高纪录：第 ${Math.max(profile.bestWave, game.wave)} 波`, w / 2, 322, w - 92, 12, 10, '700');
 
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = font(13, '500');
-        ctx.fillText(`背包装备：${game.grid.items.length} 件  ·  肉鸽强化：${game.ownedRelics.length} 项`, w / 2, 364);
-        ctx.fillText(`本局累计输出：${game.runStats?.totalDamage || 0}  ·  暴击：${game.runStats?.totalCrits || 0} 次`, w / 2, 394);
-        ctx.fillText(`合成升阶：${game.runStats?.totalMerges || 0} 次  ·  剩余金币：${game.gold} G`, w / 2, 424);
+        ctx.fillStyle = '#cbd5e1';
+        drawFittedText(ctx, `背包装备：${game.grid.items.length} 件  ·  肉鸽强化：${game.ownedRelics.length} 项`, w / 2, 360, w - 92, 13, 10, '500');
+        drawFittedText(ctx, `本局累计输出：${game.runStats?.totalDamage || 0}  ·  暴击：${game.runStats?.totalCrits || 0} 次`, w / 2, 392, w - 92, 13, 10, '500');
+        drawFittedText(ctx, `合成升阶：${game.runStats?.totalMerges || 0} 次  ·  剩余金币：${game.gold} G`, w / 2, 424, w - 92, 13, 10, '500');
 
         drawButton(ctx, hitAreas.restartBtn, '再来一局', {
           bg: '#22c55e',
@@ -1765,6 +1947,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         });
         drawButton(ctx, hitAreas.endFeedBtn, '返回 Feed 试玩', {
           bg: '#334155',
+          border: 'rgba(148, 163, 184, 0.45)',
           fontSize: 14,
           radius: 12,
         });
