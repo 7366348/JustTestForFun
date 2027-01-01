@@ -7,7 +7,7 @@ function easeOutBack(t) {
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
 
-export function createFeedScene({ switchScene }) {
+export function createFeedScene({ switchScene, audio = null }) {
   const state = {
     phase: 'idle', // 'idle' | 'flying' | 'synergy' | 'combat' | 'victory'
     time: 0,
@@ -15,11 +15,14 @@ export function createFeedScene({ switchScene }) {
     bossHp: 240,
     bossMaxHp: 240,
     bossHitFlash: 0,
+    screenFlash: 0,
     shakeTimer: 0,
     slashes: [],
     floats: [],
     particles: [],
+    rings: [],
     combatStep: 0,
+    totalDamage: 0,
     swordFlash: [0, 0],
     whetstonePlaced: false,
     buttons: {},
@@ -31,13 +34,20 @@ export function createFeedScene({ switchScene }) {
     state.bossHp = 240;
     state.bossMaxHp = 240;
     state.bossHitFlash = 0;
+    state.screenFlash = 0;
     state.shakeTimer = 0;
     state.slashes = [];
     state.floats = [];
     state.particles = [];
+    state.rings = [];
     state.combatStep = 0;
+    state.totalDamage = 0;
     state.swordFlash = [0, 0];
     state.whetstonePlaced = false;
+  }
+
+  function spawnRing(x, y, color, maxRadius = 64) {
+    state.rings.push({ x, y, color, radius: 10, maxRadius, life: 0.4, maxLife: 0.4 });
   }
 
   function spawnBurst(x, y, color, count = 18) {
@@ -59,25 +69,27 @@ export function createFeedScene({ switchScene }) {
 
   function getLayout(viewport) {
     const w = viewport.logicalWidth;
-    const cellSize = 68;
+    const cellSize = 66;
     const gridW = cellSize * 3;
     const gridX = Math.round((w - gridW) / 2);
-    const gridY = 122;
+    const gridY = 116;
 
-    const cardW = 326;
+    const cardW = 318;
     const cardX = Math.round((w - cardW) / 2);
-    const cardY = 344;
+    const cardY = 332;
     const cardH = 88;
 
-    const bossCardW = 326;
+    const bossCardW = 318;
     const bossCardX = Math.round((w - bossCardW) / 2);
-    const bossCardY = 454;
+    const bossCardY = 438;
     const bossCardH = 166;
 
     return {
       gridX,
       gridY,
       cellSize,
+      muteBtn: { x: 14, y: 30, w: 44, h: 32 },
+      muteHit: { x: 8, y: 24, w: 56, h: 44 },
       centerSlot: {
         x: gridX + cellSize,
         y: gridY + cellSize,
@@ -98,11 +110,18 @@ export function createFeedScene({ switchScene }) {
       },
       whetstoneCard: { x: cardX, y: cardY, w: cardW, h: cardH },
       bossCard: { x: bossCardX, y: bossCardY, w: bossCardW, h: bossCardH },
-      bossCenter: { x: bossCardX + 86, y: bossCardY + 86 },
-      primaryBtn: { x: 42, y: 646, w: w - 84, h: 56 },
-      detailBtn: { x: 42, y: 644, w: w - 84, h: 54 },
-      resetBtn: { x: 105, y: 712, w: w - 210, h: 40 },
+      bossCenter: { x: bossCardX + 82, y: bossCardY + 86 },
+      // Douyin Feed single-click hot-zone >= 88x88 logical px, centered inside safe area
+      primaryBtn: { x: 36, y: 626, w: w - 72, h: 88 },
+      detailBtn: { x: 36, y: 624, w: w - 72, h: 64 },
+      resetBtn: { x: 96, y: 700, w: w - 192, h: 44 },
     };
+  }
+
+  function triggerFeedShowcase() {
+    state.phase = 'flying';
+    state.phaseTimer = 0;
+    audio?.play('place');
   }
 
   return {
@@ -115,7 +134,11 @@ export function createFeedScene({ switchScene }) {
         scene: 'feed',
         phase: state.phase,
         bossHp: state.bossHp,
+        totalDamage: state.totalDamage,
         whetstonePlaced: state.whetstonePlaced,
+        primaryBtnSize: state.buttons.primaryBtn
+          ? { w: state.buttons.primaryBtn.w, h: state.buttons.primaryBtn.h }
+          : null,
       };
     },
 
@@ -124,11 +147,20 @@ export function createFeedScene({ switchScene }) {
       state.phaseTimer += dt;
 
       if (state.bossHitFlash > 0) state.bossHitFlash = Math.max(0, state.bossHitFlash - dt);
+      if (state.screenFlash > 0) state.screenFlash = Math.max(0, state.screenFlash - dt);
       if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
       state.swordFlash[0] = Math.max(0, state.swordFlash[0] - dt * 3);
       state.swordFlash[1] = Math.max(0, state.swordFlash[1] - dt * 3);
 
-      // Update particles & floating texts
+      // Update rings, particles & floating texts
+      for (let i = state.rings.length - 1; i >= 0; i -= 1) {
+        const ring = state.rings[i];
+        ring.life -= dt;
+        const p = 1 - Math.max(0, ring.life / ring.maxLife);
+        ring.radius = 12 + (ring.maxRadius - 12) * p;
+        if (ring.life <= 0) state.rings.splice(i, 1);
+      }
+
       for (let i = state.particles.length - 1; i >= 0; i -= 1) {
         const p = state.particles[i];
         p.life -= dt;
@@ -142,7 +174,7 @@ export function createFeedScene({ switchScene }) {
       for (let i = state.floats.length - 1; i >= 0; i -= 1) {
         const f = state.floats[i];
         f.life -= dt;
-        f.y -= 42 * dt;
+        f.y -= 36 * dt;
         if (f.life <= 0) state.floats.splice(i, 1);
       }
 
@@ -155,10 +187,12 @@ export function createFeedScene({ switchScene }) {
         state.phase = 'synergy';
         state.phaseTimer = 0;
         state.whetstonePlaced = true;
-        spawnBurst(195, 224, '#facc15', 26);
+        audio?.play('synergy');
+        spawnBurst(195, 215, '#facc15', 28);
+        spawnRing(195, 215, '#fde047', 88);
         state.floats.push(
-          { x: 127, y: 185, text: '伤害+35% 暴击+15%', color: '#fde047', size: 13, life: 1.0 },
-          { x: 263, y: 185, text: '伤害+35% 暴击+15%', color: '#fde047', size: 13, life: 1.0 }
+          { x: 122, y: 176, text: '伤害+35% 暴击+15%', color: '#fde047', size: 13, life: 1.0 },
+          { x: 268, y: 176, text: '伤害+35% 暴击+15%', color: '#fde047', size: 13, life: 1.0 }
         );
       } else if (state.phase === 'synergy' && state.phaseTimer >= 0.55) {
         state.phase = 'combat';
@@ -177,54 +211,71 @@ export function createFeedScene({ switchScene }) {
           const hit = hits[state.combatStep];
           state.combatStep += 1;
           state.bossHp = Math.max(0, state.bossHp - hit.dmg);
-          state.bossHitFlash = 0.18;
-          state.shakeTimer = 0.22;
+          state.totalDamage += hit.dmg;
+          state.bossHitFlash = 0.2;
+          state.screenFlash = hit.sword === 0 ? 0.14 : 0.18;
+          state.shakeTimer = 0.26;
           state.swordFlash[hit.sword] = 1;
+          audio?.play('crit');
+          spawnRing(118, 524, '#facc15', 58);
           state.slashes.push({
-            x: 118 + (Math.random() - 0.5) * 30,
-            y: 538 + (Math.random() - 0.5) * 24,
+            x: 118 + (Math.random() - 0.5) * 26,
+            y: 524 + (Math.random() - 0.5) * 20,
             angle: hit.sword === 0 ? -0.6 : 0.6,
             life: 0.28,
           });
           state.floats.push({
-            x: 135 + (hit.sword === 0 ? -16 : 20),
-            y: 505,
+            x: 130 + (hit.sword === 0 ? -12 : 24),
+            y: 492,
             text: hit.label,
             color: '#facc15',
             size: 18,
-            life: 0.95,
+            life: 0.85,
           });
-          spawnBurst(118, 540, '#f97316', 16);
+          spawnBurst(118, 524, '#f97316', 18);
         }
 
         if (state.combatStep >= hits.length && state.phaseTimer >= 0.95) {
           state.phase = 'victory';
           state.phaseTimer = 0;
-          spawnBurst(118, 540, '#fde047', 30);
+          audio?.play('victory');
+          spawnBurst(118, 524, '#fde047', 34);
+          spawnRing(118, 524, '#4ade80', 84);
           state.floats.push({
             x: 195,
-            y: 495,
-            text: 'Boss 秒杀通关!',
+            y: 432,
+            text: 'Boss 秒杀通关! 总伤 240',
             color: '#4ade80',
-            size: 20,
-            life: 1.4,
+            size: 16,
+            life: 1.1,
           });
         }
       }
     },
 
     onPointerDown(point) {
-      if (state.phase === 'idle' && pointInRect(point.x, point.y, state.buttons.primaryBtn)) {
-        state.phase = 'flying';
-        state.phaseTimer = 0;
+      if (pointInRect(point.x, point.y, state.buttons.muteHit)) {
+        audio?.toggleMute();
+        audio?.play('click');
+        return;
+      }
+      if (
+        state.phase === 'idle' &&
+        (pointInRect(point.x, point.y, state.buttons.primaryBtn) ||
+          pointInRect(point.x, point.y, state.buttons.whetstoneCard) ||
+          pointInRect(point.x, point.y, state.buttons.centerSlot))
+      ) {
+        triggerFeedShowcase();
         return;
       }
       if (state.phase === 'victory') {
         if (pointInRect(point.x, point.y, state.buttons.detailBtn)) {
+          audio?.play('click');
           switchScene('detail', { fromFeed: true });
           return;
         }
         if (pointInRect(point.x, point.y, state.buttons.resetBtn)) {
+          audio?.play('click');
           reset();
         }
       }
@@ -235,7 +286,10 @@ export function createFeedScene({ switchScene }) {
       const h = viewport.logicalHeight;
       const layout = getLayout(viewport);
       state.buttons = {
+        muteHit: layout.muteHit,
         primaryBtn: layout.primaryBtn,
+        whetstoneCard: layout.whetstoneCard,
+        centerSlot: layout.centerSlot,
         detailBtn: layout.detailBtn,
         resetBtn: layout.resetBtn,
       };
@@ -254,17 +308,26 @@ export function createFeedScene({ switchScene }) {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
+      // Mute toggle button (top-left safe area)
+      const muted = audio ? audio.isMuted() : false;
+      drawButton(ctx, layout.muteBtn, muted ? '🔇' : '🔊', {
+        bg: muted ? 'rgba(51, 65, 85, 0.85)' : 'rgba(30, 41, 59, 0.9)',
+        border: muted ? 'rgba(148, 163, 184, 0.35)' : 'rgba(250, 204, 21, 0.45)',
+        fontSize: 14,
+        radius: 10,
+      });
+
       // Header badge
-      fillRoundRect(ctx, 84, 34, w - 168, 28, 14, 'rgba(250, 204, 21, 0.16)', 'rgba(250, 204, 21, 0.45)', 1);
+      fillRoundRect(ctx, 84, 32, w - 168, 28, 14, 'rgba(250, 204, 21, 0.16)', 'rgba(250, 204, 21, 0.45)', 1);
       ctx.fillStyle = '#fde047';
       ctx.font = font(12, '700');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('背包流 Roguelike · 试玩体验', w / 2, 48);
+      ctx.fillText('背包流 Roguelike · 试玩体验', w / 2, 46);
 
       ctx.fillStyle = '#f8fafc';
       ctx.font = font(21, '800');
-      ctx.fillText('一格连携，暴击秒杀 Boss', w / 2, 86);
+      ctx.fillText('一格连携，暴击秒杀 Boss', w / 2, 82);
 
       // Backpack container
       fillRoundRect(
@@ -318,10 +381,12 @@ export function createFeedScene({ switchScene }) {
       const buffed = state.whetstonePlaced;
       drawPlacedItemTile(ctx, layout.leftSword, 'short_sword', 3, {
         buffed,
+        synergyCount: buffed ? 1 : 0,
         flashAlpha: state.swordFlash[0],
       });
       drawPlacedItemTile(ctx, layout.rightSword, 'short_sword', 3, {
         buffed,
+        synergyCount: buffed ? 1 : 0,
         flashAlpha: state.swordFlash[1],
       });
 
@@ -359,6 +424,7 @@ export function createFeedScene({ switchScene }) {
 
         drawPlacedItemTile(ctx, layout.centerSlot, 'whetstone', 3, {
           buffed: true,
+          synergyCount: 2,
         });
       }
 
@@ -471,7 +537,7 @@ export function createFeedScene({ switchScene }) {
       ctx.restore();
 
       // Boss Info & HP Bar
-      const infoX = layout.bossCard.x + 144;
+      const infoX = layout.bossCard.x + 136;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillStyle = '#fca5a5';
@@ -505,12 +571,24 @@ export function createFeedScene({ switchScene }) {
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = font(12, '500');
+      ctx.font = font(11, '500');
       ctx.fillText(
         state.bossHp <= 0 ? '战利品：解锁 5×5 完整背包玩法' : '特性：周期狂暴 · 高额生命',
         infoX,
         layout.bossCard.y + 114
       );
+
+      // Shockwave rings
+      for (const ring of state.rings) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ring.life / ring.maxLife);
+        ctx.strokeStyle = ring.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Slash VFX
       for (const slash of state.slashes) {
@@ -599,17 +677,19 @@ export function createFeedScene({ switchScene }) {
         ctx.fillText('连携爆发中…', w / 2, layout.primaryBtn.y + 29);
       }
 
-      // Subtle footer caption inside safe zone
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+      // Subtle golden crit screen flash
+      if (state.screenFlash > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(250, 204, 21, ${Math.min(0.22, state.screenFlash)})`;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+
+      // Subtle footer caption inside safe zone (clears Douyin bottom bar)
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
       ctx.font = font(11, '500');
       ctx.textAlign = 'center';
-      ctx.fillText('Feed 互动场景 · 单击即可体验核心连携爽点', w / 2, h - 42);
-
-      // Decorative icon badge in top-right (respecting safe area)
-      ctx.save();
-      ctx.globalAlpha = 0.25;
-      drawItemIcon(ctx, 'whetstone', w - 34, 86, 26);
-      ctx.restore();
+      ctx.fillText('Feed 互动场景 · 单击即可体验核心连携爽点', w / 2, h - 46);
 
       ctx.restore();
     },

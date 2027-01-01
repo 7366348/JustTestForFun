@@ -268,6 +268,7 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     flashAlpha = 0,
     selected = false,
     buffed = false,
+    synergyCount = 0,
     opacity = 1,
     showName = true,
   } = options;
@@ -348,6 +349,20 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText('★'.repeat(tier), rect.x + 6, rect.y + 5);
+
+  // Active synergy count badge top-right
+  if (synergyCount > 0) {
+    const badgeW = 20;
+    const badgeH = 13;
+    const bx = rect.x + rect.w - badgeW - 4;
+    const by = rect.y + 4;
+    fillRoundRect(ctx, bx, by, badgeW, badgeH, 5, 'rgba(250, 204, 21, 0.24)', 'rgba(250, 204, 21, 0.85)', 1);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = font(8, '800');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`✦${synergyCount}`, bx + badgeW / 2, by + badgeH / 2 + 0.5);
+  }
 
   // Short item name bottom
   if (showName) {

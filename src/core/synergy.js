@@ -1,5 +1,5 @@
 import { ITEM_CATEGORIES, getItemDef, getTierValue } from './items.js';
-import { getItemCells } from './grid.js';
+import { GRID_SIZE, getCellsForPlacement, getItemCells, inBounds } from './grid.js';
 
 const ORTHO_DIRS = [
   [-1, 0],
@@ -12,6 +12,27 @@ const HORIZ_DIRS = [
   [0, -1],
   [0, 1],
 ];
+
+/**
+ * Returns grid cells around an item where its ★ synergy effect projects or receives bonuses.
+ */
+export function getSynergyStarCells(itemId, row, col, rotated = false, gridSize = GRID_SIZE) {
+  const dirs = itemId === 'hourglass' ? HORIZ_DIRS : ORTHO_DIRS;
+  const ownCells = getCellsForPlacement(itemId, row, col, rotated);
+  const ownSet = new Set(ownCells.map((c) => `${c.row},${c.col}`));
+  const starMap = new Map();
+
+  for (const cell of ownCells) {
+    for (const [dr, dc] of dirs) {
+      const nr = cell.row + dr;
+      const nc = cell.col + dc;
+      const key = `${nr},${nc}`;
+      if (!inBounds(nr, nc, gridSize) || ownSet.has(key)) continue;
+      starMap.set(key, { row: nr, col: nc });
+    }
+  }
+  return Array.from(starMap.values());
+}
 
 function buildCellOwnerMap(items) {
   const map = new Map();
@@ -38,15 +59,22 @@ function getAdjacentItems(item, cellMap, dirs) {
 
 /**
  * Computes effective stats and visual synergy links for all items on a grid.
- * Optionally accepts a virtual preview item (e.g., while dragging) to preview synergies.
+ * Optionally accepts a virtual preview item (e.g., while dragging) or an array of preview overrides (e.g., swap preview).
  */
 export function computeSynergies(grid, relicMods = {}, previewItem = null) {
-  const items = previewItem
-    ? [
-        ...grid.items.filter((it) => it.instanceId !== previewItem.instanceId),
-        previewItem,
-      ]
-    : grid.items;
+  let items = grid.items;
+  if (Array.isArray(previewItem)) {
+    const overrideIds = new Set(previewItem.map((it) => it.instanceId));
+    items = [
+      ...grid.items.filter((it) => !overrideIds.has(it.instanceId)),
+      ...previewItem,
+    ];
+  } else if (previewItem) {
+    items = [
+      ...grid.items.filter((it) => it.instanceId !== previewItem.instanceId),
+      previewItem,
+    ];
+  }
 
   const cellMap = buildCellOwnerMap(items);
   const statsById = new Map();
@@ -69,6 +97,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
     let moneyPouchMode = null;
     let waveGold = 0;
     let critStealGold = 0;
+    const synergyTags = [];
 
     // Incoming buffs from orthogonal neighbors
     for (const neighbor of orthoNeighbors) {
@@ -79,8 +108,11 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
         neighbor.itemId === 'whetstone' &&
         def.category === ITEM_CATEGORIES.WEAPON
       ) {
-        damageMult += getTierValue(nDef.damageBonus, neighbor.tier);
-        critChance += getTierValue(nDef.critBonus, neighbor.tier);
+        const dBonus = getTierValue(nDef.damageBonus, neighbor.tier);
+        const cBonus = getTierValue(nDef.critBonus, neighbor.tier);
+        damageMult += dBonus;
+        critChance += cBonus;
+        synergyTags.push(`磨刀石 +${Math.round(dBonus * 100)}%伤/+${Math.round(cBonus * 100)}%暴`);
         links.push({
           fromId: neighbor.instanceId,
           toId: item.instanceId,
@@ -97,6 +129,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
       ) {
         adjacentArmorCount += 1;
         damageMult += def.armorAdjDamageBonus;
+        synergyTags.push(`${nDef.name} +${Math.round(def.armorAdjDamageBonus * 100)}%伤`);
         links.push({
           fromId: neighbor.instanceId,
           toId: item.instanceId,
@@ -111,8 +144,10 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
         neighbor.itemId === 'tower_shield' &&
         def.category === ITEM_CATEGORIES.WEAPON
       ) {
-        blockCounterFlat += getTierValue(nDef.counterDamage, neighbor.tier);
+        const cFlat = getTierValue(nDef.counterDamage, neighbor.tier);
+        blockCounterFlat += cFlat;
         blockCounterShieldRatio += nDef.counterShieldRatio;
+        synergyTags.push(`塔盾 反伤+${cFlat}`);
         links.push({
           fromId: neighbor.instanceId,
           toId: item.instanceId,
@@ -128,7 +163,9 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
       for (const neighbor of horizNeighbors) {
         if (neighbor.itemId === 'hourglass') {
           const nDef = getItemDef(neighbor.itemId);
-          hasteBonus += getTierValue(nDef.hasteBonus, neighbor.tier);
+          const hBonus = getTierValue(nDef.hasteBonus, neighbor.tier);
+          hasteBonus += hBonus;
+          synergyTags.push(`沙漏 冷却+${Math.round(hBonus * 100)}%`);
           links.push({
             fromId: neighbor.instanceId,
             toId: item.instanceId,
@@ -148,6 +185,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
       if (adjWeapons.length > 0) {
         moneyPouchMode = 'crit_steal';
         critStealGold = getTierValue(def.critStealGold, item.tier);
+        synergyTags.push(`邻武器 暴击偷+${critStealGold}G`);
         for (const w of adjWeapons) {
           links.push({
             fromId: item.instanceId,
@@ -160,6 +198,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
       } else {
         moneyPouchMode = 'wave_gold';
         waveGold = getTierValue(def.waveGold, item.tier);
+        synergyTags.push(`独立 每波+${waveGold}G`);
       }
     }
 
@@ -203,7 +242,17 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
       moneyPouchMode,
       waveGold,
       critStealGold,
+      synergyCount: 0,
+      synergyTags,
     });
+  }
+
+  // Second pass: count all active links (incoming + outgoing) per item
+  for (const link of links) {
+    const fromStats = statsById.get(link.fromId);
+    const toStats = statsById.get(link.toId);
+    if (fromStats) fromStats.synergyCount += 1;
+    if (toStats) toStats.synergyCount += 1;
   }
 
   return { statsById, links };

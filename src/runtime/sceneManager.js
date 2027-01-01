@@ -56,4 +56,10 @@ export class SceneManager {
       this.activeScene.onKeyDown(event);
     }
   }
+
+  dispatchVisibilityChange(hidden) {
+    if (this.activeScene && typeof this.activeScene.onVisibilityChange === 'function') {
+      this.activeScene.onVisibilityChange(hidden);
+    }
+  }
 }

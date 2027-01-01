@@ -42,6 +42,12 @@ export function createGameState(rng = Math.random) {
     battleSpeed: 1,
     rng,
     lastWaveSummary: null,
+    runStats: {
+      totalDamage: 0,
+      totalCrits: 0,
+      totalMerges: 0,
+      totalGoldEarned: 0,
+    },
   };
 }
 
@@ -92,12 +98,19 @@ export function buyAndPlaceShopItem(state, slotIndex, row, col, rotated = false)
 
   state.gold -= offer.cost;
   markOfferSold(state.shop, slotIndex);
+  if (res.merged && state.runStats) {
+    state.runStats.totalMerges += 1;
+  }
   return { ok: true, merged: res.merged, item: res.item };
 }
 
 export function moveBagItem(state, instanceId, row, col, rotated = null) {
   if (state.phase !== 'PREP') return { ok: false, reason: 'wrong_phase' };
-  return moveItem(state.grid, instanceId, row, col, rotated);
+  const res = moveItem(state.grid, instanceId, row, col, rotated);
+  if (res.ok && res.merged && state.runStats) {
+    state.runStats.totalMerges += 1;
+  }
+  return res;
 }
 
 export function rotateBagItem(state, instanceId) {
@@ -150,6 +163,13 @@ export function resolveWaveVictory(state) {
   const totalGoldGained = baseGold + pouchGold + stolenGold + relicGold;
 
   state.gold += totalGoldGained;
+  if (state.runStats) {
+    state.runStats.totalGoldEarned += totalGoldGained;
+    if (state.combat) {
+      state.runStats.totalDamage += state.combat.totalDamageDealt || 0;
+      state.runStats.totalCrits += state.combat.stats?.critCount || 0;
+    }
+  }
 
   if (state.relicMods.waveHeal > 0) {
     state.hp = Math.min(state.maxHp, state.hp + state.relicMods.waveHeal);
