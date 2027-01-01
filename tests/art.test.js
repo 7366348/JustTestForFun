@@ -278,15 +278,16 @@ test('Round 4 Art Overhaul: vector icons, obsidian panels, standing SVGs without
   });
 });
 
-test('Round 5: High-detail 220x180 Crimson Dragon Boss SVG, VFX helpers, Feed 4-hit burst/shatter state machine, and SFX', () => {
+test('Round 5+: High-detail 320x190 dark-fantasy Crimson Dragon Boss SVG, VFX helpers, Feed 4-hit burst/shatter state machine, and SFX', () => {
   const ctx = createNoopCanvasCtx();
 
-  // 1. High-detail Crimson Dragon Boss SVG structure
+  // 1. High-detail 320x190 3/4 Predatory Crimson Dragon Boss SVG structure (no thick 3.4px cartoon outline)
   const bossSvg = getEnemySvg('boss');
-  assertValidSvg(bossSvg, 'enemy:boss:round5');
-  assert.ok(bossSvg.includes('viewBox="0 0 220 180"'), 'Crimson Dragon Boss SVG should use 220x180 wide canvas');
-  assert.ok(bossSvg.includes('drWingMemL') && bossSvg.includes('drWingMemR'), 'Boss SVG should include left and right bat wings');
-  assert.ok(bossSvg.includes('drMoltenCore') && bossSvg.includes('drMawFire'), 'Boss SVG should include molten chest core and roaring maw fire');
+  assertValidSvg(bossSvg, 'enemy:boss:dark-fantasy');
+  assert.ok(bossSvg.includes('viewBox="0 0 320 190"'), 'Crimson Dragon Boss SVG should use 320x190 wide canvas');
+  assert.ok(!bossSvg.includes('stroke-width="3.4"'), 'Boss SVG must not use thick 3.4px cartoon outlines');
+  assert.ok(bossSvg.includes('drWingMemL') && bossSvg.includes('drWingMemR'), 'Boss SVG should include asymmetric left and right bat wings');
+  assert.ok(bossSvg.includes('drMoltenCore') && bossSvg.includes('drMawFire'), 'Boss SVG should include molten chest fissure and roaring maw fire');
 
   // 2. Round 5 VFX & forged button helpers render cleanly in Node
   assert.doesNotThrow(() => {

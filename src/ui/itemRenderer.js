@@ -881,7 +881,7 @@ export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34, options = {}) {
     const natW = sprite.width || sprite.naturalWidth || 160;
     const natH = sprite.height || sprite.naturalHeight || 160;
     const aspect = natW / Math.max(1, natH);
-    const drawH = radius * (isBoss ? 2.52 : 2.32);
+    const drawH = radius * (isBoss ? 2.86 : 2.32);
     const drawW = drawH * aspect;
 
     ctx.save();
@@ -892,33 +892,48 @@ export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34, options = {}) {
     }
     ctx.drawImage(sprite, -drawW / 2, -drawH * 0.53, drawW, drawH);
 
-    // Pulsing molten chest core + additive wing-edge ember rim glow for Boss
+    // Pulsing molten chest fissure + roaring maw inferno + additive wing-crest rim glow for 3/4 Boss
     if (isBoss && dissolve < 0.7) {
-      const corePulse = 0.55 + 0.45 * Math.sin(time * 4.5);
-      const coreY = drawH * 0.09;
+      const corePulse = 0.52 + 0.48 * Math.sin(time * 4.5);
+      const coreX = drawW * 0.035;
+      const coreY = drawH * 0.21;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const coreGlow = ctx.createRadialGradient(0, coreY, 1, 0, coreY, drawH * 0.26);
-      coreGlow.addColorStop(0, `rgba(255, 251, 235, ${0.56 * corePulse})`);
-      coreGlow.addColorStop(0.45, `rgba(249, 115, 22, ${0.42 * corePulse})`);
+      const coreGlow = ctx.createRadialGradient(coreX, coreY, 1, coreX, coreY, drawH * 0.23);
+      coreGlow.addColorStop(0, `rgba(255, 251, 235, ${0.46 * corePulse})`);
+      coreGlow.addColorStop(0.42, `rgba(249, 115, 22, ${0.38 * corePulse})`);
       coreGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
       ctx.fillStyle = coreGlow;
       ctx.beginPath();
-      ctx.arc(0, coreY, drawH * 0.26, 0, Math.PI * 2);
+      ctx.arc(coreX, coreY, drawH * 0.23, 0, Math.PI * 2);
       ctx.fill();
 
-      // Breathing twin-wing molten rim glow
-      const wingPulse = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(time * 2.4 + 0.6));
-      for (const side of [-1, 1]) {
-        const wx = side * drawW * 0.34;
-        const wy = -drawH * 0.08;
-        const wGlow = ctx.createRadialGradient(wx, wy, 2, wx, wy, drawW * 0.26);
-        wGlow.addColorStop(0, `rgba(251, 146, 60, ${0.34 * wingPulse})`);
-        wGlow.addColorStop(0.55, `rgba(220, 38, 38, ${0.2 * wingPulse})`);
+      // Roaring throat & eye-slit ember pulse (upper-left head)
+      const mawX = -drawW * 0.22;
+      const mawY = -drawH * 0.09;
+      const mawGlow = ctx.createRadialGradient(mawX, mawY, 1, mawX, mawY, drawH * 0.19);
+      mawGlow.addColorStop(0, `rgba(254, 240, 138, ${0.42 * corePulse})`);
+      mawGlow.addColorStop(0.5, `rgba(249, 115, 22, ${0.28 * corePulse})`);
+      mawGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = mawGlow;
+      ctx.beginPath();
+      ctx.arc(mawX, mawY, drawH * 0.19, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Breathing asymmetric twin-wing molten rim glow
+      const wingPulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 2.4 + 0.6));
+      const wingHotspots = [
+        { x: -drawW * 0.34, y: -drawH * 0.14, r: drawW * 0.22 },
+        { x: drawW * 0.34, y: -drawH * 0.2, r: drawW * 0.2 },
+      ];
+      for (const wp of wingHotspots) {
+        const wGlow = ctx.createRadialGradient(wp.x, wp.y, 2, wp.x, wp.y, wp.r);
+        wGlow.addColorStop(0, `rgba(251, 146, 60, ${0.28 * wingPulse})`);
+        wGlow.addColorStop(0.55, `rgba(220, 38, 38, ${0.16 * wingPulse})`);
         wGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
         ctx.fillStyle = wGlow;
         ctx.beginPath();
-        ctx.arc(wx, wy, drawW * 0.26, 0, Math.PI * 2);
+        ctx.arc(wp.x, wp.y, wp.r, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();

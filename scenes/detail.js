@@ -1412,10 +1412,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       enemies.forEach((enemy, idx) => {
         const pos = getEnemyPosition(idx, enemies.length);
         const isBoss = enemy.kind === 'boss';
-        const radius = enemies.length === 1 ? (isBoss ? 36 : 27) : 22;
+        const radius = enemies.length === 1 ? (isBoss ? 31 : 27) : 22;
         ctx.save();
         if (enemy.hp <= 0) ctx.globalAlpha = 0.25;
-        drawEnemyAvatar(ctx, enemy, pos.x, isBoss ? pos.y - 10 : pos.y - 8, radius, {
+        drawEnemyAvatar(ctx, enemy, pos.x, isBoss ? pos.y - 2 : pos.y - 8, radius, {
           time,
           showMagicCircle: isBoss,
         });
