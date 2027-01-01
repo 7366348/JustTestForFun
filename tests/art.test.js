@@ -21,10 +21,25 @@ import {
   drawBar,
   drawBronzeFrame,
   drawButton,
+  drawCornerClasps,
   drawObsidianBackground,
+  drawObsidianPanel,
+  drawShapeMiniGrid,
   drawStitchedLeatherCell,
+  drawVectorBackArrow,
+  drawVectorCoin,
+  drawVectorCrossedSwords,
+  drawVectorCrown,
+  drawVectorFlame,
+  drawVectorHeart,
+  drawVectorLock,
+  drawVectorRefresh,
+  drawVectorShield,
+  drawVectorSkull,
+  drawVectorSpeaker,
 } from '../src/ui/canvasUtils.js';
 import {
+  computeTileVisualMetrics,
   drawEnemyAvatar,
   drawHeroAvatar,
   drawItemIcon,
@@ -212,8 +227,49 @@ test('Obsidian & Bronze visual helpers and item/character renderers degrade clea
       drawPlacedItemTile(ctx, { x: 60, y: 268, w: 54, h: 54 }, item.id, 3, {
         buffed: true,
         synergyCount: 2,
+        ghostTag: '出售 +2G',
         time: 1.5,
       });
     }
+  });
+});
+
+test('Round 4 Art Overhaul: vector icons, obsidian panels, standing SVGs without circular frames, no ¥, and enlarged tile icons', () => {
+  const ctx = createNoopCanvasCtx();
+
+  // No ¥ currency symbol in any item SVG
+  for (const id of ITEM_ART_IDS) {
+    const svg = getItemSvg(id);
+    assert.ok(!svg.includes('¥'), `Item SVG ${id} must not contain ¥ symbol`);
+  }
+
+  // Hero and Enemy standing SVGs must not wrap characters in circular medallion frames
+  assert.ok(!getHeroSvg().includes('r="74"'), 'Hero SVG should be standing without circular medallion frame');
+  for (const kind of ENEMY_ART_KINDS) {
+    const svg = getEnemySvg(kind);
+    assert.ok(!svg.includes('r="72"') && !svg.includes('r="74"'), `Enemy SVG ${kind} should not have circular medallion frame`);
+  }
+
+  // Tile icons occupy >= 70% of cell dimension on 54px tiles
+  const m1 = computeTileVisualMetrics({ x: 0, y: 0, w: 54, h: 54 }, 2, 1, 'short_sword', false, true);
+  assert.ok(m1.iconSize / 54 >= 0.7, `Expected enlarged icon ratio >= 0.70, got ${(m1.iconSize / 54).toFixed(2)}`);
+
+  // All Round 4 panels and pure-Canvas vector icons render cleanly without throwing
+  assert.doesNotThrow(() => {
+    drawObsidianPanel(ctx, 12, 68, 366, 142, 16, { surface: 'dungeon_brick' });
+    drawCornerClasps(ctx, 54, 263, 282, 280, 9);
+    drawVectorLock(ctx, 80, 300, 13);
+    drawVectorSpeaker(ctx, 358, 40, 16, false);
+    drawVectorSpeaker(ctx, 358, 40, 16, true);
+    drawVectorBackArrow(ctx, 27, 40, 13);
+    drawVectorRefresh(ctx, 306, 40, 15);
+    drawVectorHeart(ctx, 150, 40, 12);
+    drawVectorCoin(ctx, 227, 40, 12);
+    drawVectorCrossedSwords(ctx, 30, 239, 14);
+    drawVectorShield(ctx, 35, 191, 9.5);
+    drawVectorSkull(ctx, 240, 191, 8.5);
+    drawVectorFlame(ctx, 260, 191, 9);
+    drawVectorCrown(ctx, 195, 237, 22);
+    drawShapeMiniGrid(ctx, 24, 554, 2, 2, 4.4);
   });
 });

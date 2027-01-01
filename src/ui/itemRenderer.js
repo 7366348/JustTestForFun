@@ -11,9 +11,30 @@ import {
 import { spriteCache } from './spriteCache.js';
 
 const TIER_STYLES = {
-  1: { border: '#9E7B4F', bgTop: '#242B3A', bgBot: '#111622', star: '#E2E8F0', bevel: 'rgba(255,231,184,0.14)' },
-  2: { border: '#38BDF8', bgTop: '#1A2D4F', bgBot: '#0F182A', star: '#67E8F9', bevel: 'rgba(103,232,249,0.28)' },
-  3: { border: '#F4C860', bgTop: '#452A0D', bgBot: '#18100A', star: '#FFE7B8', bevel: 'rgba(244,200,96,0.38)' },
+  1: {
+    border: '#52607A',
+    bgTop: THEME.tileObsidianTop,
+    bgBot: THEME.tileObsidianBot,
+    topGlow: 'rgba(148, 163, 184, 0.11)',
+    star: '#CBD5E1',
+    bevel: 'rgba(255, 255, 255, 0.08)',
+  },
+  2: {
+    border: 'rgba(56, 189, 248, 0.68)',
+    bgTop: THEME.tileObsidianTop,
+    bgBot: THEME.tileObsidianBot,
+    topGlow: 'rgba(56, 189, 248, 0.2)',
+    star: '#7DD3FC',
+    bevel: 'rgba(125, 211, 252, 0.22)',
+  },
+  3: {
+    border: 'rgba(229, 184, 91, 0.84)',
+    bgTop: THEME.tileObsidianTop,
+    bgBot: THEME.tileObsidianBot,
+    topGlow: 'rgba(229, 184, 91, 0.24)',
+    star: '#FDE68A',
+    bevel: 'rgba(253, 230, 138, 0.28)',
+  },
 };
 
 export function drawItemIcon(ctx, itemId, cx, cy, size, options = {}) {
@@ -285,12 +306,15 @@ export function drawItemIcon(ctx, itemId, cx, cy, size, options = {}) {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // Gold coin symbol
+      // Embossed gold coin crest (no ¥)
       ctx.fillStyle = '#fef08a';
-      ctx.font = font(Math.max(11, Math.round(s * 0.95)), '800');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('¥', 0, s * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.02);
+      ctx.lineTo(s * 0.22, s * 0.24);
+      ctx.lineTo(0, s * 0.46);
+      ctx.lineTo(-s * 0.22, s * 0.24);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
     default:
@@ -343,18 +367,18 @@ export function computeTileVisualMetrics(
     }
   }
 
-  let iconSize = minDim * (showName ? 0.56 : 0.76);
+  let iconSize = minDim * (showName ? 0.72 : 0.82);
   if (rect.w >= 100 && rect.h >= 100) {
-    // 2x2 tiles (Tower Shield, Thornmail): balanced commanding icon
-    iconSize = minDim * (showName ? 0.58 : 0.74);
+    // 2x2 tiles (Tower Shield, Thornmail): commanding icon presence
+    iconSize = minDim * (showName ? 0.74 : 0.8);
   } else if (maxDim / Math.max(1, minDim) >= 1.8) {
     // Elongated 1x2 / 2x1 / 1x3 / 3x1 tiles
-    iconSize = minDim * (showName ? 0.62 : 0.76);
+    iconSize = minDim * (showName ? 0.76 : 0.82);
   }
 
   const iconCx = rect.x + rect.w / 2;
   const iconCy = showName
-    ? rect.y + rect.h * (rect.h <= 60 ? 0.5 : 0.48)
+    ? rect.y + rect.h * (rect.h <= 60 ? 0.47 : 0.46)
     : rect.y + rect.h * 0.5;
 
   // Top-left tier stars: compact on narrow 54px tiles so ★★★ never touches ✦N badge
@@ -419,18 +443,18 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     ctx.shadowColor = THEME.gold;
     ctx.shadowBlur = 10 + mergeHighlight * 10;
   } else if (buffed) {
-    ctx.shadowColor = THEME.gold;
-    ctx.shadowBlur = 9;
-  } else if (selected) {
-    ctx.shadowColor = THEME.iceCyanBright;
-    ctx.shadowBlur = 12;
-  } else if (tier >= 3) {
-    ctx.shadowColor = 'rgba(244, 200, 96, 0.5)';
+    ctx.shadowColor = 'rgba(229, 184, 91, 0.55)';
     ctx.shadowBlur = 8;
+  } else if (selected) {
+    ctx.shadowColor = 'rgba(103, 232, 249, 0.65)';
+    ctx.shadowBlur = 10;
+  } else if (tier >= 3) {
+    ctx.shadowColor = 'rgba(229, 184, 91, 0.35)';
+    ctx.shadowBlur = 6;
   }
 
-  const borderColor = mergeHighlight > 0 ? THEME.goldBright : selected ? '#ffffff' : style.border;
-  const borderWidth = mergeHighlight > 0 ? 2.6 : selected ? 2.4 : tier >= 2 ? 2.0 : 1.5;
+  const borderColor = mergeHighlight > 0 ? THEME.goldBright : selected ? '#E0F2FE' : style.border;
+  const borderWidth = mergeHighlight > 0 ? 2.4 : selected ? 2.0 : tier >= 2 ? 1.5 : 1.15;
 
   fillRoundRect(
     ctx,
@@ -445,38 +469,71 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
   );
   ctx.shadowBlur = 0;
 
-  // Color accent tint & metallic inner bevel
-  ctx.globalAlpha = opacity * 0.16;
-  fillRoundRect(ctx, rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8, 7, def.color);
-  ctx.globalAlpha = opacity;
-
-  // Metallic top inner bevel highlight
+  // Deep obsidian inner shadow + restrained top radial quality mist (no saturated color wash!)
   ctx.save();
   roundRectPath(ctx, rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6, 8);
   ctx.clip();
-  ctx.fillStyle = style.bevel;
-  ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, 2);
 
-  // Tier 2/3 subtle animated metallic shimmer & corner gem sparkles
+  const topMist = ctx.createRadialGradient(
+    rect.x + rect.w / 2,
+    rect.y + 4,
+    2,
+    rect.x + rect.w / 2,
+    rect.y + rect.h * 0.42,
+    Math.max(rect.w, rect.h) * 0.72
+  );
+  topMist.addColorStop(0, style.topGlow);
+  topMist.addColorStop(1, 'rgba(17, 21, 31, 0)');
+  ctx.fillStyle = topMist;
+  ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6);
+
+  // Subtle recessed bottom inner shadow
+  const botShadow = ctx.createLinearGradient(0, rect.y + rect.h - 14, 0, rect.y + rect.h);
+  botShadow.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  botShadow.addColorStop(1, 'rgba(0, 0, 0, 0.42)');
+  ctx.fillStyle = botShadow;
+  ctx.fillRect(rect.x + 3, rect.y + rect.h - 14, rect.w - 6, 12);
+
+  // Crisp 1px top inner highlight
+  ctx.fillStyle = style.bevel;
+  ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, 1.2);
+
+  // Tier 2/3 subtle animated metallic shimmer
   if (tier >= 2) {
-    const shimmerPhase = ((time * 0.65) % 2.4) - 0.6;
+    const shimmerPhase = ((time * 0.55) % 2.8) - 0.7;
     const sx = rect.x + shimmerPhase * rect.w;
-    const sheen = ctx.createLinearGradient(sx - 18, rect.y, sx + 18, rect.y + rect.h);
+    const sheen = ctx.createLinearGradient(sx - 16, rect.y, sx + 16, rect.y + rect.h);
     sheen.addColorStop(0, 'rgba(255,255,255,0)');
-    sheen.addColorStop(0.5, tier >= 3 ? 'rgba(255, 231, 184, 0.22)' : 'rgba(103, 232, 249, 0.15)');
+    sheen.addColorStop(0.5, tier >= 3 ? 'rgba(253, 230, 138, 0.14)' : 'rgba(125, 211, 252, 0.1)');
     sheen.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sheen;
     ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6);
   }
   ctx.restore();
 
-  if (tier >= 2) {
-    ctx.fillStyle = tier >= 3 ? THEME.goldBright : THEME.iceCyanBright;
-    ctx.beginPath();
-    ctx.arc(rect.x + 6.5, rect.y + rect.h - 6.5, 1.8, 0, Math.PI * 2);
-    ctx.arc(rect.x + rect.w - 6.5, rect.y + rect.h - 6.5, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Soft velvet pedestal ground shadow beneath icon
+  const pedShadow = ctx.createRadialGradient(
+    metrics.iconCx,
+    metrics.iconCy + metrics.iconSize * 0.24,
+    1,
+    metrics.iconCx,
+    metrics.iconCy + metrics.iconSize * 0.24,
+    metrics.iconSize * 0.48
+  );
+  pedShadow.addColorStop(0, 'rgba(0, 0, 0, 0.48)');
+  pedShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = pedShadow;
+  ctx.beginPath();
+  ctx.ellipse(
+    metrics.iconCx,
+    metrics.iconCy + metrics.iconSize * 0.24,
+    metrics.iconSize * 0.46,
+    metrics.iconSize * 0.22,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
 
   // CD progress sweep fill + crisp bottom-edge progress bar during combat
   if (cdProgress > 0) {
@@ -602,47 +659,57 @@ export function drawHeroAvatar(ctx, cx, cy, radius = 28, options = {}) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Ice-cyan shield aura ring
+  // Soft dungeon floor ground shadow (standing figure, NO circular frame!)
+  const shadowGrad = ctx.createRadialGradient(0, radius * 0.88, 2, 0, radius * 0.88, radius * 1.1);
+  shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+  shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = shadowGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, radius * 0.88, radius * 1.05, radius * 0.34, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle ambient ice-cyan shield barrier arc behind/around standing knight
   if (shield > 0) {
-    ctx.strokeStyle = 'rgba(103, 232, 249, 0.8)';
-    ctx.lineWidth = 3.5;
-    ctx.shadowColor = THEME.iceCyan;
-    ctx.shadowBlur = 10;
+    const aura = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius * 1.32);
+    aura.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+    aura.addColorStop(0.65, 'rgba(6, 182, 212, 0.14)');
+    aura.addColorStop(1, 'rgba(6, 182, 212, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, radius + 4.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 1.32, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, radius * 0.86, radius * 1.08, radius * 0.32, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.shadowBlur = 0;
   }
 
   const sprite = spriteCache.getSvgSprite('hero:knight', getHeroSvg());
   if (sprite) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(sprite, -radius, -radius, radius * 2, radius * 2);
+    const drawSize = radius * 2.34;
+    ctx.drawImage(sprite, -drawSize / 2, -drawSize * 0.54, drawSize, drawSize);
     if (hitFlash > 0) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.72, hitFlash * 3.2)})`;
-      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      const flashGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 1.15);
+      flashGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.75, hitFlash * 3.2)})`);
+      flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = flashGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.restore();
-
-    ctx.strokeStyle = hitFlash > 0 ? THEME.crimson : THEME.bronze;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
   } else {
     // Synchronous Canvas 2D fallback (pre-decode / Node)
     ctx.fillStyle = hitFlash > 0 ? '#ffffff' : '#1e3a8a';
-    ctx.strokeStyle = hitFlash > 0 ? '#f87171' : THEME.bronze;
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = hitFlash > 0 ? '#f87171' : THEME.goldMuted;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = hitFlash > 0 ? '#0f172a' : '#f8fafc';
-    ctx.font = font(12, '800');
+    ctx.font = font(11, '800');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('铁甲勇者', 0, 0);
@@ -693,39 +760,49 @@ export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34) {
   const isElite = enemy.kind === 'elite';
   const flash = enemy.hitFlash > 0;
 
-  // Aura for Boss / Enrage / Elite
+  // Ground contact shadow on dungeon floor
+  const shadowGrad = ctx.createRadialGradient(0, radius * 0.88, 2, 0, radius * 0.88, radius * 1.18);
+  shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
+  shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = shadowGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, radius * 0.88, radius * 1.14, radius * 0.34, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Atmospheric back-aura for Boss / Enrage / Elite (no stiff border ring!)
   if (isBoss || enemy.enrageStacks > 0) {
-    const auraColor = enemy.enrageStacks > 0 ? 'rgba(239, 68, 68, 0.48)' : 'rgba(220, 38, 38, 0.34)';
-    ctx.fillStyle = auraColor;
+    const aura = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius * 1.5);
+    aura.addColorStop(0, enemy.enrageStacks > 0 ? 'rgba(239, 68, 68, 0.44)' : 'rgba(220, 38, 38, 0.32)');
+    aura.addColorStop(0.6, 'rgba(127, 29, 29, 0.14)');
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.24, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
     ctx.fill();
   } else if (isElite) {
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+    const aura = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius * 1.38);
+    aura.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 1.38, 0, Math.PI * 2);
     ctx.fill();
   }
 
   const kind = enemy.kind || 'skeleton';
   const sprite = spriteCache.getSvgSprite(`enemy:${kind}`, getEnemySvg(kind));
   if (sprite) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(sprite, -radius, -radius, radius * 2, radius * 2);
+    const drawSize = radius * (isBoss ? 2.48 : 2.32);
+    ctx.drawImage(sprite, -drawSize / 2, -drawSize * 0.54, drawSize, drawSize);
     if (flash) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.76, enemy.hitFlash * 3.5)})`;
-      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+      const flashGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 1.2);
+      flashGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.78, enemy.hitFlash * 3.5)})`);
+      flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = flashGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.2, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.restore();
-
-    ctx.strokeStyle = isBoss ? THEME.gold : isElite ? THEME.iceCyanBright : THEME.bronze;
-    ctx.lineWidth = isBoss ? 2.6 : 1.8;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.restore();
     return;
   }

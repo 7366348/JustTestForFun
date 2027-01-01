@@ -5,7 +5,9 @@ import {
   drawButton,
   drawFittedText,
   drawObsidianBackground,
+  drawObsidianPanel,
   drawStitchedLeatherCell,
+  drawVectorSpeaker,
   fillRoundRect,
   font,
   pointInRect,
@@ -321,26 +323,28 @@ export function createFeedScene({ switchScene, audio = null }) {
       drawObsidianBackground(ctx, w, h, state.time);
       drawAmbientEmbers(ctx, 0, 20, w, h - 40, state.time, 12);
 
-      // Mute toggle button (top-left safe area, forged-iron 3D bevel)
+      // Minimal obsidian mute toggle button (pure Canvas vector speaker, NO emoji)
       const muted = audio ? audio.isMuted() : false;
-      drawButton(ctx, layout.muteBtn, muted ? '🔇' : '🔊', {
-        bg: muted ? THEME.ironPanelDark : THEME.ironPanel,
-        border: muted ? 'rgba(158, 123, 79, 0.35)' : THEME.bronze,
-        fontSize: 14,
-        radius: 10,
-        bevelHeight: 3,
+      drawObsidianPanel(ctx, layout.muteBtn.x, layout.muteBtn.y, layout.muteBtn.w, layout.muteBtn.h, 11, {
+        fill: muted ? 'rgba(18, 22, 33, 0.72)' : 'rgba(24, 30, 44, 0.88)',
+        border: muted ? 'rgba(255, 255, 255, 0.06)' : 'rgba(197, 155, 73, 0.28)',
       });
+      drawVectorSpeaker(
+        ctx,
+        layout.muteBtn.x + layout.muteBtn.w / 2,
+        layout.muteBtn.y + layout.muteBtn.h / 2,
+        17,
+        muted,
+        muted ? '#64748B' : '#E2E8F0'
+      );
 
-      // Riveted Bronze Header Plaque
-      drawBronzeFrame(ctx, 82, 30, w - 164, 30, 14, {
-        fill: 'rgba(22, 27, 38, 0.92)',
-        border: THEME.gold,
-        borderDark: THEME.bronzeDark,
-        lineWidth: 1.4,
-        rivets: false,
+      // Subtle Obsidian Header Subtitle Pill (no heavy yellow frame)
+      drawObsidianPanel(ctx, 84, 31, w - 168, 28, 14, {
+        fill: 'rgba(18, 22, 33, 0.82)',
+        border: 'rgba(229, 184, 91, 0.26)',
       });
-      ctx.fillStyle = THEME.goldBright;
-      ctx.font = font(12, '700');
+      ctx.fillStyle = THEME.goldTier;
+      ctx.font = font(11, '700');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('背包流 Roguelike · 试玩体验', w / 2, 45);
@@ -349,7 +353,7 @@ export function createFeedScene({ switchScene, audio = null }) {
       ctx.font = font(21, '800');
       ctx.fillText('一格连携，暴击秒杀 Boss', w / 2, 82);
 
-      // Riveted Bronze 3x3 Backpack Container
+      // Core Stage: Antique Bronze 3x3 Backpack Container (the ONLY bronze frame on Feed)
       drawBronzeFrame(
         ctx,
         layout.gridX - 14,
@@ -358,13 +362,11 @@ export function createFeedScene({ switchScene, audio = null }) {
         layout.cellSize * 3 + 24,
         16,
         {
-          fill: 'rgba(13, 17, 26, 0.94)',
-          border: THEME.bronze,
-          borderDark: THEME.bronzeDark,
+          fill: 'rgba(11, 15, 24, 0.96)',
+          border: THEME.bronzeFrame,
+          borderDark: THEME.bronzeFrameDark,
           lineWidth: 1.8,
-          rivets: true,
-          rivetInset: 9,
-          rivetRadius: 2.8,
+          clasps: true,
         }
       );
 
@@ -460,9 +462,9 @@ export function createFeedScene({ switchScene, audio = null }) {
         });
       }
 
-      // Whetstone showcase card (wood-grain bronze riveted tray)
+      // Whetstone guide strip (sleek obsidian glass surface, NO bright bronze border or rivets)
       if (!state.whetstonePlaced) {
-        drawBronzeFrame(
+        drawObsidianPanel(
           ctx,
           layout.whetstoneCard.x,
           layout.whetstoneCard.y,
@@ -470,14 +472,8 @@ export function createFeedScene({ switchScene, audio = null }) {
           layout.whetstoneCard.h,
           14,
           {
-            fill: THEME.woodTray,
-            surface: 'wood_tray',
-            border: THEME.gold,
-            borderDark: THEME.bronzeDark,
-            lineWidth: 1.7,
-            rivets: true,
-            rivetInset: 8,
-            rivetRadius: 2.2,
+            fill: THEME.obsidianPanel,
+            border: 'rgba(229, 184, 91, 0.28)',
           }
         );
 
@@ -493,7 +489,7 @@ export function createFeedScene({ switchScene, audio = null }) {
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = THEME.goldBright;
+        ctx.fillStyle = THEME.goldTier;
         ctx.font = font(15, '800');
         ctx.fillText('待选：暴击磨刀石 ★★★', layout.whetstoneCard.x + 88, layout.whetstoneCard.y + 16);
 
@@ -503,7 +499,7 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.fillStyle = '#94A3B8';
         ctx.fillText('放入中格同时强化左右两把短剑', layout.whetstoneCard.x + 88, layout.whetstoneCard.y + 60);
       } else {
-        drawBronzeFrame(
+        drawObsidianPanel(
           ctx,
           layout.whetstoneCard.x,
           layout.whetstoneCard.y + 12,
@@ -511,13 +507,8 @@ export function createFeedScene({ switchScene, audio = null }) {
           62,
           14,
           {
-            fill: 'rgba(69, 42, 13, 0.42)',
-            border: THEME.gold,
-            borderDark: THEME.bronzeDark,
-            lineWidth: 1.5,
-            rivets: true,
-            rivetInset: 8,
-            rivetRadius: 2,
+            fill: 'rgba(42, 28, 12, 0.65)',
+            border: 'rgba(229, 184, 91, 0.42)',
           }
         );
         ctx.fillStyle = THEME.goldBright;
@@ -554,8 +545,8 @@ export function createFeedScene({ switchScene, audio = null }) {
         );
       }
 
-      // Boss Preview Dungeon Arena (pre-rendered stone brick + riveted bronze frame + embers)
-      drawBronzeFrame(
+      // Boss Dungeon Arena (obsidian stone brick stage, crimson depth glow, NO yellow border or rivets)
+      drawObsidianPanel(
         ctx,
         layout.bossCard.x,
         layout.bossCard.y,
@@ -563,16 +554,26 @@ export function createFeedScene({ switchScene, audio = null }) {
         layout.bossCard.h,
         16,
         {
-          fill: 'rgba(22, 14, 22, 0.94)',
+          fill: 'rgba(18, 12, 18, 0.94)',
           surface: 'dungeon_brick',
-          border: state.bossHp <= 0 ? THEME.emeraldBright : THEME.bronze,
-          borderDark: state.bossHp <= 0 ? THEME.emeraldBevel : THEME.bronzeDark,
-          lineWidth: 1.8,
-          rivets: true,
-          rivetInset: 9,
-          rivetRadius: 2.6,
+          border: state.bossHp <= 0 ? 'rgba(78, 222, 163, 0.32)' : 'rgba(220, 38, 38, 0.24)',
         }
       );
+      // Atmospheric crimson boss backlight
+      ctx.save();
+      const bossGlow = ctx.createRadialGradient(
+        layout.bossCenter.x,
+        layout.bossCenter.y,
+        8,
+        layout.bossCenter.x,
+        layout.bossCenter.y,
+        88
+      );
+      bossGlow.addColorStop(0, state.bossHp <= 0 ? 'rgba(16, 185, 129, 0.16)' : 'rgba(220, 38, 38, 0.28)');
+      bossGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bossGlow;
+      ctx.fillRect(layout.bossCard.x + 2, layout.bossCard.y + 2, layout.bossCard.w - 4, layout.bossCard.h - 4);
+      ctx.restore();
       drawAmbientEmbers(
         ctx,
         layout.bossCard.x,
@@ -583,7 +584,7 @@ export function createFeedScene({ switchScene, audio = null }) {
         9
       );
 
-      // Boss Avatar
+      // Standing Crimson Dragon Lord Boss (unclipped, grounded shadow)
       ctx.save();
       if (state.bossHp <= 0) {
         ctx.globalAlpha = 0.35;
@@ -597,7 +598,7 @@ export function createFeedScene({ switchScene, audio = null }) {
         },
         layout.bossCenter.x,
         layout.bossCenter.y,
-        38
+        42
       );
       ctx.restore();
 
@@ -697,47 +698,46 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.restore();
       }
 
-      // Bottom CTA area (pure single-click interaction, 3D beveled tactile buttons)
+      // Bottom CTA area: Molten Gold / Legendary Forged CTA & Deep Emerald Antique Gold Victory CTA
       if (state.phase === 'idle') {
         drawButton(ctx, layout.primaryBtn, '放入强化并开战', {
-          bg: '#f59e0b',
-          bgEnd: '#ea580c',
-          border: THEME.goldBright,
+          bg: THEME.moltenTop,
+          bgEnd: THEME.moltenBot,
+          border: THEME.gold,
           fontSize: 18,
           radius: 16,
-          glow: 'rgba(245, 158, 11, 0.52)',
-          bevelColor: '#7C2D12',
+          glow: 'rgba(180, 83, 9, 0.45)',
+          bevelColor: THEME.moltenBevel,
           bevelHeight: 4,
-          topHighlight: 'rgba(255, 231, 184, 0.55)',
+          topHighlight: 'rgba(255, 231, 184, 0.48)',
           subLabel: '单击一次 · 触发暴击磨刀石金光连携',
         });
       } else if (state.phase === 'victory') {
         drawButton(ctx, layout.detailBtn, '进入详情页 · 完整玩法', {
-          bg: THEME.emerald,
-          bgEnd: '#059669',
-          border: THEME.emeraldBright,
+          bg: THEME.emeraldForgeTop,
+          bgEnd: THEME.emeraldForgeBot,
+          border: THEME.goldMuted,
           fontSize: 17,
           radius: 15,
-          glow: 'rgba(16, 185, 129, 0.5)',
-          bevelColor: THEME.emeraldBevel,
-          bevelHeight: 4,
-          topHighlight: 'rgba(167, 243, 208, 0.5)',
+          glow: 'rgba(15, 76, 58, 0.5)',
+          bevelColor: THEME.emeraldForgeBevel,
+          bevelHeight: 3.5,
+          topHighlight: 'rgba(229, 184, 91, 0.42)',
         });
         drawButton(ctx, layout.resetBtn, '重置试玩体验', {
           bg: THEME.ironPanel,
-          border: THEME.bronze,
+          bgEnd: THEME.ironPanelDark,
+          border: 'rgba(148, 163, 184, 0.22)',
+          textColor: '#CBD5E1',
           fontSize: 13,
           radius: 12,
           bevelColor: THEME.ironBevel,
           bevelHeight: 3,
         });
       } else {
-        drawBronzeFrame(ctx, layout.primaryBtn.x, layout.primaryBtn.y + 8, layout.primaryBtn.w, 44, 14, {
+        drawObsidianPanel(ctx, layout.primaryBtn.x, layout.primaryBtn.y + 8, layout.primaryBtn.w, 44, 14, {
           fill: 'rgba(22, 27, 38, 0.9)',
-          border: THEME.gold,
-          borderDark: THEME.bronzeDark,
-          lineWidth: 1.4,
-          rivets: false,
+          border: 'rgba(229, 184, 91, 0.36)',
         });
         ctx.fillStyle = THEME.goldBright;
         ctx.font = font(14, '700');

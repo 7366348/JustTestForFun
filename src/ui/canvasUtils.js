@@ -37,19 +37,48 @@ export function pointInRect(x, y, rect) {
   return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
 }
 
-export function drawRivet(ctx, cx, cy, r = 2.6) {
+// Restrained antique bronze corner clasp (replaces garish bright yellow dots)
+export function drawCornerClasps(ctx, x, y, w, h, len = 9, color = 'rgba(197, 155, 73, 0.48)') {
+  const inset = 4;
   ctx.save();
-  // Drop shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Top-left
   ctx.beginPath();
-  ctx.arc(cx + 0.6, cy + 0.9, r, 0, Math.PI * 2);
+  ctx.moveTo(x + inset, y + inset + len);
+  ctx.lineTo(x + inset, y + inset);
+  ctx.lineTo(x + inset + len, y + inset);
+  // Top-right
+  ctx.moveTo(x + w - inset - len, y + inset);
+  ctx.lineTo(x + w - inset, y + inset);
+  ctx.lineTo(x + w - inset, y + inset + len);
+  // Bottom-left
+  ctx.moveTo(x + inset, y + h - inset - len);
+  ctx.lineTo(x + inset, y + h - inset);
+  ctx.lineTo(x + inset + len, y + h - inset);
+  // Bottom-right
+  ctx.moveTo(x + w - inset - len, y + h - inset);
+  ctx.lineTo(x + w - inset, y + h - inset);
+  ctx.lineTo(x + w - inset, y + h - inset - len);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Preserved export for backwards compatibility (restrained antique bronze stud)
+export function drawRivet(ctx, cx, cy, r = 2.0) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.beginPath();
+  ctx.arc(cx + 0.5, cy + 0.7, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // 3D bronze stud
-  const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.15, cx, cy, r);
-  grad.addColorStop(0, THEME.goldBright);
-  grad.addColorStop(0.55, THEME.bronze);
-  grad.addColorStop(1, THEME.bronzeDark);
+  const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+  grad.addColorStop(0, '#9E7B4F');
+  grad.addColorStop(0.6, '#5B4A34');
+  grad.addColorStop(1, '#2D2318');
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -57,26 +86,24 @@ export function drawRivet(ctx, cx, cy, r = 2.6) {
   ctx.restore();
 }
 
+// Core stage frame ONLY (Backpack stages & Main Modals): low-saturation antique bronze + subtle inner etch + clasps
 export function drawBronzeFrame(ctx, x, y, w, h, radius = 14, options = {}) {
   const {
     fill = 'rgba(13, 17, 26, 0.94)',
-    surface = null, // 'dungeon_brick' | 'wood_tray' | null
-    border = THEME.bronze,
-    borderDark = THEME.bronzeDark,
+    surface = null,
+    border = THEME.bronzeFrame,
+    borderDark = THEME.bronzeFrameDark,
     lineWidth = 1.6,
-    rivets = true,
-    rivetInset = 8,
-    rivetRadius = 2.4,
+    rivets = false,
+    clasps = true,
     topHighlight = true,
   } = options;
 
   ctx.save();
-  // Outer drop shadow for depth
   roundRectPath(ctx, x, y, w, h, radius);
   ctx.fillStyle = fill;
   ctx.fill();
 
-  // Optional offscreen pre-rendered surface texture clipped inside frame
   if (surface) {
     const tex = spriteCache.getSurfaceTexture(surface, w, h);
     if (tex) {
@@ -88,32 +115,90 @@ export function drawBronzeFrame(ctx, x, y, w, h, radius = 14, options = {}) {
     }
   }
 
-  // Subtle gilded top inner sheen
+  // Subtle top gilded sheen
   if (topHighlight) {
     ctx.save();
     roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(2, radius - 1));
     ctx.clip();
-    ctx.fillStyle = 'rgba(244, 200, 96, 0.14)';
-    ctx.fillRect(x + 2, y + 1, w - 4, 1.5);
+    ctx.fillStyle = 'rgba(255, 240, 210, 0.08)';
+    ctx.fillRect(x + 2, y + 1, w - 4, 1);
     ctx.restore();
   }
 
-  // Metallic bronze border gradient
+  // Outer low-saturation antique bronze border
   const strokeGrad = ctx.createLinearGradient(x, y, x, y + h);
   strokeGrad.addColorStop(0, border);
-  strokeGrad.addColorStop(0.55, borderDark);
+  strokeGrad.addColorStop(0.5, borderDark);
   strokeGrad.addColorStop(1, border);
   roundRectPath(ctx, x, y, w, h, radius);
   ctx.strokeStyle = strokeGrad;
   ctx.lineWidth = lineWidth;
   ctx.stroke();
 
-  // 4-corner 3D rivets
-  if (rivets && w >= 48 && h >= 40) {
-    drawRivet(ctx, x + rivetInset, y + rivetInset, rivetRadius);
-    drawRivet(ctx, x + w - rivetInset, y + rivetInset, rivetRadius);
-    drawRivet(ctx, x + rivetInset, y + h - rivetInset, rivetRadius);
-    drawRivet(ctx, x + w - rivetInset, y + h - rivetInset, rivetRadius);
+  // Inner double-etched antique gold hairline
+  if (w >= 48 && h >= 40) {
+    roundRectPath(ctx, x + 3, y + 3, w - 6, h - 6, Math.max(2, radius - 2.5));
+    ctx.strokeStyle = THEME.bronzeEtch;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+  }
+
+  // Subtle corner clasps instead of garish yellow dots
+  if ((clasps || rivets) && w >= 60 && h >= 48) {
+    drawCornerClasps(ctx, x, y, w, h, Math.min(10, Math.floor(Math.min(w, h) * 0.14)));
+  }
+  ctx.restore();
+}
+
+// Secondary Panel Surface: deep translucent obsidian glass / dark slate (NO bright bronze borders, NO rivets!)
+export function drawObsidianPanel(ctx, x, y, w, h, radius = 12, options = {}) {
+  const {
+    fill = THEME.obsidianPanel,
+    surface = null,
+    border = THEME.obsidianBorder,
+    topHighlight = THEME.obsidianTopHighlight,
+    lineWidth = 1,
+    innerShadow = true,
+  } = options;
+
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+
+  if (surface) {
+    const tex = spriteCache.getSurfaceTexture(surface, w, h);
+    if (tex) {
+      ctx.save();
+      roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(2, radius - 1));
+      ctx.clip();
+      ctx.drawImage(tex, x + 1, y + 1, w - 2, h - 2);
+      ctx.restore();
+    }
+  }
+
+  // Soft recessed inner shadow & 1px warm top rim highlight
+  ctx.save();
+  roundRectPath(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(2, radius - 1));
+  ctx.clip();
+  if (innerShadow) {
+    const topSh = ctx.createLinearGradient(0, y, 0, y + 12);
+    topSh.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
+    topSh.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = topSh;
+    ctx.fillRect(x, y, w, 12);
+  }
+  if (topHighlight) {
+    ctx.fillStyle = topHighlight;
+    ctx.fillRect(x + 2, y + 1, w - 4, 1);
+  }
+  ctx.restore();
+
+  if (border) {
+    roundRectPath(ctx, x, y, w, h, radius);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -136,10 +221,10 @@ export function drawStitchedLeatherCell(ctx, x, y, w, h, radius = 8) {
   }
   ctx.restore();
 
-  // Crisp antique bronze recessed border
+  // Subtle recessed leather edge
   roundRectPath(ctx, x, y, w, h, radius);
-  ctx.strokeStyle = 'rgba(158, 123, 79, 0.34)';
-  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = 'rgba(197, 155, 73, 0.22)';
+  ctx.lineWidth = 1;
   ctx.stroke();
 }
 
@@ -151,26 +236,26 @@ export function drawObsidianBackground(ctx, w, h, time = 0) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle warm torchlight ambient halos on upper left/right flanks
-  const flicker = 0.86 + 0.14 * Math.sin(time * 3.7);
-  const leftTorch = ctx.createRadialGradient(24, 150, 8, 24, 150, 170);
-  leftTorch.addColorStop(0, `rgba(245, 158, 11, ${0.11 * flicker})`);
-  leftTorch.addColorStop(0.55, `rgba(180, 83, 9, ${0.04 * flicker})`);
+  // Restrained warm torchlight ambient halos on upper flanks
+  const flicker = 0.88 + 0.12 * Math.sin(time * 3.4);
+  const leftTorch = ctx.createRadialGradient(20, 150, 8, 20, 150, 165);
+  leftTorch.addColorStop(0, `rgba(217, 119, 6, ${0.09 * flicker})`);
+  leftTorch.addColorStop(0.55, `rgba(146, 64, 14, ${0.03 * flicker})`);
   leftTorch.addColorStop(1, 'rgba(10, 14, 23, 0)');
   ctx.fillStyle = leftTorch;
   ctx.fillRect(0, 0, w, 340);
 
-  const rightTorch = ctx.createRadialGradient(w - 24, 150, 8, w - 24, 150, 170);
-  rightTorch.addColorStop(0, `rgba(234, 88, 12, ${0.1 * flicker})`);
-  rightTorch.addColorStop(0.55, `rgba(154, 52, 18, ${0.035 * flicker})`);
+  const rightTorch = ctx.createRadialGradient(w - 20, 150, 8, w - 20, 150, 165);
+  rightTorch.addColorStop(0, `rgba(194, 65, 12, ${0.08 * flicker})`);
+  rightTorch.addColorStop(0.55, `rgba(124, 45, 18, ${0.03 * flicker})`);
   rightTorch.addColorStop(1, 'rgba(10, 14, 23, 0)');
   ctx.fillStyle = rightTorch;
   ctx.fillRect(0, 0, w, 340);
 
-  // Deep obsidian edge vignette
+  // Deep obsidian vignette
   const vig = ctx.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.28, w / 2, h * 0.48, Math.max(w, h) * 0.72);
   vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vig.addColorStop(1, 'rgba(3, 5, 10, 0.56)');
+  vig.addColorStop(1, 'rgba(3, 5, 10, 0.58)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, w, h);
 }
@@ -185,8 +270,8 @@ export function drawAmbientEmbers(ctx, x, y, w, h, time = 0, count = 10) {
     const progress = ((time * speed + i * 29) % (h + 16)) / (h + 16);
     const ex = x + ((seed * 137) % w) + Math.sin(time * 1.8 + i) * 6;
     const ey = y + h + 6 - progress * (h + 16);
-    const alpha = Math.sin(progress * Math.PI) * 0.52;
-    const r = 1.1 + (i % 3) * 0.55;
+    const alpha = Math.sin(progress * Math.PI) * 0.46;
+    const r = 1.0 + (i % 3) * 0.5;
     ctx.fillStyle = i % 3 === 0 ? `rgba(255, 231, 184, ${alpha})` : `rgba(251, 146, 60, ${alpha})`;
     ctx.beginPath();
     ctx.arc(ex, ey, r, 0, Math.PI * 2);
@@ -195,49 +280,356 @@ export function drawAmbientEmbers(ctx, x, y, w, h, time = 0, count = 10) {
   ctx.restore();
 }
 
+// ============================================================
+// Pure Canvas Vector Icons (100% replaces system Emojis!)
+// ============================================================
+
+export function drawVectorLock(ctx, cx, cy, size = 14, options = {}) {
+  const {
+    stroke = 'rgba(148, 163, 184, 0.16)',
+    fill = null,
+    lineWidth = 1.4,
+  } = options;
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Shackle arch
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.28, s * 0.44, Math.PI, 0, false);
+  ctx.lineTo(s * 0.44, s * 0.04);
+  ctx.moveTo(-s * 0.44, -s * 0.28);
+  ctx.lineTo(-s * 0.44, s * 0.04);
+  ctx.stroke();
+
+  // Padlock body
+  roundRectPath(ctx, -s * 0.68, s * 0.02, s * 1.36, s * 0.96, 2.2);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  ctx.stroke();
+
+  // Keyhole notch
+  ctx.beginPath();
+  ctx.arc(0, s * 0.42, s * 0.13, 0, Math.PI * 2);
+  ctx.moveTo(0, s * 0.52);
+  ctx.lineTo(0, s * 0.72);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawVectorSpeaker(ctx, cx, cy, size = 16, muted = false, color = '#CBD5E1') {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Speaker cone
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.72, -s * 0.28);
+  ctx.lineTo(-s * 0.34, -s * 0.28);
+  ctx.lineTo(s * 0.06, -s * 0.66);
+  ctx.lineTo(s * 0.06, s * 0.66);
+  ctx.lineTo(-s * 0.34, s * 0.28);
+  ctx.lineTo(-s * 0.72, s * 0.28);
+  ctx.closePath();
+  ctx.fill();
+
+  if (muted) {
+    ctx.strokeStyle = '#94A3B8';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.28, -s * 0.32);
+    ctx.lineTo(s * 0.82, s * 0.32);
+    ctx.moveTo(s * 0.82, -s * 0.32);
+    ctx.lineTo(s * 0.28, s * 0.32);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(s * 0.14, 0, s * 0.36, -0.7, 0.7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(s * 0.14, 0, s * 0.66, -0.75, 0.75);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawVectorBackArrow(ctx, cx, cy, size = 15, color = '#CBD5E1') {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.9;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(s * 0.55, 0);
+  ctx.lineTo(-s * 0.55, 0);
+  ctx.moveTo(-s * 0.05, -s * 0.5);
+  ctx.lineTo(-s * 0.58, 0);
+  ctx.lineTo(-s * 0.05, s * 0.5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawVectorRefresh(ctx, cx, cy, size = 15, color = '#CBD5E1') {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.7;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.68, -Math.PI * 0.82, Math.PI * 0.68, false);
+  ctx.stroke();
+  // Arrowhead at top-left
+  const ax = Math.cos(-Math.PI * 0.82) * s * 0.68;
+  const ay = Math.sin(-Math.PI * 0.82) * s * 0.68;
+  ctx.beginPath();
+  ctx.moveTo(ax - s * 0.06, ay - s * 0.34);
+  ctx.lineTo(ax, ay + s * 0.08);
+  ctx.lineTo(ax + s * 0.36, ay + s * 0.02);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawVectorHeart(ctx, cx, cy, size = 13) {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy + s * 0.08);
+  const grad = ctx.createLinearGradient(0, -s, 0, s);
+  grad.addColorStop(0, '#F87171');
+  grad.addColorStop(0.45, '#DC2626');
+  grad.addColorStop(1, '#7F1D1D');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = '#450A0A';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, s * 0.85);
+  ctx.bezierCurveTo(-s * 1.15, s * 0.15, -s * 1.05, -s * 0.92, 0, -s * 0.35);
+  ctx.bezierCurveTo(s * 1.05, -s * 0.92, s * 1.15, s * 0.15, 0, s * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Specular glint
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.36, -s * 0.28, s * 0.2, s * 0.12, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawVectorCoin(ctx, cx, cy, size = 13) {
+  const r = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy);
+  const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+  grad.addColorStop(0, '#FEF9C3');
+  grad.addColorStop(0.45, '#E5B85B');
+  grad.addColorStop(1, '#92400E');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = '#451A03';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Inner rim & diamond glint
+  ctx.strokeStyle = 'rgba(254, 249, 195, 0.65)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#78350F';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.36);
+  ctx.lineTo(r * 0.28, 0);
+  ctx.lineTo(0, r * 0.36);
+  ctx.lineTo(-r * 0.28, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawVectorCrossedSwords(ctx, cx, cy, size = 15, color = '#93C5FD') {
+  const s = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  // Sword 1
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.85, s * 0.85);
+  ctx.lineTo(s * 0.85, -s * 0.85);
+  ctx.moveTo(-s * 0.52, s * 0.12);
+  ctx.lineTo(-s * 0.12, s * 0.52);
+  // Sword 2
+  ctx.moveTo(s * 0.85, s * 0.85);
+  ctx.lineTo(-s * 0.85, -s * 0.85);
+  ctx.moveTo(s * 0.52, s * 0.12);
+  ctx.lineTo(s * 0.12, s * 0.52);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawVectorShield(ctx, cx, cy, size = 11, color = '#7DD3FC') {
+  const s = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.lineTo(s * 0.85, -s * 0.65);
+  ctx.lineTo(s * 0.75, s * 0.25);
+  ctx.lineTo(0, s);
+  ctx.lineTo(-s * 0.75, s * 0.25);
+  ctx.lineTo(-s * 0.85, -s * 0.65);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawVectorSkull(ctx, cx, cy, size = 11, color = '#4ADE80') {
+  const s = size * 0.48;
+  ctx.save();
+  ctx.translate(cx, cy);
+  // Venom droplet / bio icon
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.bezierCurveTo(s * 0.9, -s * 0.05, s * 0.85, s * 0.95, 0, s * 0.95);
+  ctx.bezierCurveTo(-s * 0.85, s * 0.95, -s * 0.9, -s * 0.05, 0, -s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath();
+  ctx.arc(-s * 0.24, s * 0.18, s * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawVectorFlame(ctx, cx, cy, size = 11, color = '#F87171') {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.bezierCurveTo(s * 0.85, -s * 0.1, s * 0.8, s * 0.9, 0, s * 0.9);
+  ctx.bezierCurveTo(-s * 0.8, s * 0.9, -s * 0.85, -s * 0.1, 0, -s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#FEF08A';
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.2);
+  ctx.bezierCurveTo(s * 0.35, s * 0.2, s * 0.35, s * 0.72, 0, s * 0.72);
+  ctx.bezierCurveTo(-s * 0.35, s * 0.72, -s * 0.35, s * 0.2, 0, -s * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawVectorCrown(ctx, cx, cy, size = 20, color = '#F4C860') {
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#78350F';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.85, s * 0.55);
+  ctx.lineTo(-s * 0.95, -s * 0.35);
+  ctx.lineTo(-s * 0.38, s * 0.08);
+  ctx.lineTo(0, -s * 0.68);
+  ctx.lineTo(s * 0.38, s * 0.08);
+  ctx.lineTo(s * 0.95, -s * 0.35);
+  ctx.lineTo(s * 0.85, s * 0.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FEF9C3';
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.72, s * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Dot-matrix shape indicator for Shop Cards (replaces clunky "2×2" text)
+export function drawShapeMiniGrid(ctx, x, y, cols, rows, cellPx = 5, options = {}) {
+  const {
+    gap = 1.8,
+    fill = 'rgba(226, 232, 240, 0.78)',
+    border = 'rgba(15, 23, 42, 0.6)',
+  } = options;
+  ctx.save();
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const dx = x + c * (cellPx + gap);
+      const dy = y + r * (cellPx + gap);
+      fillRoundRect(ctx, dx, dy, cellPx, cellPx, 1.3, fill, border, 0.6);
+    }
+  }
+  ctx.restore();
+}
+
 export function drawButton(ctx, rect, label, options = {}) {
   const {
     bg = THEME.ironPanel,
-    bgEnd = null,
-    border = THEME.bronze,
-    textColor = '#ffffff',
+    bgEnd = THEME.ironPanelDark,
+    border = 'rgba(148, 163, 184, 0.22)',
+    textColor = '#F8FAFC',
     fontSize = 15,
     radius = 12,
     disabled = false,
     subLabel = null,
     glow = null,
     bevelColor = null,
-    bevelHeight = 3.5,
-    topHighlight = 'rgba(255, 255, 255, 0.24)',
+    bevelHeight = 3,
+    topHighlight = 'rgba(255, 240, 210, 0.14)',
+    textShadow = true,
   } = options;
 
   ctx.save();
   if (disabled) {
-    ctx.globalAlpha = 0.48;
+    ctx.globalAlpha = 0.42;
   }
   if (glow && !disabled) {
     ctx.shadowColor = glow;
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = 14;
   }
 
   const effectiveBevel = Math.max(0, Math.min(4, bevelHeight));
   const resolvedBevel =
     bevelColor ||
-    (bg === '#10B981' || bg === '#22c55e' || bg === '#166534'
-      ? THEME.emeraldBevel
-      : bg === '#f59e0b' || bg === '#ea580c'
-      ? '#7C2D12'
-      : bg === '#991b1b'
+    (bg === THEME.emeraldForgeTop || bg === '#10B981' || bg === '#166534'
+      ? THEME.emeraldForgeBevel
+      : bg === THEME.moltenTop || bg === '#f59e0b'
+      ? THEME.moltenBevel
+      : bg === '#7f1d1d' || bg === '#991b1b'
       ? '#450A0A'
       : THEME.ironBevel);
 
-  // 3D solid bottom bevel base (stays strictly inside rect bounds)
+  // Solid 3D bottom shadow bevel
   if (effectiveBevel > 0) {
     fillRoundRect(ctx, rect.x, rect.y + effectiveBevel, rect.w, rect.h - effectiveBevel, radius, resolvedBevel);
   }
   ctx.shadowBlur = 0;
 
-  // Main button face slightly lifted above the solid bevel edge
+  // Main button face
   const faceH = Math.max(12, rect.h - effectiveBevel);
   let fill = bg;
   if (bgEnd) {
@@ -246,57 +638,65 @@ export function drawButton(ctx, rect, label, options = {}) {
     grad.addColorStop(1, bgEnd);
     fill = grad;
   }
-  fillRoundRect(ctx, rect.x, rect.y, rect.w, faceH, radius, fill, border, 1.4);
+  fillRoundRect(ctx, rect.x, rect.y, rect.w, faceH, radius, fill, border, 1.25);
 
-  // Crisp 1.5-2px top bevel highlight rim
+  // Crisp 1px top highlight rim
   if (topHighlight && rect.w > 16) {
     ctx.save();
     roundRectPath(ctx, rect.x + 1, rect.y + 1, rect.w - 2, faceH - 2, Math.max(2, radius - 1));
     ctx.clip();
     ctx.fillStyle = topHighlight;
-    ctx.fillRect(rect.x + 2, rect.y + 1, rect.w - 4, 2);
+    ctx.fillRect(rect.x + 2, rect.y + 1, rect.w - 4, 1.2);
     ctx.restore();
   }
 
-  ctx.fillStyle = textColor;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const textMaxW = Math.max(12, rect.w - 10);
-  const centerY = rect.y + faceH / 2;
-  if (subLabel) {
-    drawFittedText(ctx, label, rect.x + rect.w / 2, centerY - 9, textMaxW, fontSize, 10, '700');
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    drawFittedText(
-      ctx,
-      subLabel,
-      rect.x + rect.w / 2,
-      centerY + 11,
-      textMaxW,
-      Math.max(10, fontSize - 4),
-      9,
-      '500'
-    );
-  } else {
-    drawFittedText(ctx, label, rect.x + rect.w / 2, centerY + 0.5, textMaxW, fontSize, 9, '700');
+  if (label) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textMaxW = Math.max(12, rect.w - 10);
+    const centerY = rect.y + faceH / 2;
+    if (textShadow) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetY = 1;
+    }
+    ctx.fillStyle = textColor;
+    if (subLabel) {
+      drawFittedText(ctx, label, rect.x + rect.w / 2, centerY - 9, textMaxW, fontSize, 10, '700');
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.fillStyle = 'rgba(255, 245, 230, 0.86)';
+      drawFittedText(
+        ctx,
+        subLabel,
+        rect.x + rect.w / 2,
+        centerY + 11,
+        textMaxW,
+        Math.max(10, fontSize - 5),
+        9,
+        '500'
+      );
+    } else {
+      drawFittedText(ctx, label, rect.x + rect.w / 2, centerY + 0.5, textMaxW, fontSize, 9, '700');
+    }
   }
   ctx.restore();
 }
 
 export function drawBar(ctx, x, y, w, h, ratio, fillColor, bgColor = 'rgba(10, 14, 23, 0.92)', radius = 5) {
   const clamped = Math.max(0, Math.min(1, ratio));
-  // Forged-iron recessed bar track with antique bronze outline
-  fillRoundRect(ctx, x, y, w, h, radius, bgColor, 'rgba(158, 123, 79, 0.52)', 1.1);
+  // Forged-iron recessed bar track with restrained dark bronze outline
+  fillRoundRect(ctx, x, y, w, h, radius, bgColor, 'rgba(148, 126, 94, 0.34)', 1);
   if (clamped > 0) {
     const fillW = Math.max(4, (w - 2) * clamped);
     const fillH = Math.max(2, h - 2);
     fillRoundRect(ctx, x + 1, y + 1, fillW, fillH, Math.max(2, radius - 1), fillColor);
-    // Top glossy highlight band inside filled bar
     if (fillH >= 6) {
       ctx.save();
       roundRectPath(ctx, x + 1, y + 1, fillW, fillH, Math.max(2, radius - 1));
       ctx.clip();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.fillRect(x + 1, y + 1, fillW, Math.max(2, Math.floor(fillH * 0.34)));
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(x + 1, y + 1, fillW, Math.max(2, Math.floor(fillH * 0.32)));
       ctx.restore();
     }
   }
@@ -352,7 +752,6 @@ export function wrapTextLines(ctx, text, maxWidth, maxLines = 3) {
         return lines;
       }
 
-      // Avoid starting the next line with '%' or punctuation (e.g. "15" / "%暴" -> pull digits/char down)
       if (NO_LINE_START_CHARS.has(ch) && line.length > 2) {
         let pullCount = 1;
         while (

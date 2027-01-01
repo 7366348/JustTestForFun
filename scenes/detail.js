@@ -34,7 +34,20 @@ import {
   drawButton,
   drawFittedText,
   drawObsidianBackground,
+  drawObsidianPanel,
+  drawShapeMiniGrid,
   drawStitchedLeatherCell,
+  drawVectorBackArrow,
+  drawVectorCoin,
+  drawVectorCrossedSwords,
+  drawVectorCrown,
+  drawVectorFlame,
+  drawVectorHeart,
+  drawVectorLock,
+  drawVectorRefresh,
+  drawVectorShield,
+  drawVectorSkull,
+  drawVectorSpeaker,
   drawWrappedText,
   fillRoundRect,
   font,
@@ -252,7 +265,7 @@ function buildBagInspectorSummary(item, stats) {
   if (stats?.thorns) parts.push(`反伤${stats.thorns}`);
   if (stats?.effectiveCooldown) {
     const hasted = stats.cdSpeed > 1.001;
-    parts.push(`CD ${stats.effectiveCooldown}s${hasted ? '⚡' : ''}`);
+    parts.push(`CD ${stats.effectiveCooldown}s${hasted ? ' 急速' : ''}`);
   }
   if (stats?.moneyPouchMode === 'crit_steal') parts.push(`暴击+${stats.critStealGold}G`);
   if (stats?.moneyPouchMode === 'wave_gold') parts.push(`每波+${stats.waveGold}G`);
@@ -832,7 +845,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const isElite = game.combat.waveType === 'elite';
           waveBanner = {
             title: `第 ${game.wave} 波 · ${game.combat.waveTitle}`,
-            subtitle: isBoss ? '🔥 关底 Boss · 周期狂暴' : isElite ? '⚠ 精英强敌来袭' : '自动战斗开始',
+            subtitle: isBoss ? '关底 Boss · 周期狂暴' : isElite ? '精英强敌来袭' : '自动战斗开始',
             color: isBoss ? '#f87171' : isElite ? '#facc15' : '#38bdf8',
             timer: 1.4,
             maxTimer: 1.4,
@@ -1066,73 +1079,97 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       // Obsidian & Bronze Background with warm torch ambience
       drawObsidianBackground(ctx, w, h, time);
 
-      // 1. Top HUD Bar (y: 18..62, 44px tall touch targets; forged-iron utility buttons + bronze-trimmed resources)
-      drawButton(ctx, hitAreas.backBtn, '← Feed', {
-        bg: THEME.ironPanelDark,
-        border: 'rgba(158, 123, 79, 0.35)',
-        textColor: '#CBD5E1',
-        fontSize: 11,
-        radius: 10,
-        bevelHeight: 2.5,
+      // 1. Unified Forged-Iron Top HUD Bar (y: 18..62, preserving >=44x44 touch targets & >=8px spacing)
+      // Left: Minimal back button with pure vector arrow
+      drawObsidianPanel(ctx, hitAreas.backBtn.x, hitAreas.backBtn.y + 2, hitAreas.backBtn.w, 40, 10, {
+        fill: 'rgba(18, 22, 33, 0.82)',
+        border: 'rgba(255, 255, 255, 0.07)',
+      });
+      drawVectorBackArrow(ctx, hitAreas.backBtn.x + 17, hitAreas.backBtn.y + 22, 13, '#CBD5E1');
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = font(11, '600');
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('返回', hitAreas.backBtn.x + 27, hitAreas.backBtn.y + 22.5);
+
+      // Center: Single unified recessed obsidian resource bar with hairline dividers (Wave | Heart HP | Coin Gold)
+      const resBarX = 70;
+      const resBarY = 20;
+      const resBarW = 208;
+      const resBarH = 40;
+      drawObsidianPanel(ctx, resBarX, resBarY, resBarW, resBarH, 11, {
+        fill: 'rgba(13, 17, 26, 0.92)',
+        border: 'rgba(255, 255, 255, 0.07)',
       });
 
-      const { wavePill, hpPill, goldPill } = hitAreas;
-      fillRoundRect(ctx, wavePill.x, wavePill.y, wavePill.w, wavePill.h, 10, 'rgba(22, 27, 38, 0.94)', 'rgba(158, 123, 79, 0.48)', 1.1);
+      // Hairline vertical dividers
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(resBarX + 66, resBarY + 9, 1, resBarH - 18);
+      ctx.fillRect(resBarX + 144, resBarY + 9, 1, resBarH - 18);
+
+      // Segment 1: Wave
       ctx.fillStyle = '#E2E8F0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, `${game.wave}/${game.totalWaves} 波`, wavePill.x + wavePill.w / 2, wavePill.y + wavePill.h / 2, wavePill.w - 8, 12, 9, '700');
+      drawFittedText(ctx, `第 ${game.wave}/${game.totalWaves}`, resBarX + 33, resBarY + 20.5, 58, 12, 9, '700');
 
-      fillRoundRect(ctx, hpPill.x, hpPill.y, hpPill.w, hpPill.h, 10, 'rgba(22, 27, 38, 0.94)', 'rgba(239, 68, 68, 0.45)', 1.1);
+      // Segment 2: Vector Heart + HP
+      drawVectorHeart(ctx, resBarX + 80, resBarY + 20, 12);
       ctx.fillStyle = '#FCA5A5';
-      drawFittedText(ctx, `♥${game.hp}/${game.maxHp}`, hpPill.x + hpPill.w / 2, hpPill.y + hpPill.h / 2, hpPill.w - 8, 12, 9, '700');
+      ctx.textAlign = 'left';
+      drawFittedText(ctx, `${game.hp}/${game.maxHp}`, resBarX + 90, resBarY + 20.5, 50, 12, 9, '700');
 
-      fillRoundRect(ctx, goldPill.x, goldPill.y, goldPill.w, goldPill.h, 10, 'rgba(28, 24, 16, 0.94)', 'rgba(244, 200, 96, 0.58)', 1.2);
-      ctx.fillStyle = THEME.goldBright;
-      drawFittedText(ctx, `¥${game.gold}`, goldPill.x + goldPill.w / 2, goldPill.y + goldPill.h / 2, goldPill.w - 8, 12, 9, '800');
+      // Segment 3: Vector Gold Coin + Gold (G)
+      drawVectorCoin(ctx, resBarX + 157, resBarY + 20, 12);
+      ctx.fillStyle = THEME.goldTier;
+      ctx.textAlign = 'left';
+      drawFittedText(ctx, `${game.gold}G`, resBarX + 167, resBarY + 20.5, 38, 12, 9, '800');
 
-      drawButton(ctx, hitAreas.resetHudBtn, '↺', {
-        bg: resetConfirmTimer > 0 ? '#B45309' : THEME.ironPanelDark,
-        border: resetConfirmTimer > 0 ? THEME.goldBright : 'rgba(158, 123, 79, 0.35)',
-        textColor: resetConfirmTimer > 0 ? '#ffffff' : '#94A3B8',
-        fontSize: 16,
-        radius: 10,
-        bevelHeight: 2.5,
+      // Right: Minimal utility icon buttons (Reset & Mute, >=44x44 hit targets preserved)
+      drawObsidianPanel(ctx, hitAreas.resetHudBtn.x, hitAreas.resetHudBtn.y + 2, hitAreas.resetHudBtn.w, 40, 10, {
+        fill: resetConfirmTimer > 0 ? 'rgba(180, 83, 9, 0.72)' : 'rgba(18, 22, 33, 0.82)',
+        border: resetConfirmTimer > 0 ? THEME.gold : 'rgba(255, 255, 255, 0.07)',
       });
+      drawVectorRefresh(
+        ctx,
+        hitAreas.resetHudBtn.x + hitAreas.resetHudBtn.w / 2,
+        hitAreas.resetHudBtn.y + 22,
+        15,
+        resetConfirmTimer > 0 ? '#FEF3C7' : '#94A3B8'
+      );
 
       const muted = audio ? audio.isMuted() : false;
-      drawButton(ctx, hitAreas.muteHudBtn, muted ? '🔇' : '🔊', {
-        bg: muted ? '#1E2430' : THEME.ironPanelDark,
-        border: muted ? 'rgba(148, 163, 184, 0.25)' : 'rgba(158, 123, 79, 0.42)',
-        textColor: muted ? '#94A3B8' : '#E2E8F0',
-        fontSize: 15,
-        radius: 10,
-        bevelHeight: 2.5,
+      drawObsidianPanel(ctx, hitAreas.muteHudBtn.x, hitAreas.muteHudBtn.y + 2, hitAreas.muteHudBtn.w, 40, 10, {
+        fill: 'rgba(18, 22, 33, 0.82)',
+        border: muted ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.08)',
       });
+      drawVectorSpeaker(
+        ctx,
+        hitAreas.muteHudBtn.x + hitAreas.muteHudBtn.w / 2,
+        hitAreas.muteHudBtn.y + 22,
+        16,
+        muted,
+        muted ? '#64748B' : '#CBD5E1'
+      );
 
-      // 2. Combat / Preview Dungeon Arena (y: 68..210, 142px tall; stone brick + riveted bronze + torches + embers)
-      drawBronzeFrame(ctx, 12, 68, w - 24, 142, 16, {
-        fill: '#0D111A',
+      // 2. Combat / Preview Dungeon Arena (y: 68..210; Obsidian stone masonry surface, NO bright yellow frame or rivets)
+      drawObsidianPanel(ctx, 12, 68, w - 24, 142, 16, {
+        fill: '#0C1019',
         surface: 'dungeon_brick',
-        border: THEME.bronze,
-        borderDark: THEME.bronzeDark,
-        lineWidth: 1.6,
-        rivets: true,
-        rivetInset: 8,
-        rivetRadius: 2.4,
+        border: 'rgba(255, 255, 255, 0.07)',
       });
 
       // Subtle warm left & right dungeon torchlight glow inside arena
       const torchFlicker = 0.85 + 0.15 * Math.sin(time * 5.2);
       ctx.save();
       const lGlow = ctx.createRadialGradient(34, 108, 4, 34, 108, 68);
-      lGlow.addColorStop(0, `rgba(251, 146, 60, ${0.22 * torchFlicker})`);
-      lGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      lGlow.addColorStop(0, `rgba(217, 119, 6, ${0.18 * torchFlicker})`);
+      lGlow.addColorStop(1, 'rgba(217, 119, 6, 0)');
       ctx.fillStyle = lGlow;
       ctx.fillRect(14, 70, 120, 136);
       const rGlow = ctx.createRadialGradient(w - 34, 108, 4, w - 34, 108, 68);
-      rGlow.addColorStop(0, `rgba(245, 158, 11, ${0.2 * torchFlicker})`);
-      rGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      rGlow.addColorStop(0, `rgba(194, 65, 12, ${0.16 * torchFlicker})`);
+      rGlow.addColorStop(1, 'rgba(194, 65, 12, 0)');
       ctx.fillStyle = rGlow;
       ctx.fillRect(w - 134, 70, 120, 136);
       ctx.restore();
@@ -1142,24 +1179,24 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       const enemies = game.phase === 'COMBAT' && game.combat ? game.combat.enemies : waveData.enemies;
       const waveTitle = game.phase === 'COMBAT' && game.combat ? game.combat.waveTitle : waveData.title;
 
-      ctx.fillStyle = waveData.type === 'boss' || waveData.waveType === 'boss' ? '#FCA5A5' : THEME.goldBright;
+      ctx.fillStyle = waveData.type === 'boss' || waveData.waveType === 'boss' ? '#FCA5A5' : '#E2E8F0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       drawFittedText(ctx, waveTitle, w / 2, 74, w - 48, 12, 10, '700');
 
-      // Left: Ironclad Knight Hero SVG Portrait
+      // Left: Standing Ironclad Knight Hero (unclipped over ground shadow)
       const playerShield = game.phase === 'COMBAT' && game.combat
         ? game.combat.player.shield
         : game.relicMods.startShield || 0;
       const playerHitFlash = game.phase === 'COMBAT' && game.combat ? game.combat.player.hitFlash : 0;
 
-      drawHeroAvatar(ctx, 80, 130, 27, {
+      drawHeroAvatar(ctx, 80, 128, 28, {
         shield: playerShield,
         hitFlash: playerHitFlash,
       });
 
       // Player HP bar + dedicated ice-cyan shield overlay bar
-      drawBar(ctx, 28, 164, 104, 13, game.hp / game.maxHp, THEME.emerald, 'rgba(10, 14, 23, 0.94)', 5);
+      drawBar(ctx, 28, 164, 104, 13, game.hp / game.maxHp, '#16A34A', 'rgba(10, 14, 23, 0.94)', 5);
       if (playerShield > 0) {
         const shieldRatio = Math.min(1, playerShield / Math.max(1, game.maxHp));
         const sW = Math.max(8, 102 * shieldRatio);
@@ -1170,42 +1207,44 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       ctx.textBaseline = 'middle';
       drawFittedText(ctx, `${game.hp}/${game.maxHp}`, 80, 170.5, 96, 9, 8, '700');
 
-      // Player status pills below HP bar
+      // Player status pills below HP bar (pure vector shield icon, NO emoji)
       if (playerShield > 0) {
-        fillRoundRect(ctx, 22, 183, 56, 17, 6, 'rgba(14, 116, 144, 0.45)', 'rgba(56, 189, 248, 0.72)', 1);
-        ctx.fillStyle = '#bae6fd';
-        ctx.textAlign = 'center';
+        fillRoundRect(ctx, 22, 183, 56, 17, 6, 'rgba(14, 116, 144, 0.36)', 'rgba(56, 189, 248, 0.48)', 1);
+        drawVectorShield(ctx, 35, 191.5, 9.5, '#7DD3FC');
+        ctx.fillStyle = '#BAE6FD';
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, `🛡${playerShield}`, 50, 191.5, 50, 10, 8, '800');
+        drawFittedText(ctx, `${playerShield}`, 43, 191.5, 32, 10, 8, '800');
 
-        fillRoundRect(ctx, 82, 183, 54, 17, 6, 'rgba(30, 41, 59, 0.75)', 'rgba(148, 163, 184, 0.28)', 1);
-        ctx.fillStyle = '#cbd5e1';
+        fillRoundRect(ctx, 82, 183, 54, 17, 6, 'rgba(24, 30, 44, 0.78)', 'rgba(255, 255, 255, 0.08)', 1);
+        ctx.fillStyle = '#CBD5E1';
+        ctx.textAlign = 'center';
         drawFittedText(ctx, `遗物×${game.ownedRelics.length}`, 109, 191.5, 48, 9, 8, '700');
       } else {
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#94A3B8';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         drawFittedText(ctx, `遗物 ×${game.ownedRelics.length}`, 80, 186, 112, 10, 8, '600');
       }
 
       // VS divider
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.38)';
-      ctx.font = font(13, '800');
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
+      ctx.font = font(12, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('VS', 146, 130);
 
-      // Right: Enemies
+      // Right: Standing Enemies
       enemies.forEach((enemy, idx) => {
         const pos = getEnemyPosition(idx, enemies.length);
-        const radius = enemies.length === 1 ? (enemy.kind === 'boss' ? 30 : 26) : 21;
+        const radius = enemies.length === 1 ? (enemy.kind === 'boss' ? 31 : 27) : 22;
         ctx.save();
         if (enemy.hp <= 0) ctx.globalAlpha = 0.25;
-        drawEnemyAvatar(ctx, enemy, pos.x, pos.y - 6, radius);
+        drawEnemyAvatar(ctx, enemy, pos.x, pos.y - 8, radius);
         ctx.restore();
 
         const barW = enemies.length === 1 ? 132 : 92;
-        drawBar(ctx, pos.x - barW / 2, 164, barW, 13, enemy.hp / enemy.maxHp, '#ef4444', 'rgba(15,23,42,0.92)', 5);
+        drawBar(ctx, pos.x - barW / 2, 164, barW, 13, enemy.hp / enemy.maxHp, '#DC2626', 'rgba(10,14,23,0.92)', 5);
         if (enemy.shield > 0) {
           const eShieldRatio = Math.min(1, enemy.shield / Math.max(1, enemy.maxHp));
           fillRoundRect(ctx, pos.x - barW / 2 + 1, 161, Math.max(8, (barW - 2) * eShieldRatio), 3.5, 2, '#38bdf8');
@@ -1217,19 +1256,19 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         drawFittedText(ctx, `${enemy.hp}/${enemy.maxHp}`, pos.x, 170.5, barW - 8, 9, 8, '700');
 
         if (game.phase === 'COMBAT' && enemy.hp > 0) {
-          drawBar(ctx, pos.x - barW / 2, 179, barW, 4, enemy.cdProgress || 0, '#f59e0b', 'rgba(15,23,42,0.85)', 2);
+          drawBar(ctx, pos.x - barW / 2, 179, barW, 4, enemy.cdProgress || 0, '#D97706', 'rgba(10,14,23,0.85)', 2);
         }
 
-        // Compact color-coded enemy status pills
-        const pills = [{ text: `攻${enemy.attack}`, bg: 'rgba(30,41,59,0.82)', border: 'rgba(148,163,184,0.32)', fg: '#e2e8f0' }];
+        // Compact color-coded enemy status pills (vector icons, zero emojis!)
+        const pills = [{ icon: null, text: `攻${enemy.attack}`, bg: 'rgba(24,30,44,0.85)', border: 'rgba(255,255,255,0.08)', fg: '#E2E8F0' }];
         if (enemy.shield > 0) {
-          pills.push({ text: `🛡${enemy.shield}`, bg: 'rgba(14,116,144,0.45)', border: 'rgba(56,189,248,0.7)', fg: '#bae6fd' });
+          pills.push({ icon: 'shield', text: `${enemy.shield}`, bg: 'rgba(14,116,144,0.36)', border: 'rgba(56,189,248,0.48)', fg: '#BAE6FD' });
         }
         if (enemy.poison > 0) {
-          pills.push({ text: `☠${enemy.poison}`, bg: 'rgba(21,128,61,0.45)', border: 'rgba(74,222,128,0.75)', fg: '#bbf7d0' });
+          pills.push({ icon: 'poison', text: `${enemy.poison}`, bg: 'rgba(21,128,61,0.36)', border: 'rgba(74,222,128,0.48)', fg: '#BBF7D0' });
         }
         if (enemy.enrageStacks > 0) {
-          pills.push({ text: `🔥×${enemy.enrageStacks}`, bg: 'rgba(185,28,28,0.52)', border: 'rgba(248,113,113,0.8)', fg: '#fecaca' });
+          pills.push({ icon: 'flame', text: `×${enemy.enrageStacks}`, bg: 'rgba(185,28,28,0.44)', border: 'rgba(248,113,113,0.58)', fg: '#FECACA' });
         }
         const maxRowW = enemies.length === 1 ? 186 : 98;
         const pillGap = 4;
@@ -1240,9 +1279,19 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         for (const p of pills) {
           fillRoundRect(ctx, px, py, pillW, 17, 5, p.bg, p.border, 1);
           ctx.fillStyle = p.fg;
-          ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          drawFittedText(ctx, p.text, px + pillW / 2, py + 8.5, pillW - 6, 9, 7, '800');
+          if (p.icon) {
+            const icx = px + 11;
+            const icy = py + 8.5;
+            if (p.icon === 'shield') drawVectorShield(ctx, icx, icy, 8.5, '#7DD3FC');
+            else if (p.icon === 'poison') drawVectorSkull(ctx, icx, icy, 8.5, '#4ADE80');
+            else if (p.icon === 'flame') drawVectorFlame(ctx, icx, icy, 9, '#F87171');
+            ctx.textAlign = 'left';
+            drawFittedText(ctx, p.text, px + 18, py + 8.5, pillW - 21, 9, 7, '800');
+          } else {
+            ctx.textAlign = 'center';
+            drawFittedText(ctx, p.text, px + pillW / 2, py + 8.5, pillW - 6, 9, 7, '800');
+          }
           px += pillW + pillGap;
         }
       });
@@ -1310,45 +1359,44 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         );
 
       if (game.phase === 'COMBAT') {
-        fillRoundRect(ctx, 12, 217, 272, 44, 10, 'rgba(15, 23, 42, 0.88)', 'rgba(56, 189, 248, 0.35)', 1.2);
-        ctx.fillStyle = '#93c5fd';
+        drawObsidianPanel(ctx, 12, 217, 272, 44, 11, {
+          fill: THEME.obsidianPanel,
+          border: 'rgba(56, 189, 248, 0.22)',
+        });
+        drawVectorCrossedSwords(ctx, 30, 239, 14, '#7DD3FC');
+        ctx.fillStyle = '#BAE6FD';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         drawFittedText(
           ctx,
-          `⚔ 自动战斗中（背包锁定）· 连携×${activeSynergy.links.length}`,
-          22,
+          `自动战斗中（背包锁定）· 连携×${activeSynergy.links.length}`,
+          44,
           239,
-          252,
+          232,
           12,
           9,
           '700'
         );
         drawButton(ctx, hitAreas.speedBtn, `${game.battleSpeed}x 速度`, {
-          bg: game.battleSpeed === 2 ? '#0284c7' : '#334155',
-          border: game.battleSpeed === 2 ? '#7dd3fc' : 'rgba(148,163,184,0.45)',
+          bg: game.battleSpeed === 2 ? '#0E4F6E' : THEME.ironPanel,
+          bgEnd: game.battleSpeed === 2 ? '#082F49' : THEME.ironPanelDark,
+          border: game.battleSpeed === 2 ? 'rgba(125, 211, 252, 0.55)' : 'rgba(148, 163, 184, 0.22)',
           fontSize: 12,
           radius: 10,
+          bevelHeight: 2.5,
         });
       } else if (game.pendingUnlocks > 0) {
         const unlockPulse = 0.5 + 0.5 * Math.sin(time * 6);
-        fillRoundRect(
-          ctx,
-          12,
-          217,
-          w - 24,
-          44,
-          10,
-          `rgba(22, 163, 74, ${0.22 + unlockPulse * 0.12})`,
-          '#4ade80',
-          1.8
-        );
-        ctx.fillStyle = '#dcfce7';
+        drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
+          fill: `rgba(15, 76, 58, ${0.38 + unlockPulse * 0.14})`,
+          border: 'rgba(78, 222, 163, 0.58)',
+        });
+        ctx.fillStyle = '#DCFCE7';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         drawFittedText(
           ctx,
-          '✨ 扩格阶段：点击高亮绿色 + 格扩建背包',
+          '扩格阶段 · 点击高亮绿色 + 格扩建背包',
           22,
           239,
           248,
@@ -1356,7 +1404,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           10,
           '800'
         );
-        fillRoundRect(ctx, w - 102, 225, 80, 28, 8, '#16a34a', '#bbf7d0', 1.3);
+        fillRoundRect(ctx, w - 102, 225, 80, 28, 8, THEME.emeraldForgeTop, THEME.goldMuted, 1.2);
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1371,12 +1419,15 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             )
           : buildShopPreviewSummary(drag.itemId, drag.tier);
 
-        fillRoundRect(ctx, 12, 216, w - 24, 46, 10, 'rgba(30, 41, 59, 0.96)', 'rgba(250, 204, 21, 0.65)', 1.4);
+        drawObsidianPanel(ctx, 12, 216, w - 24, 46, 11, {
+          fill: THEME.obsidianPanelDeep,
+          border: 'rgba(229, 184, 91, 0.36)',
+        });
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = '#F8FAFC';
         drawFittedText(ctx, info.line1, 22, 223, w - 44, 11, 9, '800');
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = THEME.goldTier;
         drawFittedText(ctx, info.line2, 22, 241, w - 44, 10, 9, '600');
       } else if (selectedInstanceId !== null) {
         const selItem = game.grid.items.find((it) => it.instanceId === selectedInstanceId);
@@ -1384,29 +1435,36 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const st = activeSynergy.statsById.get(selItem.instanceId);
           const info = buildBagInspectorSummary(selItem, st);
 
-          fillRoundRect(ctx, 12, 216, 222, 46, 10, 'rgba(30, 41, 59, 0.96)', 'rgba(56, 189, 248, 0.55)', 1.3);
+          drawObsidianPanel(ctx, 12, 216, 222, 46, 11, {
+            fill: THEME.obsidianPanelDeep,
+            border: 'rgba(56, 189, 248, 0.34)',
+          });
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
-          ctx.fillStyle = '#f8fafc';
+          ctx.fillStyle = '#F8FAFC';
           drawFittedText(ctx, info.line1, 20, 223, 206, 11, 9, '800');
-          ctx.fillStyle = st?.synergyCount > 0 ? '#fde047' : '#cbd5e1';
+          ctx.fillStyle = st?.synergyCount > 0 ? THEME.goldTier : '#CBD5E1';
           drawFittedText(ctx, info.line2, 20, 241, 206, 10, 9, '600');
 
           drawButton(ctx, hitAreas.inlineRotateBtn, '↻ 旋转', {
-            bg: '#0369a1',
-            border: '#7dd3fc',
+            bg: '#0E4F6E',
+            bgEnd: '#082F49',
+            border: 'rgba(125, 211, 252, 0.5)',
             fontSize: 12,
             radius: 10,
+            bevelHeight: 2.5,
           });
           drawButton(
             ctx,
             hitAreas.inlineSellBtn,
             `卖+${getItemSellPrice(selItem.itemId, selItem.tier)}G`,
             {
-              bg: '#991b1b',
-              border: '#fca5a5',
+              bg: '#7F1D1D',
+              bgEnd: '#450A0A',
+              border: 'rgba(248, 113, 113, 0.52)',
               fontSize: 11,
               radius: 10,
+              bevelHeight: 2.5,
             }
           );
         }
@@ -1415,69 +1473,93 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         const info = buildShopPreviewSummary(offer.itemId, offer.tier);
         const affordable = game.gold >= offer.cost;
         const mergeCount = findMergeableBagItems(game.grid, offer.itemId, offer.tier).length;
-        fillRoundRect(
-          ctx,
-          12,
-          216,
-          w - 24,
-          46,
-          10,
-          'rgba(30, 41, 59, 0.96)',
-          mergeCount > 0 ? '#facc15' : affordable ? 'rgba(56, 189, 248, 0.65)' : 'rgba(248, 113, 113, 0.55)',
-          1.4
-        );
+        drawObsidianPanel(ctx, 12, 216, w - 24, 46, 11, {
+          fill: THEME.obsidianPanelDeep,
+          border: mergeCount > 0 ? 'rgba(229, 184, 91, 0.48)' : affordable ? 'rgba(56, 189, 248, 0.34)' : 'rgba(248, 113, 113, 0.34)',
+        });
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = '#F8FAFC';
         const suffix = !affordable
           ? ' · 金币不足'
           : mergeCount > 0
-          ? ' · ✨拖至高亮装备 2合1 升阶'
+          ? ' · 拖至高亮装备 2合1 升阶'
           : ' · 拖入背包购买';
         drawFittedText(ctx, `${info.line1}${suffix}`, 22, 223, w - 44, 11, 9, '800');
-        ctx.fillStyle = mergeCount > 0 ? '#fde047' : '#cbd5e1';
+        ctx.fillStyle = mergeCount > 0 ? THEME.goldTier : '#CBD5E1';
         drawFittedText(ctx, info.line2, 22, 241, w - 44, 10, 9, '600');
       } else if (game.wave === 1 && game.grid.items.length <= 1) {
-        // First-time onboarding hint (clear rules at a glance)
-        fillRoundRect(ctx, 12, 216, w - 24, 46, 10, 'rgba(30, 41, 59, 0.88)', 'rgba(250, 204, 21, 0.38)', 1.1);
+        // Spacious, clean Wave 1 onboarding hint
+        drawObsidianPanel(ctx, 12, 216, w - 24, 46, 11, {
+          fill: THEME.obsidianPanel,
+          border: 'rgba(229, 184, 91, 0.2)',
+        });
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = '#fde047';
-        drawFittedText(ctx, '① 拖下方装备入亮格购买  ② 点装备看 ★ 羁绊与旋转', w / 2, 223, w - 40, 11, 9, '700');
-        ctx.fillStyle = '#cbd5e1';
-        drawFittedText(ctx, '③ 同阶叠放 2合1 升阶  ④ 胜后点绿色 + 格扩建背包', w / 2, 241, w - 40, 10, 9, '600');
+        ctx.fillStyle = THEME.goldTier;
+        drawFittedText(ctx, '拖下方装备入亮格购买 · 点装备看 ★ 羁绊', w / 2, 223, w - 40, 11.5, 9, '700');
+        ctx.fillStyle = '#94A3B8';
+        drawFittedText(ctx, '同阶叠放 2合1 升阶 · 胜后点 + 格扩建背包', w / 2, 241, w - 40, 10.5, 9, '500');
       } else if (shopHasMergeable) {
-        fillRoundRect(ctx, 12, 217, w - 24, 44, 10, 'rgba(113, 63, 18, 0.34)', 'rgba(250, 204, 21, 0.65)', 1.3);
-        ctx.fillStyle = '#fde047';
+        drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
+          fill: 'rgba(42, 28, 12, 0.56)',
+          border: 'rgba(229, 184, 91, 0.42)',
+        });
+        ctx.fillStyle = THEME.goldTier;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, '✨ 商店有可 2合1 升阶装备 · 点选或拖至背包同名装备升阶', w / 2, 239, w - 40, 11, 9, '700');
+        drawFittedText(ctx, '✦ 商店有可 2合1 升阶装备 · 拖至背包同名装备升阶', w / 2, 239, w - 40, 11, 9, '700');
       } else {
-        fillRoundRect(ctx, 12, 217, w - 24, 44, 10, 'rgba(15, 23, 42, 0.72)', 'rgba(71, 85, 105, 0.28)', 1);
-        ctx.fillStyle = '#94a3b8';
+        drawObsidianPanel(ctx, 12, 217, w - 24, 44, 11, {
+          fill: 'rgba(18, 22, 33, 0.72)',
+          border: THEME.obsidianBorder,
+        });
+        ctx.fillStyle = '#94A3B8';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const synLabel = activeSynergy.links.length > 0 ? `已激活连携 ×${activeSynergy.links.length} · ` : '';
         drawFittedText(ctx, `${synLabel}拖拽放置/换位 · 拖至底部半价出售`, w / 2, 239, w - 40, 11, 9, '600');
       }
 
-      // 4. 5x5 Backpack Grid (y: 268..538; Riveted Bronze Frame + Stitched Dark Leather Cells)
+      // 4. Full-Width Aligned 5x5 Backpack Stage (y: 263..544)
+      // Outer full-width obsidian stone/wood stage plinth eliminates awkward left/right black gutters
       const isUnlockStage = game.phase === 'PREP' && game.pendingUnlocks > 0;
+      drawObsidianPanel(ctx, 12, GRID_Y - 5, w - 24, GRID_PIXEL_SIZE + 10, 16, {
+        fill: 'rgba(13, 17, 26, 0.92)',
+        surface: 'wood_tray',
+        border: 'rgba(255, 255, 255, 0.06)',
+      });
+      // Symmetrical decorative recessed forged-iron side channels flanking the 5x5 grid
+      for (const sideX of [22, w - 46]) {
+        fillRoundRect(ctx, sideX, GRID_Y + 14, 24, GRID_PIXEL_SIZE - 28, 7, 'rgba(9, 12, 20, 0.65)', 'rgba(255, 255, 255, 0.04)', 1);
+        ctx.strokeStyle = 'rgba(197, 155, 73, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sideX + 12, GRID_Y + 28);
+        ctx.lineTo(sideX + 12, GRID_Y + GRID_PIXEL_SIZE - 28);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(197, 155, 73, 0.24)';
+        ctx.beginPath();
+        ctx.arc(sideX + 12, GRID_Y + 26, 2, 0, Math.PI * 2);
+        ctx.arc(sideX + 12, GRID_Y + GRID_PIXEL_SIZE / 2, 2.4, 0, Math.PI * 2);
+        ctx.arc(sideX + 12, GRID_Y + GRID_PIXEL_SIZE - 26, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Core Stage: Restrained Antique Bronze Inner Frame around the 5x5 Grid
       drawBronzeFrame(
         ctx,
-        GRID_X - 8,
-        GRID_Y - 6,
-        GRID_PIXEL_SIZE + 16,
+        GRID_X - 6,
+        GRID_Y - 5,
         GRID_PIXEL_SIZE + 12,
+        GRID_PIXEL_SIZE + 10,
         14,
         {
-          fill: 'rgba(13, 17, 26, 0.96)',
-          border: isUnlockStage ? THEME.emeraldBright : THEME.bronze,
-          borderDark: isUnlockStage ? THEME.emeraldBevel : THEME.bronzeDark,
-          lineWidth: isUnlockStage ? 2.0 : 1.7,
-          rivets: true,
-          rivetInset: 7,
-          rivetRadius: 2.3,
+          fill: 'rgba(10, 14, 23, 0.96)',
+          border: isUnlockStage ? THEME.emeraldBright : THEME.bronzeFrame,
+          borderDark: isUnlockStage ? THEME.emeraldForgeTop : THEME.bronzeFrameDark,
+          lineWidth: isUnlockStage ? 1.9 : 1.6,
+          clasps: true,
         }
       );
 
@@ -1506,9 +1588,9 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
               CELL_SIZE - 4,
               CELL_SIZE - 4,
               8,
-              `rgba(16, 185, 129, ${0.26 + pulse * 0.2})`,
-              `rgba(78, 222, 163, ${0.75 + pulse * 0.25})`,
-              2.4
+              `rgba(15, 76, 58, ${0.45 + pulse * 0.22})`,
+              `rgba(78, 222, 163, ${0.72 + pulse * 0.28})`,
+              2.2
             );
             ctx.shadowBlur = 0;
             ctx.fillStyle = '#ffffff';
@@ -1518,6 +1600,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             ctx.fillText('+', cx + CELL_SIZE / 2, cy + CELL_SIZE / 2 + 1);
             ctx.restore();
           } else {
+            // Ultra-low-contrast dark etched locked slot (ZERO bright yellow 🔒 emoji!)
             fillRoundRect(
               ctx,
               cx + 2,
@@ -1525,15 +1608,23 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
               CELL_SIZE - 4,
               CELL_SIZE - 4,
               8,
-              isUnlockStage ? 'rgba(8, 11, 18, 0.92)' : THEME.slotLocked,
-              isUnlockStage ? 'rgba(51, 65, 85, 0.18)' : 'rgba(92, 69, 41, 0.24)',
+              isUnlockStage ? 'rgba(8, 11, 18, 0.9)' : THEME.slotLocked,
+              'rgba(148, 163, 184, 0.06)',
               1
             );
-            ctx.fillStyle = isUnlockStage ? 'rgba(100, 116, 139, 0.18)' : 'rgba(158, 123, 79, 0.34)';
-            ctx.font = font(11, '700');
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('🔒', cx + CELL_SIZE / 2, cy + CELL_SIZE / 2);
+            // Subtle diagonal etched seal lines
+            ctx.save();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.045)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx + 10, cy + CELL_SIZE - 10);
+            ctx.lineTo(cx + CELL_SIZE - 10, cy + 10);
+            ctx.stroke();
+            ctx.restore();
+            drawVectorLock(ctx, cx + CELL_SIZE / 2, cy + CELL_SIZE / 2, 13, {
+              stroke: isUnlockStage ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.16)',
+              lineWidth: 1.3,
+            });
           }
         }
       }
@@ -1783,7 +1874,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           ctx,
           hoveringRecycle
             ? `松手立即回收「${dragDef.name}${'★'.repeat(drag.tier)}」`
-            : `🗑 拖至此处半价回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
+            : `拖至此处半价回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
           w / 2,
           hoveringRecycle ? rz.y + 20 : rz.y + 34,
           334,
@@ -1814,24 +1905,19 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         }
         ctx.restore();
       } else if (game.phase === 'PREP') {
-        // Deep-carved wood-grain shop tray with antique bronze riveted frame
-        drawBronzeFrame(ctx, 10, 540, w - 20, 150, 14, {
+        // Obsidian wood-grain shop tray (aligned x: 12..378, NO bright yellow frame or rivets)
+        drawObsidianPanel(ctx, 12, 540, w - 24, 150, 14, {
           fill: THEME.woodTray,
           surface: 'wood_tray',
-          border: THEME.bronze,
-          borderDark: THEME.bronzeDark,
-          lineWidth: 1.5,
-          rivets: true,
-          rivetInset: 6,
-          rivetRadius: 2.1,
+          border: 'rgba(255, 255, 255, 0.06)',
         });
 
         for (let i = 0; i < game.shop.slots.length; i += 1) {
           const offer = game.shop.slots[i];
           const card = hitAreas.shopCards[i];
           if (!offer || offer.sold) {
-            fillRoundRect(ctx, card.x, card.y, card.w, card.h, 12, 'rgba(13, 17, 26, 0.65)', 'rgba(92, 69, 41, 0.3)', 1);
-            ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
+            fillRoundRect(ctx, card.x, card.y, card.w, card.h, 12, 'rgba(11, 15, 24, 0.7)', 'rgba(255, 255, 255, 0.04)', 1);
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.42)';
             ctx.font = font(12, '700');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1845,26 +1931,24 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const isLocked = game.shop.locked;
           const canMerge = findMergeableBagItems(game.grid, offer.itemId, offer.tier).length > 0;
           ctx.save();
-          if (!affordable) ctx.globalAlpha = 0.88;
+          if (!affordable) ctx.globalAlpha = 0.86;
 
           const cardBg = isSelectedShop
-            ? 'rgba(26, 45, 79, 0.94)'
+            ? 'rgba(22, 34, 56, 0.96)'
             : !affordable
-            ? 'rgba(13, 17, 26, 0.94)'
-            : '#1B212E';
+            ? 'rgba(11, 15, 24, 0.94)'
+            : '#141925';
           const cardBorder = isSelectedShop
-            ? THEME.iceCyanBright
+            ? 'rgba(103, 232, 249, 0.78)'
             : canMerge
-            ? THEME.gold
+            ? 'rgba(229, 184, 91, 0.82)'
             : isLocked
-            ? THEME.iceCyanBright
-            : affordable
-            ? 'rgba(158, 123, 79, 0.48)'
-            : 'rgba(92, 69, 41, 0.38)';
+            ? 'rgba(103, 232, 249, 0.5)'
+            : 'rgba(255, 255, 255, 0.08)';
 
           if (canMerge && !isSelectedShop) {
-            ctx.shadowColor = THEME.gold;
-            ctx.shadowBlur = 6 + mergePulse * 8;
+            ctx.shadowColor = 'rgba(229, 184, 91, 0.55)';
+            ctx.shadowBlur = 6 + mergePulse * 7;
           }
 
           fillRoundRect(
@@ -1876,104 +1960,131 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             12,
             cardBg,
             cardBorder,
-            isSelectedShop || canMerge || isLocked ? 2.1 : 1.2
+            isSelectedShop || canMerge || isLocked ? 1.8 : 1
           );
           ctx.shadowBlur = 0;
 
-          // Subtle top color accent bar (de-cluttered alternative to full-perimeter neon border)
-          fillRoundRect(ctx, card.x + 10, card.y + 1, card.w - 20, 3, 1.5, affordable ? def.color : 'rgba(100,116,139,0.5)');
+          // Subtle top 1px warm inner highlight
+          ctx.fillStyle = 'rgba(255, 240, 210, 0.06)';
+          ctx.fillRect(card.x + 8, card.y + 1, card.w - 16, 1);
 
-          // Size badge top-left
-          fillRoundRect(ctx, card.x + 6, card.y + 7, 28, 16, 5, 'rgba(15, 23, 42, 0.88)');
-          ctx.fillStyle = '#cbd5e1';
-          ctx.font = font(9, '700');
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(`${def.width}×${def.height}`, card.x + 20, card.y + 15);
+          // Top-left: Dot-matrix mini-grid shape icon (replaces clunky "2×2" text!)
+          drawShapeMiniGrid(ctx, card.x + 8, card.y + 8, def.width, def.height, 4.4, {
+            gap: 1.6,
+            fill: affordable ? 'rgba(203, 213, 225, 0.76)' : 'rgba(100, 116, 139, 0.5)',
+          });
 
-          // Center status badge: Mergeable (priority) &/or Locked
+          // Soft radial pedestal shadow + faint quality aura behind enlarged 56px SVG
+          const iconCx = card.x + card.w / 2;
+          const iconCy = card.y + 56;
+          const auraGrad = ctx.createRadialGradient(iconCx, iconCy, 4, iconCx, iconCy, 32);
+          auraGrad.addColorStop(0, canMerge ? 'rgba(229, 184, 91, 0.2)' : 'rgba(148, 163, 184, 0.12)');
+          auraGrad.addColorStop(1, 'rgba(20, 25, 37, 0)');
+          ctx.fillStyle = auraGrad;
+          ctx.beginPath();
+          ctx.arc(iconCx, iconCy, 32, 0, Math.PI * 2);
+          ctx.fill();
+
+          const pedGrad = ctx.createRadialGradient(iconCx, iconCy + 19, 2, iconCx, iconCy + 19, 26);
+          pedGrad.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
+          pedGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = pedGrad;
+          ctx.beginPath();
+          ctx.ellipse(iconCx, iconCy + 19, 26, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawItemIcon(ctx, offer.itemId, iconCx, iconCy, 54);
+
+          // Center status badge: Mergeable (priority) or Locked vector padlock (drawn above icon for crisp clearance)
           if (canMerge) {
-            const label = isLocked ? '🔒升阶' : '可升阶';
-            fillRoundRect(ctx, card.x + 36, card.y + 7, 38, 16, 5, 'rgba(202, 138, 4, 0.92)', '#fef08a', 1);
-            ctx.fillStyle = '#ffffff';
+            fillRoundRect(ctx, card.x + 25, card.y + 6, 36, 15, 5, 'rgba(180, 83, 9, 0.92)', 'rgba(253, 230, 138, 0.78)', 1);
+            ctx.fillStyle = '#FEF9C3';
             ctx.font = font(9, '800');
-            ctx.fillText(label, card.x + 55, card.y + 15.5);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('可升阶', card.x + 43, card.y + 14);
           } else if (isLocked) {
-            fillRoundRect(ctx, card.x + 41, card.y + 7, 28, 16, 5, 'rgba(2, 132, 199, 0.35)', 'rgba(125, 211, 252, 0.78)', 1);
-            ctx.fillStyle = '#bae6fd';
-            ctx.font = font(9, '800');
-            ctx.fillText('🔒', card.x + 55, card.y + 15);
+            fillRoundRect(ctx, card.x + 36, card.y + 6, 22, 15, 5, 'rgba(14, 79, 110, 0.5)', 'rgba(125, 211, 252, 0.55)', 1);
+            drawVectorLock(ctx, card.x + 47, card.y + 13.5, 9, { stroke: '#7DD3FC', lineWidth: 1.2 });
           }
 
-          // Price badge top-right (affordable gold vs unaffordable crimson)
+          // Top-right: Refined Gold Coin + XG capsule (NO ¥!)
+          const priceW = 36;
+          const priceX = card.x + card.w - priceW - 6;
           fillRoundRect(
             ctx,
-            card.x + card.w - 36,
-            card.y + 7,
-            30,
+            priceX,
+            card.y + 6,
+            priceW,
             16,
-            5,
-            affordable ? 'rgba(250, 204, 21, 0.2)' : 'rgba(220, 38, 38, 0.36)',
-            affordable ? 'rgba(250, 204, 21, 0.5)' : 'rgba(248, 113, 113, 0.75)',
+            8,
+            affordable ? 'rgba(229, 184, 91, 0.14)' : 'rgba(185, 28, 28, 0.34)',
+            affordable ? 'rgba(229, 184, 91, 0.42)' : 'rgba(248, 113, 113, 0.58)',
             1
           );
-          ctx.fillStyle = affordable ? '#fde047' : '#fecaca';
+          drawVectorCoin(ctx, priceX + 9, card.y + 14, 9);
+          ctx.fillStyle = affordable ? THEME.goldTier : '#FECACA';
           ctx.font = font(10, '800');
-          ctx.fillText(`¥${offer.cost}`, card.x + card.w - 21, card.y + 15.5);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${offer.cost}G`, priceX + 16, card.y + 14.5);
 
-          drawItemIcon(ctx, offer.itemId, card.x + card.w / 2, card.y + 52, 46);
-
-          ctx.fillStyle = affordable ? '#f8fafc' : '#cbd5e1';
+          ctx.fillStyle = affordable ? '#F8FAFC' : '#CBD5E1';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          drawFittedText(ctx, def.name, card.x + card.w / 2, card.y + 81, card.w - 12, 13, 10, '800');
+          drawFittedText(ctx, def.name, card.x + card.w / 2, card.y + 86, card.w - 12, 13, 10, '800');
 
           if (!affordable) {
-            fillRoundRect(ctx, card.x + 22, card.y + 102, card.w - 44, 18, 6, 'rgba(127, 29, 29, 0.65)', 'rgba(248, 113, 113, 0.55)', 1);
-            ctx.fillStyle = '#fecaca';
+            fillRoundRect(ctx, card.x + 22, card.y + 105, card.w - 44, 18, 6, 'rgba(127, 29, 29, 0.58)', 'rgba(248, 113, 113, 0.48)', 1);
+            ctx.fillStyle = '#FECACA';
             ctx.font = font(10, '700');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('金币不足', card.x + card.w / 2, card.y + 111);
+            ctx.fillText('金币不足', card.x + card.w / 2, card.y + 114);
           } else if (isSelectedShop) {
             fillRoundRect(
               ctx,
               card.x + 12,
-              card.y + 102,
+              card.y + 105,
               card.w - 24,
               20,
               6,
-              canMerge ? 'rgba(202, 138, 4, 0.42)' : 'rgba(2, 132, 199, 0.42)',
-              canMerge ? '#fde047' : '#7dd3fc',
+              canMerge ? 'rgba(180, 83, 9, 0.44)' : 'rgba(14, 79, 110, 0.48)',
+              canMerge ? 'rgba(253, 230, 138, 0.7)' : 'rgba(125, 211, 252, 0.65)',
               1
             );
-            ctx.fillStyle = canMerge ? '#fef08a' : '#e0f2fe';
+            ctx.fillStyle = canMerge ? '#FEF3C7' : '#E0F2FE';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            drawFittedText(ctx, canMerge ? '拖至金框升阶' : '拖入背包购买', card.x + card.w / 2, card.y + 112, card.w - 30, 10, 8, '700');
+            drawFittedText(ctx, canMerge ? '拖至金框升阶' : '拖入背包购买', card.x + card.w / 2, card.y + 115, card.w - 30, 10, 8, '700');
           } else {
-            ctx.fillStyle = '#cbd5e1';
+            ctx.fillStyle = '#94A3B8';
             ctx.font = font(10, '500');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
-            drawWrappedText(ctx, def.shortDesc, card.x + card.w / 2, card.y + 101, card.w - 12, 13, 2);
+            drawWrappedText(ctx, def.shortDesc, card.x + card.w / 2, card.y + 104, card.w - 12, 13, 2);
           }
 
           ctx.restore();
         }
 
-        drawButton(ctx, hitAreas.refreshBtn, `刷新 ¥${REFRESH_COST}`, {
+        // Low-profile dark forged-iron secondary buttons (never compete with primary CTA)
+        drawButton(ctx, hitAreas.refreshBtn, `刷新 ${REFRESH_COST}G`, {
           bg: THEME.ironPanel,
-          border: game.gold >= REFRESH_COST ? THEME.gold : 'rgba(158, 123, 79, 0.3)',
+          bgEnd: THEME.ironPanelDark,
+          border: game.gold >= REFRESH_COST ? 'rgba(197, 155, 73, 0.36)' : 'rgba(148, 163, 184, 0.14)',
+          textColor: game.gold >= REFRESH_COST ? '#E2E8F0' : '#94A3B8',
           fontSize: 13,
           radius: 10,
           bevelColor: THEME.ironBevel,
           bevelHeight: 3,
           disabled: game.gold < REFRESH_COST,
         });
-        drawButton(ctx, hitAreas.lockBtn, game.shop.locked ? '已锁定 🔒' : '锁定商店', {
+        drawButton(ctx, hitAreas.lockBtn, game.shop.locked ? '已锁定商店' : '锁定商店', {
           bg: game.shop.locked ? '#0E4F6E' : THEME.ironPanel,
-          border: game.shop.locked ? THEME.iceCyanBright : THEME.bronze,
+          bgEnd: game.shop.locked ? '#082F49' : THEME.ironPanelDark,
+          border: game.shop.locked ? 'rgba(125, 211, 252, 0.52)' : 'rgba(148, 163, 184, 0.2)',
+          textColor: game.shop.locked ? '#E0F2FE' : '#CBD5E1',
           fontSize: 13,
           radius: 10,
           bevelColor: THEME.ironBevel,
@@ -1981,7 +2092,9 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         });
         drawButton(ctx, hitAreas.rotateBtn, '↻ 旋转 (R)', {
           bg: selectedInstanceId !== null ? '#0E4F6E' : THEME.ironPanel,
-          border: selectedInstanceId !== null ? THEME.iceCyanBright : 'rgba(158, 123, 79, 0.35)',
+          bgEnd: selectedInstanceId !== null ? '#082F49' : THEME.ironPanelDark,
+          border: selectedInstanceId !== null ? 'rgba(125, 211, 252, 0.52)' : 'rgba(148, 163, 184, 0.16)',
+          textColor: selectedInstanceId !== null ? '#E0F2FE' : '#94A3B8',
           fontSize: 13,
           radius: 10,
           bevelColor: THEME.ironBevel,
@@ -1989,73 +2102,123 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           disabled: selectedInstanceId === null,
         });
 
+        // Primary CTA: Deep Emerald & Antique Gold Forged Button (restrained dark-fantasy prestige)
         drawButton(ctx, hitAreas.battleBtn, `开始第 ${game.wave} 波战斗`, {
-          bg: isUnlockStage ? '#166534' : THEME.emerald,
-          bgEnd: isUnlockStage ? '#14532d' : '#059669',
-          border: isUnlockStage ? 'rgba(78, 222, 163, 0.5)' : THEME.emeraldBright,
+          bg: THEME.emeraldForgeTop,
+          bgEnd: THEME.emeraldForgeBot,
+          border: isUnlockStage ? 'rgba(78, 222, 163, 0.45)' : THEME.goldMuted,
+          textColor: '#FFFFFF',
           fontSize: isUnlockStage ? 15 : 17,
           radius: 14,
-          bevelColor: THEME.emeraldBevel,
-          bevelHeight: 4,
-          topHighlight: 'rgba(167, 243, 208, 0.55)',
+          bevelColor: THEME.emeraldForgeBevel,
+          bevelHeight: 3.5,
+          topHighlight: 'rgba(229, 184, 91, 0.4)',
           subLabel: isUnlockStage ? `提示：还有 ${game.pendingUnlocks} 格可免费扩建` : null,
-          glow: isUnlockStage ? null : 'rgba(16, 185, 129, 0.45)',
+          glow: isUnlockStage ? null : 'rgba(15, 76, 58, 0.55)',
         });
       } else if (game.phase === 'COMBAT' && game.combat) {
         const st = game.combat.stats || {};
         const dps = game.combat.elapsed > 0.2 ? (game.combat.totalDamageDealt / game.combat.elapsed).toFixed(1) : '0.0';
 
-        drawBronzeFrame(ctx, 16, 548, 358, 250, 16, {
-          fill: 'rgba(16, 20, 29, 0.96)',
-          border: THEME.bronze,
-          borderDark: THEME.bronzeDark,
-          lineWidth: 1.6,
-          rivets: true,
-          rivetInset: 9,
-          rivetRadius: 2.5,
+        // De-dashboarded Obsidian Combat Telemetry Strip (4 symmetrical hairline columns + Relic Emblem Row)
+        drawObsidianPanel(ctx, 12, 548, w - 24, 248, 16, {
+          fill: 'rgba(14, 18, 28, 0.94)',
+          border: 'rgba(255, 255, 255, 0.07)',
         });
-        ctx.fillStyle = THEME.goldBright;
-        ctx.font = font(14, '800');
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText('实时战况统计', w / 2, 562);
 
-        // 2x2 KPI cards (auto-fitted for 3-4 digit extreme values)
-        const kpis = [
-          { label: '累计输出 / DPS', value: `${game.combat.totalDamageDealt} (${dps}/s)`, color: '#f8fafc' },
-          { label: '暴击次数 / 偷金', value: `${st.critCount || 0} 次 · +${game.combat.goldStolen}G`, color: '#fde047' },
-          { label: '累计护盾 / 承伤', value: `盾${st.shieldGained || 0} · 伤${st.damageTaken || 0}`, color: '#38bdf8' },
-          { label: '毒素 / 反伤输出', value: `毒${st.poisonDamage || 0} · 反${(st.thornsDamage || 0) + (st.counterDamage || 0)}`, color: '#c084fc' },
+        // Header row
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = font(11, '700');
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('实时战况', 26, 570);
+
+        fillRoundRect(ctx, w - 104, 559, 78, 22, 11, 'rgba(229, 184, 91, 0.12)', 'rgba(229, 184, 91, 0.3)', 1);
+        ctx.fillStyle = THEME.goldTier;
+        ctx.font = font(10, '700');
+        ctx.textAlign = 'center';
+        ctx.fillText(`连携 ×${game.combat.links.length}`, w - 65, 570.5);
+
+        // Top hairline divider
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.fillRect(24, 588, w - 48, 1);
+
+        // 4 Symmetrical Metric Columns (no clunky blue-gray boxes!)
+        const cols = [
+          {
+            label: '总伤 / DPS',
+            primary: `${game.combat.totalDamageDealt}`,
+            sub: `${dps}/s`,
+            color: '#F8FAFC',
+          },
+          {
+            label: '暴击 / 偷金',
+            primary: `${st.critCount || 0}次`,
+            sub: `+${game.combat.goldStolen}G`,
+            color: THEME.goldTier,
+          },
+          {
+            label: '护盾 / 承伤',
+            primary: `盾${st.shieldGained || 0}`,
+            sub: `伤${st.damageTaken || 0}`,
+            color: '#7DD3FC',
+          },
+          {
+            label: '毒素 / 反伤',
+            primary: `毒${st.poisonDamage || 0}`,
+            sub: `反${(st.thornsDamage || 0) + (st.counterDamage || 0)}`,
+            color: '#C4B5FD',
+          },
         ];
-        kpis.forEach((kpi, idx) => {
-          const col = idx % 2;
-          const row = Math.floor(idx / 2);
-          const kx = 26 + col * 172;
-          const ky = 590 + row * 62;
-          fillRoundRect(ctx, kx, ky, 164, 52, 10, 'rgba(30, 41, 59, 0.88)', 'rgba(71, 85, 105, 0.5)', 1);
-          ctx.fillStyle = '#cbd5e1';
+        const colW = (w - 48) / 4;
+        cols.forEach((col, idx) => {
+          const cx = 24 + idx * colW + colW / 2;
+          if (idx > 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.fillRect(24 + idx * colW, 600, 1, 66);
+          }
+          ctx.fillStyle = '#64748B';
           ctx.font = font(10, '600');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.fillText(kpi.label, kx + 82, ky + 8);
-          ctx.fillStyle = kpi.color;
-          drawFittedText(ctx, kpi.value, kx + 82, ky + 27, 150, 13, 9, '800');
+          ctx.fillText(col.label, cx, 602);
+
+          ctx.fillStyle = col.color;
+          drawFittedText(ctx, col.primary, cx, 622, colW - 10, 16, 11, '800');
+
+          ctx.fillStyle = '#94A3B8';
+          drawFittedText(ctx, col.sub, cx, 646, colW - 10, 11, 9, '600');
         });
 
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = font(11, '600');
-        ctx.textAlign = 'center';
+        // Middle hairline divider
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.fillRect(24, 680, w - 48, 1);
+
+        // Relic Emblem Showcase Row
+        ctx.fillStyle = '#64748B';
+        ctx.font = font(10, '700');
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        const relicList = game.ownedRelics.length > 0 ? game.ownedRelics.map((r) => r.name).join(' / ') : '暂无';
-        drawWrappedText(
-          ctx,
-          `已激活羁绊连线：${game.combat.links.length} 条  ·  遗物：${relicList}`,
-          w / 2,
-          724,
-          332,
-          16,
-          2
-        );
+        ctx.fillText('已激活遗物', 26, 694);
+
+        if (game.ownedRelics.length === 0) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+          ctx.font = font(11, '500');
+          ctx.textAlign = 'center';
+          ctx.fillText('通关第 3 / 6 / 9 波后解锁永久肉鸽遗物', w / 2, 732);
+        } else {
+          const shown = game.ownedRelics.slice(0, 4);
+          const itemW = Math.min(110, (w - 52) / shown.length);
+          const startX = (w - itemW * shown.length) / 2;
+          shown.forEach((relic, i) => {
+            const rx = startX + i * itemW + itemW / 2;
+            drawRelicEmblem(ctx, relic, rx, 736, 18);
+            ctx.fillStyle = '#CBD5E1';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            drawFittedText(ctx, relic.name, rx, 760, itemW - 8, 10, 8, '600');
+          });
+        }
       }
 
       // VFX layers (rings, slashes, particles)
@@ -2119,11 +2282,12 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         );
       }
 
-      // Floating drag ghost rendered above everything except modals
+      // Floating drag ghost rendered above everything except modals (with recycle ghostTag restored!)
       if (drag && drag.moved) {
         const { width, height } = getItemDimensions(drag.itemId, drag.rotated);
         const ghostW = width * CELL_SIZE;
         const ghostH = height * CELL_SIZE;
+        const sellPrice = drag.source === 'bag' ? getItemSellPrice(drag.itemId, drag.tier) : 0;
         drawPlacedItemTile(
           ctx,
           {
@@ -2134,7 +2298,13 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           },
           drag.itemId,
           drag.tier,
-          { selected: true, rotated: drag.rotated, opacity: hoveringRecycle ? 0.85 : 0.94 }
+          {
+            selected: true,
+            rotated: drag.rotated,
+            opacity: hoveringRecycle ? 0.88 : 0.94,
+            ghostTag: hoveringRecycle ? `出售 +${sellPrice}G` : null,
+            time,
+          }
         );
       }
 
@@ -2172,22 +2342,20 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.fillText(toast.text, w / 2, 85);
       }
 
-      // 6. Modals: RELIC (3-choice) / VICTORY / DEFEAT (Riveted Bronze Frames + SVG Relic Emblems)
+      // 6. Modals: RELIC (3-choice) / VICTORY / DEFEAT (Antique Bronze Main Frames + Obsidian Relic Cards)
       if (game.phase === 'RELIC') {
-        ctx.fillStyle = 'rgba(4, 7, 14, 0.9)';
+        ctx.fillStyle = 'rgba(4, 7, 14, 0.92)';
         ctx.fillRect(0, 0, w, h);
 
         drawBronzeFrame(ctx, 36, 128, w - 72, 82, 16, {
-          fill: 'rgba(18, 22, 32, 0.97)',
-          border: THEME.gold,
-          borderDark: THEME.bronzeDark,
-          lineWidth: 1.7,
-          rivets: true,
-          rivetInset: 9,
-          rivetRadius: 2.5,
+          fill: 'rgba(16, 20, 30, 0.97)',
+          border: THEME.bronzeFrame,
+          borderDark: THEME.bronzeFrameDark,
+          lineWidth: 1.6,
+          clasps: true,
         });
-        ctx.fillStyle = THEME.goldBright;
-        ctx.font = font(21, '800');
+        ctx.fillStyle = THEME.goldTier;
+        ctx.font = font(20, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillText('肉鸽强化 · 三选一', w / 2, 144);
@@ -2198,18 +2366,13 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
         game.relicChoices.forEach((relic, i) => {
           const card = hitAreas.relicCards[i];
-          drawBronzeFrame(ctx, card.x, card.y, card.w, card.h, 16, {
-            fill: '#181E2B',
-            border: relic.color,
-            borderDark: THEME.bronzeDark,
-            lineWidth: 1.8,
-            rivets: true,
-            rivetInset: 8,
-            rivetRadius: 2.2,
+          drawObsidianPanel(ctx, card.x, card.y, card.w, card.h, 16, {
+            fill: 'rgba(20, 25, 37, 0.96)',
+            border: 'rgba(255, 255, 255, 0.08)',
           });
 
           // Left vertical color ribbon
-          fillRoundRect(ctx, card.x + 2, card.y + 12, 5, card.h - 24, 3, relic.color);
+          fillRoundRect(ctx, card.x + 2, card.y + 12, 4, card.h - 24, 2, relic.color);
 
           // High-res SVG Relic Emblem Medallion on the left
           const ex = card.x + 38;
@@ -2217,7 +2380,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           drawRelicEmblem(ctx, relic, ex, ey, 22);
 
           // Name + build archetype tag pill
-          ctx.fillStyle = '#f8fafc';
+          ctx.fillStyle = '#F8FAFC';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
           drawFittedText(ctx, relic.name, card.x + 72, card.y + 16, 128, 16, 13, '800');
@@ -2231,14 +2394,14 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           }
 
           // Description with generous breathing room
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = '#CBD5E1';
           ctx.font = font(12, '500');
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
           drawWrappedText(ctx, relic.desc, card.x + 72, card.y + 62, card.w - 86, 18, 2);
 
           // Action pill top-right
-          fillRoundRect(ctx, card.x + card.w - 76, card.y + 14, 62, 28, 9, 'rgba(36, 43, 58, 0.92)', relic.color, 1.3);
+          fillRoundRect(ctx, card.x + card.w - 76, card.y + 14, 62, 28, 9, 'rgba(29, 35, 48, 0.92)', relic.color, 1.2);
           ctx.fillStyle = '#ffffff';
           ctx.font = font(12, '700');
           ctx.textAlign = 'center';
@@ -2256,29 +2419,27 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         const profile = storage ? storage.loadProfile() : { bestWave: game.wave };
 
         drawBronzeFrame(ctx, 26, 196, w - 52, 446, 20, {
-          fill: 'rgba(16, 20, 29, 0.98)',
-          border: won ? THEME.gold : accent,
-          borderDark: THEME.bronzeDark,
-          lineWidth: 2,
-          rivets: true,
-          rivetInset: 11,
-          rivetRadius: 3,
+          fill: 'rgba(14, 18, 28, 0.98)',
+          border: won ? THEME.bronzeFrame : 'rgba(248, 113, 113, 0.45)',
+          borderDark: THEME.bronzeFrameDark,
+          lineWidth: 1.8,
+          clasps: true,
         });
 
-        // Top emblem badge
+        // Top vector emblem badge (NO emoji!)
         ctx.save();
-        ctx.fillStyle = won ? 'rgba(22, 163, 74, 0.25)' : 'rgba(185, 28, 28, 0.25)';
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2;
+        ctx.fillStyle = won ? 'rgba(15, 76, 58, 0.45)' : 'rgba(127, 29, 29, 0.45)';
+        ctx.strokeStyle = won ? THEME.goldMuted : accent;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(w / 2, 236, 22, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = accent;
-        ctx.font = font(20, '800');
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(won ? '🏆' : '⚔', w / 2, 237);
+        if (won) {
+          drawVectorCrown(ctx, w / 2, 237, 22, THEME.gold);
+        } else {
+          drawVectorCrossedSwords(ctx, w / 2, 236, 20, accent);
+        }
         ctx.restore();
 
         ctx.fillStyle = accent;
@@ -2287,7 +2448,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.textBaseline = 'top';
         ctx.fillText(won ? '通关胜利！' : '挑战失败', w / 2, 266);
 
-        ctx.fillStyle = '#cbd5e1';
+        ctx.fillStyle = '#CBD5E1';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         drawFittedText(
@@ -2301,20 +2462,23 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           '600'
         );
 
-        // Structured 2x2 stat cards for clean breathing room
+        // Structured 2x2 obsidian stat cards
         const endStats = [
-          { label: '历史最高纪录', value: `第 ${Math.max(profile.bestWave, game.wave)} 波`, color: '#fde047' },
-          { label: '装备 / 肉鸽强化', value: `${game.grid.items.length} 件 · ${game.ownedRelics.length} 项`, color: '#7dd3fc' },
-          { label: '本局累计输出', value: `${game.runStats?.totalDamage || 0}`, color: '#f8fafc' },
-          { label: '暴击 / 升阶 / 金币', value: `${game.runStats?.totalCrits || 0}暴 · ${game.runStats?.totalMerges || 0}合 · ¥${game.gold}`, color: '#c4b5fd' },
+          { label: '历史最高纪录', value: `第 ${Math.max(profile.bestWave, game.wave)} 波`, color: THEME.goldTier },
+          { label: '装备 / 肉鸽强化', value: `${game.grid.items.length} 件 · ${game.ownedRelics.length} 项`, color: '#7DD3FC' },
+          { label: '本局累计输出', value: `${game.runStats?.totalDamage || 0}`, color: '#F8FAFC' },
+          { label: '暴击 / 升阶 / 金币', value: `${game.runStats?.totalCrits || 0}暴 · ${game.runStats?.totalMerges || 0}合 · ${game.gold}G`, color: '#C4B5FD' },
         ];
         endStats.forEach((st, idx) => {
           const col = idx % 2;
           const row = Math.floor(idx / 2);
           const sx = 42 + col * 156;
           const sy = 334 + row * 72;
-          fillRoundRect(ctx, sx, sy, 148, 60, 12, 'rgba(30, 41, 59, 0.78)', 'rgba(71, 85, 105, 0.38)', 1);
-          ctx.fillStyle = '#94a3b8';
+          drawObsidianPanel(ctx, sx, sy, 148, 60, 12, {
+            fill: 'rgba(20, 25, 37, 0.88)',
+            border: 'rgba(255, 255, 255, 0.06)',
+          });
+          ctx.fillStyle = '#94A3B8';
           ctx.font = font(10, '600');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
@@ -2324,21 +2488,22 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           drawFittedText(ctx, st.value, sx + 74, sy + 31, 134, 14, 10, '800');
         });
 
-        // Clear primary vs secondary 3D beveled CTA hierarchy
+        // Clear primary vs secondary forged CTA hierarchy
         drawButton(ctx, hitAreas.restartBtn, '再来一局', {
-          bg: THEME.emerald,
-          bgEnd: '#059669',
-          border: THEME.emeraldBright,
+          bg: THEME.emeraldForgeTop,
+          bgEnd: THEME.emeraldForgeBot,
+          border: THEME.goldMuted,
           fontSize: 17,
           radius: 14,
-          bevelColor: THEME.emeraldBevel,
-          bevelHeight: 4,
-          topHighlight: 'rgba(167, 243, 208, 0.5)',
-          glow: 'rgba(16, 185, 129, 0.36)',
+          bevelColor: THEME.emeraldForgeBevel,
+          bevelHeight: 3.5,
+          topHighlight: 'rgba(229, 184, 91, 0.42)',
+          glow: 'rgba(15, 76, 58, 0.45)',
         });
         drawButton(ctx, hitAreas.endFeedBtn, '返回 Feed 试玩', {
           bg: THEME.ironPanel,
-          border: THEME.bronze,
+          bgEnd: THEME.ironPanelDark,
+          border: 'rgba(148, 163, 184, 0.22)',
           textColor: '#E2E8F0',
           fontSize: 14,
           radius: 12,
