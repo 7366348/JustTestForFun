@@ -9,8 +9,14 @@ import {
   computeDragPoint,
   DRAG_THRESHOLD,
   TOUCH_DRAG_OFFSET_Y,
+  FLOAT_ZONE_BOUNDS,
   isModalPhase,
+  isHoveringRecycleZone,
+  getActiveMergeTargetIds,
+  allocateFloatPosition,
 } from '../scenes/detail.js';
+import { findMergeableBagItems, placeItem } from '../src/core/grid.js';
+import { computeTileVisualMetrics } from '../src/ui/itemRenderer.js';
 import { drawFittedText, wrapTextLines } from '../src/ui/canvasUtils.js';
 import { createGameState } from '../src/core/gameState.js';
 import { createStorageManager } from '../src/core/storage.js';
@@ -234,4 +240,116 @@ test('Orphan-safe wrapTextLines and drawFittedText handle long copy and extreme 
   const res = drawFittedText(ctx, '12850 (1420.5/s)', 80, 30, 110, 13, 8, '800');
   ctx.font = `800 ${res.fontSize}px sans-serif`;
   assert.ok(ctx.measureText(res.text).width <= 110, 'Fitted text must not exceed maxWidth');
+});
+
+test('Proactive 2-in-1 merge target identification works for shop selection, bag selection, dragging, and respects MAX_TIER', () => {
+  const game = createGameState(() => 0.1);
+  // Starter short_sword tier 1 is at (2,2), instanceId 1
+  const starter = game.grid.items[0];
+  assert.equal(starter.itemId, 'short_sword');
+
+  // Place another tier-1 short_sword at (1,1) and a tier-3 short_sword at (1,2)
+  const second = placeItem(game.grid, { itemId: 'short_sword', row: 1, col: 1, tier: 1 }).item;
+  const maxTier = placeItem(game.grid, { itemId: 'short_sword', row: 1, col: 2, tier: 3 }).item;
+
+  // findMergeableBagItems finds both tier-1 items, excludes tier-3
+  const allMatches = findMergeableBagItems(game.grid, 'short_sword', 1);
+  assert.equal(allMatches.length, 2);
+  assert.ok(!allMatches.some((it) => it.instanceId === maxTier.instanceId));
+  assert.equal(findMergeableBagItems(game.grid, 'short_sword', 3).length, 0);
+
+  // Selecting a shop slot with short_sword tier 1 highlights both tier-1 bag items
+  game.shop.slots[0] = { itemId: 'short_sword', tier: 1, cost: 4, sold: false };
+  const shopTargets = getActiveMergeTargetIds(game, null, null, 0);
+  assert.equal(shopTargets.has(starter.instanceId), true);
+  assert.equal(shopTargets.has(second.instanceId), true);
+  assert.equal(shopTargets.has(maxTier.instanceId), false);
+
+  // Selecting a bag item highlights ONLY the other same-tier bag item (excludes self)
+  const bagTargets = getActiveMergeTargetIds(game, null, starter.instanceId, null);
+  assert.equal(bagTargets.has(starter.instanceId), false);
+  assert.equal(bagTargets.has(second.instanceId), true);
+
+  // Dragging a bag item highlights the other same-tier bag item
+  const dragTargets = getActiveMergeTargetIds(
+    game,
+    { source: 'bag', moved: true, instanceId: starter.instanceId, itemId: 'short_sword', tier: 1 },
+    starter.instanceId,
+    null
+  );
+  assert.equal(dragTargets.has(starter.instanceId), false);
+  assert.equal(dragTargets.has(second.instanceId), true);
+});
+
+test('Recycle zone hover detection distinguishes bag drag inside/outside recycleZone from shop drag', () => {
+  const layout = getDetailLayout();
+  const rz = layout.recycleZone;
+  const insidePt = { x: rz.x + rz.w / 2, y: rz.y + rz.h / 2 };
+  const outsidePt = { x: rz.x + rz.w / 2, y: rz.y - 40 };
+
+  assert.equal(
+    isHoveringRecycleZone({ source: 'bag', moved: true, rawX: insidePt.x, rawY: insidePt.y }, rz),
+    true
+  );
+  assert.equal(
+    isHoveringRecycleZone({ source: 'bag', moved: true, rawX: outsidePt.x, rawY: outsidePt.y }, rz),
+    false
+  );
+  assert.equal(
+    isHoveringRecycleZone({ source: 'bag', moved: false, rawX: insidePt.x, rawY: insidePt.y }, rz),
+    false
+  );
+  assert.equal(
+    isHoveringRecycleZone({ source: 'shop', moved: true, rawX: insidePt.x, rawY: insidePt.y }, rz),
+    false
+  );
+});
+
+test('Combat float position allocator stays strictly above HP bars, below wave title, and staggers collisions', () => {
+  const active = [];
+  for (let i = 0; i < 6; i += 1) {
+    const pos = allocateFloatPosition(active, 266, 130, 'enemy');
+    assert.ok(pos.y >= FLOAT_ZONE_BOUNDS.minY, `float y=${pos.y} must stay below wave title`);
+    assert.ok(pos.y <= FLOAT_ZONE_BOUNDS.maxY, `float y=${pos.y} must stay above HP bars (y=164)`);
+    assert.ok(pos.x >= FLOAT_ZONE_BOUNDS.enemyMinX && pos.x <= FLOAT_ZONE_BOUNDS.enemyMaxX);
+    active.push(pos);
+  }
+  // First two enemy floats at identical base coords must stagger apart
+  assert.ok(
+    Math.abs(active[0].x - active[1].x) >= 20 || Math.abs(active[0].y - active[1].y) >= 12,
+    'Simultaneous floats must stagger instead of stacking identically'
+  );
+
+  // Player lane stays on the left side and within vertical safe zone
+  const pPos = allocateFloatPosition(active, 80, 175, 'player');
+  assert.ok(pPos.x >= FLOAT_ZONE_BOUNDS.playerMinX && pPos.x <= FLOAT_ZONE_BOUNDS.playerMaxX);
+  assert.ok(pPos.y <= FLOAT_ZONE_BOUNDS.maxY, 'Clamped above player HP bar');
+});
+
+test('Multi-cell tile visual metrics orient rotated items cleanly and prevent 3-star vs synergy badge overlap', () => {
+  // 1x3 vertical Greatsword vs 3x1 horizontal Greatsword
+  const gsVert = computeTileVisualMetrics({ x: 0, y: 0, w: 54, h: 162 }, 3, 2, 'greatsword', false, true);
+  const gsHoriz = computeTileVisualMetrics({ x: 0, y: 0, w: 162, h: 54 }, 3, 2, 'greatsword', true, true);
+  assert.equal(gsVert.iconAngle, 0);
+  assert.ok(Math.abs(gsHoriz.iconAngle + Math.PI / 2) < 0.001, 'Rotated 3x1 greatsword rotates horizontally');
+  assert.ok(gsVert.iconScaleY > 1.2, 'Vertical 1x3 greatsword elongates proportionally');
+  assert.ok(gsHoriz.iconScaleY > 1.2, 'Horizontal 3x1 greatsword elongates proportionally');
+
+  // Narrow 54px tile with 3 stars + synergy badge must NOT overlap horizontally
+  assert.ok(gsVert.badge, 'Synergy badge exists');
+  assert.ok(
+    gsVert.starX + gsVert.starEstimatedW + 2 <= gsVert.badge.x,
+    `3-star right edge (${gsVert.starX + gsVert.starEstimatedW}) must stay clear of badge x (${gsVert.badge.x})`
+  );
+
+  // 2x2 Tower Shield scales up stars and badge cleanly
+  const ts = computeTileVisualMetrics({ x: 0, y: 0, w: 108, h: 108 }, 2, 3, 'tower_shield', false, true);
+  assert.ok(ts.iconSize > gsVert.iconSize, '2x2 Tower Shield icon scales larger than 1x3 narrow icon');
+  assert.ok(ts.badge.w >= 22, '2x2 badge scales harmoniously');
+
+  // 1x2 vs 2x1 Poison Dagger & Wooden Shield orientation
+  const pdHoriz = computeTileVisualMetrics({ x: 0, y: 0, w: 108, h: 54 }, 1, 1, 'poison_dagger', true, true);
+  const wsVert = computeTileVisualMetrics({ x: 0, y: 0, w: 54, h: 108 }, 1, 1, 'wooden_shield', true, true);
+  assert.ok(Math.abs(pdHoriz.iconAngle + Math.PI / 2) < 0.001);
+  assert.ok(Math.abs(wsVert.iconAngle - Math.PI / 2) < 0.001);
 });

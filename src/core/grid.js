@@ -144,6 +144,17 @@ export function findMergeTarget(
   return null;
 }
 
+export function findMergeableBagItems(grid, itemId, tier, ignoreInstanceId = null) {
+  if (!grid || !itemId || tier >= MAX_TIER) return [];
+  return grid.items.filter(
+    (it) =>
+      it.itemId === itemId &&
+      it.tier === tier &&
+      it.tier < MAX_TIER &&
+      !matchesIgnore(it.instanceId, ignoreInstanceId)
+  );
+}
+
 export function canPlaceItem(
   grid,
   itemId,

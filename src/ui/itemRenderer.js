@@ -7,10 +7,13 @@ const TIER_STYLES = {
   3: { border: '#facc15', bgTop: '#422006', bgBot: '#1c1917', star: '#fde047' },
 };
 
-export function drawItemIcon(ctx, itemId, cx, cy, size) {
+export function drawItemIcon(ctx, itemId, cx, cy, size, options = {}) {
+  const { angle = 0, scaleX = 1, scaleY = 1 } = options;
   const s = size * 0.42;
   ctx.save();
   ctx.translate(cx, cy);
+  if (angle) ctx.rotate(angle);
+  if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -262,6 +265,95 @@ export function drawItemIcon(ctx, itemId, cx, cy, size) {
   ctx.restore();
 }
 
+export function computeTileVisualMetrics(
+  rect,
+  tier = 1,
+  synergyCount = 0,
+  itemId = null,
+  rotated = false,
+  showName = true
+) {
+  const minDim = Math.min(rect.w, rect.h);
+  const maxDim = Math.max(rect.w, rect.h);
+  const aspect = rect.w / Math.max(1, rect.h);
+  const isHorizontal = aspect > 1.2;
+  const isVertical = aspect < 0.84;
+  const isWide = rect.w >= 100;
+  const isNarrow = rect.w <= 60;
+
+  let iconAngle = 0;
+  let iconScaleY = 1;
+  let iconScaleX = 1;
+
+  if (itemId === 'greatsword') {
+    if (isHorizontal) {
+      iconAngle = -Math.PI / 2;
+      iconScaleY = Math.min(1.65, (rect.w * 0.72) / Math.max(1, minDim * 0.72));
+    } else if (isVertical) {
+      iconScaleY = Math.min(1.65, (rect.h * 0.68) / Math.max(1, minDim * 0.72));
+    }
+  } else if (itemId === 'poison_dagger') {
+    if (isHorizontal) {
+      iconAngle = -Math.PI / 2;
+      iconScaleY = 1.25;
+    } else if (isVertical) {
+      iconScaleY = 1.25;
+    }
+  } else if (itemId === 'wooden_shield') {
+    if (isVertical) {
+      iconAngle = Math.PI / 2;
+      iconScaleX = 1.15;
+    } else if (isHorizontal) {
+      iconScaleX = 1.18;
+    }
+  }
+
+  let iconSize = minDim * (showName ? 0.56 : 0.76);
+  if (rect.w >= 100 && rect.h >= 100) {
+    // 2x2 tiles (Tower Shield, Thornmail): balanced commanding icon
+    iconSize = minDim * (showName ? 0.58 : 0.74);
+  } else if (maxDim / Math.max(1, minDim) >= 1.8) {
+    // Elongated 1x2 / 2x1 / 1x3 / 3x1 tiles
+    iconSize = minDim * (showName ? 0.62 : 0.76);
+  }
+
+  const iconCx = rect.x + rect.w / 2;
+  const iconCy = showName
+    ? rect.y + rect.h * (rect.h <= 60 ? 0.5 : 0.48)
+    : rect.y + rect.h * 0.5;
+
+  // Top-left tier stars: compact on narrow 54px tiles so ★★★ never touches ✦N badge
+  const starSize = isWide ? 11 : isNarrow && tier >= 3 ? 8 : isNarrow ? 9 : 10;
+  const starX = rect.x + (isWide ? 6 : 4);
+  const starY = rect.y + (isWide ? 5 : 4);
+  const starEstimatedW = tier * (starSize * 0.96);
+
+  // Top-right synergy badge
+  const badgeW = isWide ? 24 : 19;
+  const badgeH = isWide ? 15 : 12;
+  const badgeFont = isWide ? 9 : 8;
+  const badgeX = rect.x + rect.w - badgeW - (isWide ? 5 : 3);
+  const badgeY = rect.y + (isWide ? 4 : 3);
+
+  const nameSize = isWide ? 12 : Math.min(11, Math.max(9, Math.floor(rect.w / 5.2)));
+
+  return {
+    iconCx,
+    iconCy,
+    iconSize,
+    iconAngle,
+    iconScaleX,
+    iconScaleY,
+    starSize,
+    starX,
+    starY,
+    starEstimatedW,
+    badge: synergyCount > 0 ? { x: badgeX, y: badgeY, w: badgeW, h: badgeH, fontSize: badgeFont } : null,
+    nameSize,
+    rotated: Boolean(rotated),
+  };
+}
+
 export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
   const {
     cdProgress = 0,
@@ -269,12 +361,16 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     selected = false,
     buffed = false,
     synergyCount = 0,
+    mergeHighlight = 0,
+    rotated = false,
+    ghostTag = null,
     opacity = 1,
     showName = true,
   } = options;
 
   const def = getItemDef(itemId);
   const style = TIER_STYLES[tier] || TIER_STYLES[1];
+  const metrics = computeTileVisualMetrics(rect, tier, synergyCount, itemId, rotated, showName);
 
   ctx.save();
   ctx.globalAlpha = opacity;
@@ -283,13 +379,19 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
   grad.addColorStop(0, style.bgTop);
   grad.addColorStop(1, style.bgBot);
 
-  if (buffed) {
+  if (mergeHighlight > 0) {
     ctx.shadowColor = '#facc15';
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 10 + mergeHighlight * 10;
+  } else if (buffed) {
+    ctx.shadowColor = '#facc15';
+    ctx.shadowBlur = 9;
   } else if (selected) {
     ctx.shadowColor = '#38bdf8';
     ctx.shadowBlur = 12;
   }
+
+  const borderColor = mergeHighlight > 0 ? '#fde047' : selected ? '#ffffff' : style.border;
+  const borderWidth = mergeHighlight > 0 ? 2.6 : selected ? 2.5 : 1.7;
 
   fillRoundRect(
     ctx,
@@ -299,21 +401,21 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     rect.h - 4,
     9,
     grad,
-    selected ? '#ffffff' : style.border,
-    selected ? 2.5 : 1.8
+    borderColor,
+    borderWidth
   );
   ctx.shadowBlur = 0;
 
-  // Color accent corner stripe
+  // Color accent tint
   ctx.fillStyle = def.color;
-  ctx.globalAlpha = opacity * 0.22;
+  ctx.globalAlpha = opacity * 0.2;
   fillRoundRect(ctx, rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8, 7, def.color);
   ctx.globalAlpha = opacity;
 
-  // CD progress sweep fill during combat
+  // CD progress sweep fill + crisp bottom-edge progress bar during combat
   if (cdProgress > 0) {
-    const fillH = (rect.h - 8) * Math.min(1, cdProgress);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    const clampedCd = Math.min(1, cdProgress);
+    const fillH = (rect.h - 8) * clampedCd;
     fillRoundRect(
       ctx,
       rect.x + 4,
@@ -321,7 +423,26 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
       rect.w - 8,
       fillH,
       6,
-      'rgba(255, 255, 255, 0.16)'
+      'rgba(255, 255, 255, 0.14)'
+    );
+    const barW = Math.max(4, (rect.w - 10) * clampedCd);
+    fillRoundRect(
+      ctx,
+      rect.x + 5,
+      rect.y + rect.h - 6,
+      rect.w - 10,
+      3,
+      1.5,
+      'rgba(15, 23, 42, 0.72)'
+    );
+    fillRoundRect(
+      ctx,
+      rect.x + 5,
+      rect.y + rect.h - 6,
+      barW,
+      3,
+      1.5,
+      clampedCd > 0.85 ? '#fde047' : '#38bdf8'
     );
   }
 
@@ -338,48 +459,73 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     );
   }
 
-  // Icon (sized & centered to stay clear of top stars/badges and bottom label)
-  const minDim = Math.min(rect.w, rect.h);
-  const iconSize = minDim * (showName ? 0.58 : 0.78);
-  const iconCy = showName ? rect.y + rect.h * 0.50 : rect.y + rect.h * 0.52;
-  drawItemIcon(ctx, itemId, rect.x + rect.w / 2, iconCy, iconSize);
+  // Orientation-aware icon
+  drawItemIcon(ctx, itemId, metrics.iconCx, metrics.iconCy, metrics.iconSize, {
+    angle: metrics.iconAngle,
+    scaleX: metrics.iconScaleX,
+    scaleY: metrics.iconScaleY,
+  });
 
-  // Tier stars top-left (crisp outline so stars never blend into icon)
-  const starSize = rect.w <= 56 ? 9 : 10;
-  ctx.font = font(starSize, '800');
+  // Tier stars top-left
+  ctx.font = font(metrics.starSize, '800');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
-  ctx.lineWidth = 2.5;
-  ctx.strokeText('★'.repeat(tier), rect.x + 5, rect.y + 4);
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.94)';
+  ctx.lineWidth = 2.4;
+  ctx.strokeText('★'.repeat(tier), metrics.starX, metrics.starY);
   ctx.fillStyle = style.star;
-  ctx.fillText('★'.repeat(tier), rect.x + 5, rect.y + 4);
+  ctx.fillText('★'.repeat(tier), metrics.starX, metrics.starY);
 
-  // Active synergy count badge top-right (high-contrast pill)
-  if (synergyCount > 0) {
-    const badgeW = 20;
-    const badgeH = 13;
-    const bx = rect.x + rect.w - badgeW - 3;
-    const by = rect.y + 3;
-    fillRoundRect(ctx, bx, by, badgeW, badgeH, 5, 'rgba(15, 23, 42, 0.88)', '#facc15', 1.1);
+  // Active synergy count badge top-right
+  if (metrics.badge) {
+    const { x: bx, y: by, w: badgeW, h: badgeH, fontSize: badgeFont } = metrics.badge;
+    fillRoundRect(ctx, bx, by, badgeW, badgeH, 5, 'rgba(15, 23, 42, 0.9)', '#facc15', 1.1);
     ctx.fillStyle = '#fef08a';
-    ctx.font = font(8, '800');
+    ctx.font = font(badgeFont, '800');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`✦${synergyCount}`, bx + badgeW / 2, by + badgeH / 2 + 0.5);
   }
 
-  // Short item name bottom (with dark halo for legibility over CD bar)
+  // Short item name bottom
   if (showName) {
-    const nameSize = Math.min(11, Math.max(9, Math.floor(rect.w / 5.2)));
-    ctx.font = font(nameSize, '700');
+    const nameY = cdProgress > 0 ? rect.y + rect.h - 7 : rect.y + rect.h - 3;
+    ctx.font = font(metrics.nameSize, '700');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.94)';
     ctx.lineWidth = 2.6;
-    ctx.strokeText(def.name, rect.x + rect.w / 2, rect.y + rect.h - 3);
+    ctx.strokeText(def.name, rect.x + rect.w / 2, nameY);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText(def.name, rect.x + rect.w / 2, rect.y + rect.h - 3);
+    ctx.fillText(def.name, rect.x + rect.w / 2, nameY);
+  }
+
+  // Proactive 2-in-1 merge target pulse tag (positioned cleanly above tile top edge)
+  if (mergeHighlight > 0) {
+    const pillW = Math.min(rect.w - 2, 50);
+    const pillH = 15;
+    const px = rect.x + (rect.w - pillW) / 2;
+    const py = rect.y - 12;
+    fillRoundRect(ctx, px, py, pillW, pillH, 7, '#ca8a04', '#fef08a', 1.2);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font(9, '800');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('可合成↑', px + pillW / 2, py + pillH / 2 + 0.5);
+  }
+
+  // Optional drag ghost status pill (e.g. recycle hover preview)
+  if (ghostTag) {
+    const pillW = Math.max(rect.w, 72);
+    const pillH = 20;
+    const px = rect.x + (rect.w - pillW) / 2;
+    const py = rect.y - 24;
+    fillRoundRect(ctx, px, py, pillW, pillH, 8, 'rgba(185, 28, 28, 0.96)', '#fde047', 1.4);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = font(11, '800');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ghostTag, px + pillW / 2, py + pillH / 2 + 0.5);
   }
 
   ctx.restore();
