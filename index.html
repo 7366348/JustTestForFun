@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>背包流 Roguelike · 互动试玩</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e17;
+      font-family: "PingFang SC", "Noto Sans CJK SC", "WenQuanYi Micro Hei", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 20%, #1b2238 0%, #0b0e17 70%);
+    }
+    #game-canvas {
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="背包流 Roguelike 游戏画布"></canvas>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "backpack-roguelike-mvp",
+  "version": "1.0.0",
+  "description": "Canvas 2D portrait Backpack Roguelike interactive MVP with Feed and Detail scenes",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/dev-server.mjs",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
