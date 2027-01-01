@@ -10,7 +10,7 @@ import {
   getItemCells,
   getUnlockableCells,
 } from '../src/core/grid.js';
-import { getItemDef, getItemDimensions, getItemSellPrice, getTierValue } from '../src/core/items.js';
+import { getItemDef, getItemDimensions, getItemSellPrice, getTierValue, MAX_TIER } from '../src/core/items.js';
 import { computeSynergies, getSynergyStarCells } from '../src/core/synergy.js';
 import { REFRESH_COST } from '../src/core/shop.js';
 import {
@@ -365,20 +365,38 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     });
   }
 
-  function spawnMergeCelebration(center) {
-    spawnRing(center.x, center.y, '#FACC15', 66);
-    spawnRing(center.x, center.y, '#FFFBEB', 44);
-    spawnBurst(center.x, center.y, '#FDE047', 22, 1.15);
+  function spawnMergeCelebration(center, tier = 2) {
+    const isMaxTier = tier >= MAX_TIER;
+    spawnRing(center.x, center.y, '#FACC15', isMaxTier ? 96 : 66);
+    spawnRing(center.x, center.y, '#FFFBEB', isMaxTier ? 66 : 44);
+    if (isMaxTier) {
+      spawnRing(center.x, center.y, '#F59E0B', 114);
+      spawnBurst(center.x, center.y, '#FEF08A', 26, 1.35);
+      spawnBurst(center.x, center.y, '#F59E0B', 16, 1.1);
+      triggerFlash('#FACC15', 0.42, true);
+      triggerShake(0.18, 6);
+      if (floats.length >= 12) floats.shift();
+      floats.push({
+        x: Math.max(84, Math.min(306, center.x)),
+        y: center.y - 22,
+        text: '★★★ 满阶觉醒!',
+        color: '#FEF08A',
+        size: 16,
+        life: 1.25,
+      });
+    } else {
+      spawnBurst(center.x, center.y, '#FDE047', 22, 1.15);
+    }
     starbursts.push({
       x: center.x,
       y: center.y,
-      radius: 58,
-      spikes: 12,
-      speedLines: 10,
+      radius: isMaxTier ? 88 : 58,
+      spikes: isMaxTier ? 16 : 12,
+      speedLines: isMaxTier ? 16 : 10,
       outerColor: '#F59E0B',
-      midColor: '#FEF08A',
-      life: 0.38,
-      maxLife: 0.38,
+      midColor: isMaxTier ? '#FEF9C3' : '#FEF08A',
+      life: isMaxTier ? 0.56 : 0.38,
+      maxLife: isMaxTier ? 0.56 : 0.38,
     });
   }
 
@@ -581,12 +599,13 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         } else {
           persistState();
         }
-        showToast(
-          game.lastWaveSummary
-            ? `胜利！获得 +${game.lastWaveSummary.totalGoldGained} 金币`
-            : '波次胜利！',
-          '#4ade80'
-        );
+        if (game.lastWaveSummary) {
+          const { totalGoldGained, hpHealed } = game.lastWaveSummary;
+          const healText = hpHealed > 0 ? ` · 回复 +${hpHealed}♥` : '';
+          showToast(`胜利！+${totalGoldGained}G${healText}`, '#4ade80', 2.0);
+        } else {
+          showToast('波次胜利！', '#4ade80');
+        }
       } else if (evt.type === 'defeat') {
         audio?.play('defeat');
         haptics?.trigger('hit');
@@ -1126,10 +1145,15 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             selectedShopSlot = null;
             const center = getItemCenter(res.item);
             if (res.merged) {
-              audio?.play('merge');
-              haptics?.trigger('merge');
-              spawnMergeCelebration(center);
-              showToast(`2合1 升阶成功！★×${res.item.tier}`, '#facc15');
+              const isMaxTier = res.item.tier >= MAX_TIER;
+              audio?.play(isMaxTier ? 'synergy_burst' : 'merge');
+              haptics?.trigger(isMaxTier ? 'synergy_burst' : 'merge');
+              spawnMergeCelebration(center, res.item.tier);
+              showToast(
+                isMaxTier ? '★★★ 满阶觉醒！战力质变！' : `2合1 升阶成功！${'★'.repeat(res.item.tier)}`,
+                isMaxTier ? '#fef08a' : '#facc15',
+                isMaxTier ? 2.2 : 1.6
+              );
             } else {
               audio?.play('buy');
               haptics?.trigger('buy');
@@ -1156,10 +1180,15 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             selectedInstanceId = res.item.instanceId;
             const center = getItemCenter(res.item);
             if (res.merged) {
-              audio?.play('merge');
-              haptics?.trigger('merge');
-              spawnMergeCelebration(center);
-              showToast(`2合1 升阶成功！★×${res.item.tier}`, '#facc15');
+              const isMaxTier = res.item.tier >= MAX_TIER;
+              audio?.play(isMaxTier ? 'synergy_burst' : 'merge');
+              haptics?.trigger(isMaxTier ? 'synergy_burst' : 'merge');
+              spawnMergeCelebration(center, res.item.tier);
+              showToast(
+                isMaxTier ? '★★★ 满阶觉醒！战力质变！' : `2合1 升阶成功！${'★'.repeat(res.item.tier)}`,
+                isMaxTier ? '#fef08a' : '#facc15',
+                isMaxTier ? 2.2 : 1.6
+              );
             } else if (res.swapped) {
               audio?.play('swap');
               haptics?.trigger('swap');
@@ -2135,6 +2164,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           const affordable = game.gold >= offer.cost;
           const isSelectedShop = selectedShopSlot === i;
           const isLocked = game.shop.locked;
+          const isHighTierOffer = offer.tier >= 2;
           const canMerge = findMergeableBagItems(game.grid, offer.itemId, offer.tier).length > 0;
           ctx.save();
           if (!affordable) ctx.globalAlpha = 0.86;
@@ -2143,18 +2173,22 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             ? 'rgba(22, 34, 56, 0.96)'
             : !affordable
             ? 'rgba(11, 15, 24, 0.94)'
+            : isHighTierOffer
+            ? '#1B1926'
             : '#141925';
           const cardBorder = isSelectedShop
             ? 'rgba(103, 232, 249, 0.78)'
             : canMerge
-            ? 'rgba(229, 184, 91, 0.82)'
+            ? 'rgba(229, 184, 91, 0.88)'
+            : isHighTierOffer
+            ? 'rgba(250, 204, 21, 0.72)'
             : isLocked
             ? 'rgba(103, 232, 249, 0.5)'
             : 'rgba(255, 255, 255, 0.08)';
 
-          if (canMerge && !isSelectedShop) {
-            ctx.shadowColor = 'rgba(229, 184, 91, 0.55)';
-            ctx.shadowBlur = 6 + mergePulse * 7;
+          if ((canMerge || isHighTierOffer) && !isSelectedShop) {
+            ctx.shadowColor = canMerge ? 'rgba(229, 184, 91, 0.55)' : 'rgba(250, 204, 21, 0.42)';
+            ctx.shadowBlur = canMerge ? 6 + mergePulse * 7 : 6 + mergePulse * 4;
           }
 
           fillRoundRect(
@@ -2166,16 +2200,16 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             12,
             cardBg,
             cardBorder,
-            isSelectedShop || canMerge || isLocked ? 1.8 : 1
+            isSelectedShop || canMerge || isHighTierOffer || isLocked ? 1.8 : 1
           );
           ctx.shadowBlur = 0;
 
           // Subtle top 1px warm inner highlight
-          ctx.fillStyle = 'rgba(255, 240, 210, 0.06)';
+          ctx.fillStyle = isHighTierOffer ? 'rgba(253, 224, 71, 0.16)' : 'rgba(255, 240, 210, 0.06)';
           ctx.fillRect(card.x + 8, card.y + 1, card.w - 16, 1);
 
           // Periodic diagonal metallic shimmer sweep on mergeable or high-tier (★★/★★★) shop cards
-          if (canMerge || offer.tier >= 2) {
+          if (canMerge || isHighTierOffer) {
             const cCycle = (time * 0.65 + i * 0.7) % 2.6;
             if (cCycle < 0.95) {
               const p = cCycle / 0.95;
@@ -2185,9 +2219,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
               ctx.clip();
               ctx.globalCompositeOperation = 'lighter';
               const sheen = ctx.createLinearGradient(sx - 26, card.y, sx + 14, card.y + card.h);
-              const tint = canMerge || offer.tier >= 3 ? '254, 240, 138' : '125, 211, 252';
+              const tint = canMerge || isHighTierOffer ? '254, 240, 138' : '125, 211, 252';
               sheen.addColorStop(0, `rgba(${tint}, 0)`);
-              sheen.addColorStop(0.5, `rgba(${tint}, 0.22)`);
+              sheen.addColorStop(0.5, `rgba(${tint}, 0.24)`);
               sheen.addColorStop(1, `rgba(${tint}, 0)`);
               ctx.fillStyle = sheen;
               ctx.fillRect(card.x + 1, card.y + 1, card.w - 2, card.h - 2);
@@ -2204,12 +2238,19 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           // Soft radial pedestal shadow + faint quality aura behind enlarged 56px SVG
           const iconCx = card.x + card.w / 2;
           const iconCy = card.y + 56;
-          const auraGrad = ctx.createRadialGradient(iconCx, iconCy, 4, iconCx, iconCy, 32);
-          auraGrad.addColorStop(0, canMerge ? 'rgba(229, 184, 91, 0.2)' : 'rgba(148, 163, 184, 0.12)');
+          const auraGrad = ctx.createRadialGradient(iconCx, iconCy, 4, iconCx, iconCy, 34);
+          auraGrad.addColorStop(
+            0,
+            canMerge
+              ? 'rgba(229, 184, 91, 0.24)'
+              : isHighTierOffer
+              ? 'rgba(250, 204, 21, 0.22)'
+              : 'rgba(148, 163, 184, 0.12)'
+          );
           auraGrad.addColorStop(1, 'rgba(20, 25, 37, 0)');
           ctx.fillStyle = auraGrad;
           ctx.beginPath();
-          ctx.arc(iconCx, iconCy, 32, 0, Math.PI * 2);
+          ctx.arc(iconCx, iconCy, 34, 0, Math.PI * 2);
           ctx.fill();
 
           const pedGrad = ctx.createRadialGradient(iconCx, iconCy + 19, 2, iconCx, iconCy + 19, 26);
@@ -2221,6 +2262,28 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           ctx.fill();
 
           drawItemIcon(ctx, offer.itemId, iconCx, iconCy, 54);
+
+          // High-tier (★★ / ★★★) golden star plaque on pedestal above item name
+          if (isHighTierOffer) {
+            const stars = '★'.repeat(offer.tier);
+            const plaqueW = offer.tier >= 3 ? 38 : 30;
+            fillRoundRect(
+              ctx,
+              iconCx - plaqueW / 2,
+              card.y + 68,
+              plaqueW,
+              14,
+              7,
+              'rgba(120, 53, 15, 0.92)',
+              'rgba(253, 224, 71, 0.85)',
+              1
+            );
+            ctx.fillStyle = '#FEF08A';
+            ctx.font = font(9.5, '800');
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(stars, iconCx, card.y + 75.5);
+          }
 
           // Center status badge: Mergeable (priority) or Locked vector padlock (drawn above icon for crisp clearance)
           if (canMerge) {
@@ -2236,7 +2299,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           }
 
           // Top-right: Refined Gold Coin + XG capsule (NO ¥!)
-          const priceW = 36;
+          const priceW = offer.cost >= 10 ? 40 : 36;
           const priceX = card.x + card.w - priceW - 6;
           fillRoundRect(
             ctx,

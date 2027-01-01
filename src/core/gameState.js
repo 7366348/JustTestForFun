@@ -7,7 +7,7 @@ import {
   removeItem,
   rotateItem,
 } from './grid.js';
-import { getItemSellPrice } from './items.js';
+import { getItemSellPrice, MAX_TIER } from './items.js';
 import { createShop, rollShopSlots, markOfferSold, toggleShopLock, REFRESH_COST } from './shop.js';
 import { createRelicMods, rollRelicChoices } from './relics.js';
 import { TOTAL_WAVES, getWaveGoldReward, isRelicWave, getWaveDefinition } from './waves.js';
@@ -16,6 +16,14 @@ import { createCombatState, stepCombat } from './combat.js';
 export const INITIAL_HP = 60;
 export const INITIAL_GOLD = 10;
 export const UNLOCKS_PER_WAVE = 2;
+export const BASE_WAVE_HEAL = 14;
+
+function getOwnedUpgradeableItemIds(grid) {
+  if (!grid || !Array.isArray(grid.items)) return [];
+  return grid.items
+    .filter((item) => item.tier < MAX_TIER)
+    .map((item) => item.itemId);
+}
 
 export function createGameState(rng = Math.random) {
   const grid = createGrid();
@@ -71,7 +79,9 @@ export function refreshShop(state) {
   if (state.phase !== 'PREP') return { ok: false, reason: 'wrong_phase' };
   if (state.gold < REFRESH_COST) return { ok: false, reason: 'insufficient_gold' };
   state.gold -= REFRESH_COST;
-  rollShopSlots(state.shop, state.wave, state.rng, true);
+  rollShopSlots(state.shop, state.wave, state.rng, true, {
+    ownedItemIds: getOwnedUpgradeableItemIds(state.grid),
+  });
   return { ok: true };
 }
 
@@ -171,9 +181,12 @@ export function resolveWaveVictory(state) {
     }
   }
 
-  if (state.relicMods.waveHeal > 0) {
-    state.hp = Math.min(state.maxHp, state.hp + state.relicMods.waveHeal);
+  const totalWaveHeal = BASE_WAVE_HEAL + (state.relicMods.waveHeal || 0);
+  const hpBeforeHeal = state.hp;
+  if (totalWaveHeal > 0) {
+    state.hp = Math.min(state.maxHp, state.hp + totalWaveHeal);
   }
+  const hpHealed = Math.max(0, state.hp - hpBeforeHeal);
 
   state.lastWaveSummary = {
     wave: clearedWave,
@@ -182,6 +195,7 @@ export function resolveWaveVictory(state) {
     stolenGold,
     relicGold,
     totalGoldGained,
+    hpHealed,
   };
 
   if (clearedWave >= state.totalWaves) {
@@ -194,7 +208,9 @@ export function resolveWaveVictory(state) {
   state.wave += 1;
 
   // Roll shop for next wave (respects lock)
-  rollShopSlots(state.shop, state.wave, state.rng, false);
+  rollShopSlots(state.shop, state.wave, state.rng, false, {
+    ownedItemIds: getOwnedUpgradeableItemIds(state.grid),
+  });
 
   // Every 3 waves (after 3, 6, 9), offer 3-choice roguelike relic
   if (isRelicWave(clearedWave)) {

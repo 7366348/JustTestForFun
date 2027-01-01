@@ -255,8 +255,8 @@ export function stepCombat(combat, rawDt) {
     // Boss periodic enrage
     if (enemy.enrageInterval) {
       enemy.enrageTimer += dt;
-      if (enemy.enrageTimer >= enemy.enrageInterval) {
-        enemy.enrageTimer -= enemy.enrageInterval;
+      if (enemy.enrageTimer + 1e-9 >= enemy.enrageInterval) {
+        enemy.enrageTimer = Math.max(0, enemy.enrageTimer - enemy.enrageInterval);
         enemy.enrageStacks += 1;
         enemy.attack += enemy.enrageAttackGain;
         pushEvent({
