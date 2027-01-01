@@ -1,4 +1,16 @@
-import { drawBar, drawButton, drawFittedText, fillRoundRect, font, pointInRect } from '../src/ui/canvasUtils.js';
+import {
+  drawAmbientEmbers,
+  drawBar,
+  drawBronzeFrame,
+  drawButton,
+  drawFittedText,
+  drawObsidianBackground,
+  drawStitchedLeatherCell,
+  fillRoundRect,
+  font,
+  pointInRect,
+} from '../src/ui/canvasUtils.js';
+import { THEME } from '../src/ui/artAssets.js';
 import { drawEnemyAvatar, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
 
@@ -305,65 +317,77 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
       }
 
-      // Background
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#0f172a');
-      bg.addColorStop(0.55, '#171f36');
-      bg.addColorStop(1, '#0b1120');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
+      // Obsidian & Bronze Background with warm torch ambience
+      drawObsidianBackground(ctx, w, h, state.time);
+      drawAmbientEmbers(ctx, 0, 20, w, h - 40, state.time, 12);
 
-      // Mute toggle button (top-left safe area)
+      // Mute toggle button (top-left safe area, forged-iron 3D bevel)
       const muted = audio ? audio.isMuted() : false;
       drawButton(ctx, layout.muteBtn, muted ? '🔇' : '🔊', {
-        bg: muted ? 'rgba(51, 65, 85, 0.85)' : 'rgba(30, 41, 59, 0.9)',
-        border: muted ? 'rgba(148, 163, 184, 0.35)' : 'rgba(250, 204, 21, 0.45)',
+        bg: muted ? THEME.ironPanelDark : THEME.ironPanel,
+        border: muted ? 'rgba(158, 123, 79, 0.35)' : THEME.bronze,
         fontSize: 14,
         radius: 10,
+        bevelHeight: 3,
       });
 
-      // Header badge
-      fillRoundRect(ctx, 84, 32, w - 168, 28, 14, 'rgba(250, 204, 21, 0.16)', 'rgba(250, 204, 21, 0.45)', 1);
-      ctx.fillStyle = '#fde047';
+      // Riveted Bronze Header Plaque
+      drawBronzeFrame(ctx, 82, 30, w - 164, 30, 14, {
+        fill: 'rgba(22, 27, 38, 0.92)',
+        border: THEME.gold,
+        borderDark: THEME.bronzeDark,
+        lineWidth: 1.4,
+        rivets: false,
+      });
+      ctx.fillStyle = THEME.goldBright;
       ctx.font = font(12, '700');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('背包流 Roguelike · 试玩体验', w / 2, 46);
+      ctx.fillText('背包流 Roguelike · 试玩体验', w / 2, 45);
 
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#F8FAFC';
       ctx.font = font(21, '800');
       ctx.fillText('一格连携，暴击秒杀 Boss', w / 2, 82);
 
-      // Backpack container
-      fillRoundRect(
+      // Riveted Bronze 3x3 Backpack Container
+      drawBronzeFrame(
         ctx,
         layout.gridX - 14,
         layout.gridY - 12,
         layout.cellSize * 3 + 28,
         layout.cellSize * 3 + 24,
         16,
-        'rgba(15, 23, 42, 0.88)',
-        'rgba(148, 163, 184, 0.3)',
-        1.5
+        {
+          fill: 'rgba(13, 17, 26, 0.94)',
+          border: THEME.bronze,
+          borderDark: THEME.bronzeDark,
+          lineWidth: 1.8,
+          rivets: true,
+          rivetInset: 9,
+          rivetRadius: 2.8,
+        }
       );
 
-      // 3x3 showcase grid cells
+      // 3x3 showcase stitched leather grid cells
       for (let r = 0; r < 3; r += 1) {
         for (let c = 0; c < 3; c += 1) {
           const cx = layout.gridX + c * layout.cellSize;
           const cy = layout.gridY + r * layout.cellSize;
           const isCenter = r === 1 && c === 1;
-          fillRoundRect(
-            ctx,
-            cx + 3,
-            cy + 3,
-            layout.cellSize - 6,
-            layout.cellSize - 6,
-            9,
-            isCenter ? 'rgba(250, 204, 21, 0.12)' : 'rgba(30, 41, 59, 0.72)',
-            isCenter ? 'rgba(250, 204, 21, 0.75)' : 'rgba(71, 85, 105, 0.5)',
-            isCenter ? 2 : 1
-          );
+          drawStitchedLeatherCell(ctx, cx + 3, cy + 3, layout.cellSize - 6, layout.cellSize - 6, 9);
+          if (isCenter) {
+            fillRoundRect(
+              ctx,
+              cx + 3,
+              cy + 3,
+              layout.cellSize - 6,
+              layout.cellSize - 6,
+              9,
+              'rgba(244, 200, 96, 0.14)',
+              'rgba(244, 200, 96, 0.85)',
+              2
+            );
+          }
         }
       }
 
@@ -388,36 +412,38 @@ export function createFeedScene({ switchScene, audio = null }) {
         buffed,
         synergyCount: buffed ? 1 : 0,
         flashAlpha: state.swordFlash[0],
+        time: state.time,
       });
       drawPlacedItemTile(ctx, layout.rightSword, 'short_sword', 3, {
         buffed,
         synergyCount: buffed ? 1 : 0,
         flashAlpha: state.swordFlash[1],
+        time: state.time,
       });
 
-      // Decorative high-tier support items in corners (Hourglass + Tower Shield preview vibe)
+      // Decorative high-tier support items in corners (Hourglass + Money Pouch)
       drawPlacedItemTile(
         ctx,
         { x: layout.gridX, y: layout.gridY, w: layout.cellSize, h: layout.cellSize },
         'hourglass',
         2,
-        { opacity: 0.9 }
+        { opacity: 0.94, time: state.time }
       );
       drawPlacedItemTile(
         ctx,
         { x: layout.gridX + layout.cellSize * 2, y: layout.gridY, w: layout.cellSize, h: layout.cellSize },
         'money_pouch',
         2,
-        { opacity: 0.9 }
+        { opacity: 0.94, time: state.time }
       );
 
       // Synergy golden beams once Whetstone lands
       if (state.whetstonePlaced) {
         const glowPulse = 0.7 + 0.3 * Math.sin(state.time * 10);
         ctx.save();
-        ctx.strokeStyle = `rgba(250, 204, 21, ${glowPulse})`;
+        ctx.strokeStyle = `rgba(244, 200, 96, ${glowPulse})`;
         ctx.lineWidth = 4;
-        ctx.shadowColor = '#facc15';
+        ctx.shadowColor = THEME.gold;
         ctx.shadowBlur = 14;
         ctx.beginPath();
         ctx.moveTo(layout.centerSlot.x + 34, layout.centerSlot.y + 34);
@@ -430,21 +456,29 @@ export function createFeedScene({ switchScene, audio = null }) {
         drawPlacedItemTile(ctx, layout.centerSlot, 'whetstone', 3, {
           buffed: true,
           synergyCount: 2,
+          time: state.time,
         });
       }
 
-      // Whetstone showcase card (before/during flight)
+      // Whetstone showcase card (wood-grain bronze riveted tray)
       if (!state.whetstonePlaced) {
-        fillRoundRect(
+        drawBronzeFrame(
           ctx,
           layout.whetstoneCard.x,
           layout.whetstoneCard.y,
           layout.whetstoneCard.w,
           layout.whetstoneCard.h,
           14,
-          'rgba(30, 41, 59, 0.92)',
-          'rgba(250, 204, 21, 0.65)',
-          1.8
+          {
+            fill: THEME.woodTray,
+            surface: 'wood_tray',
+            border: THEME.gold,
+            borderDark: THEME.bronzeDark,
+            lineWidth: 1.7,
+            rivets: true,
+            rivetInset: 8,
+            rivetRadius: 2.2,
+          }
         );
 
         const iconBox = {
@@ -454,33 +488,39 @@ export function createFeedScene({ switchScene, audio = null }) {
           h: 64,
         };
         if (state.phase === 'idle') {
-          drawPlacedItemTile(ctx, iconBox, 'whetstone', 3, { buffed: true, showName: false });
+          drawPlacedItemTile(ctx, iconBox, 'whetstone', 3, { buffed: true, showName: false, time: state.time });
         }
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = THEME.goldBright;
         ctx.font = font(15, '800');
         ctx.fillText('待选：暴击磨刀石 ★★★', layout.whetstoneCard.x + 88, layout.whetstoneCard.y + 16);
 
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = '#E2E8F0';
         ctx.font = font(12, '500');
         ctx.fillText('十字相邻武器：伤害 +35% & 暴击 +15%', layout.whetstoneCard.x + 88, layout.whetstoneCard.y + 40);
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#94A3B8';
         ctx.fillText('放入中格同时强化左右两把短剑', layout.whetstoneCard.x + 88, layout.whetstoneCard.y + 60);
       } else {
-        fillRoundRect(
+        drawBronzeFrame(
           ctx,
           layout.whetstoneCard.x,
           layout.whetstoneCard.y + 12,
           layout.whetstoneCard.w,
           62,
           14,
-          'rgba(250, 204, 21, 0.14)',
-          'rgba(250, 204, 21, 0.55)',
-          1.5
+          {
+            fill: 'rgba(69, 42, 13, 0.42)',
+            border: THEME.gold,
+            borderDark: THEME.bronzeDark,
+            lineWidth: 1.5,
+            rivets: true,
+            rivetInset: 8,
+            rivetRadius: 2,
+          }
         );
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = THEME.goldBright;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         drawFittedText(
@@ -490,7 +530,7 @@ export function createFeedScene({ switchScene, audio = null }) {
             : '金光连携已激活！双短剑暴击连斩中…',
           w / 2,
           layout.whetstoneCard.y + 43,
-          layout.whetstoneCard.w - 20,
+          layout.whetstoneCard.w - 24,
           14,
           11,
           '800'
@@ -510,21 +550,37 @@ export function createFeedScene({ switchScene, audio = null }) {
           { x: curX, y: curY, w: layout.cellSize, h: layout.cellSize },
           'whetstone',
           3,
-          { buffed: true }
+          { buffed: true, time: state.time }
         );
       }
 
-      // Boss Preview Arena
-      fillRoundRect(
+      // Boss Preview Dungeon Arena (pre-rendered stone brick + riveted bronze frame + embers)
+      drawBronzeFrame(
         ctx,
         layout.bossCard.x,
         layout.bossCard.y,
         layout.bossCard.w,
         layout.bossCard.h,
         16,
-        'rgba(30, 18, 28, 0.92)',
-        state.bossHp <= 0 ? 'rgba(74, 222, 128, 0.65)' : 'rgba(239, 68, 68, 0.5)',
-        1.8
+        {
+          fill: 'rgba(22, 14, 22, 0.94)',
+          surface: 'dungeon_brick',
+          border: state.bossHp <= 0 ? THEME.emeraldBright : THEME.bronze,
+          borderDark: state.bossHp <= 0 ? THEME.emeraldBevel : THEME.bronzeDark,
+          lineWidth: 1.8,
+          rivets: true,
+          rivetInset: 9,
+          rivetRadius: 2.6,
+        }
+      );
+      drawAmbientEmbers(
+        ctx,
+        layout.bossCard.x,
+        layout.bossCard.y,
+        layout.bossCard.w,
+        layout.bossCard.h,
+        state.time,
+        9
       );
 
       // Boss Avatar
@@ -641,49 +697,53 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.restore();
       }
 
-      // Bottom CTA area (pure single-click interaction)
+      // Bottom CTA area (pure single-click interaction, 3D beveled tactile buttons)
       if (state.phase === 'idle') {
         drawButton(ctx, layout.primaryBtn, '放入强化并开战', {
           bg: '#f59e0b',
           bgEnd: '#ea580c',
-          border: '#fef08a',
+          border: THEME.goldBright,
           fontSize: 18,
           radius: 16,
-          glow: 'rgba(245, 158, 11, 0.55)',
+          glow: 'rgba(245, 158, 11, 0.52)',
+          bevelColor: '#7C2D12',
+          bevelHeight: 4,
+          topHighlight: 'rgba(255, 231, 184, 0.55)',
           subLabel: '单击一次 · 触发暴击磨刀石金光连携',
         });
       } else if (state.phase === 'victory') {
         drawButton(ctx, layout.detailBtn, '进入详情页 · 完整玩法', {
-          bg: '#22c55e',
-          bgEnd: '#15803d',
-          border: '#bbf7d0',
+          bg: THEME.emerald,
+          bgEnd: '#059669',
+          border: THEME.emeraldBright,
           fontSize: 17,
           radius: 15,
-          glow: 'rgba(34, 197, 94, 0.5)',
+          glow: 'rgba(16, 185, 129, 0.5)',
+          bevelColor: THEME.emeraldBevel,
+          bevelHeight: 4,
+          topHighlight: 'rgba(167, 243, 208, 0.5)',
         });
         drawButton(ctx, layout.resetBtn, '重置试玩体验', {
-          bg: 'rgba(51, 65, 85, 0.85)',
-          border: 'rgba(148, 163, 184, 0.45)',
+          bg: THEME.ironPanel,
+          border: THEME.bronze,
           fontSize: 13,
           radius: 12,
+          bevelColor: THEME.ironBevel,
+          bevelHeight: 3,
         });
       } else {
-        fillRoundRect(
-          ctx,
-          layout.primaryBtn.x,
-          layout.primaryBtn.y + 8,
-          layout.primaryBtn.w,
-          42,
-          14,
-          'rgba(30, 41, 59, 0.85)',
-          'rgba(250, 204, 21, 0.4)',
-          1
-        );
-        ctx.fillStyle = '#fde047';
+        drawBronzeFrame(ctx, layout.primaryBtn.x, layout.primaryBtn.y + 8, layout.primaryBtn.w, 44, 14, {
+          fill: 'rgba(22, 27, 38, 0.9)',
+          border: THEME.gold,
+          borderDark: THEME.bronzeDark,
+          lineWidth: 1.4,
+          rivets: false,
+        });
+        ctx.fillStyle = THEME.goldBright;
         ctx.font = font(14, '700');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('连携爆发中…', w / 2, layout.primaryBtn.y + 29);
+        ctx.fillText('连携爆发中…', w / 2, layout.primaryBtn.y + 30);
       }
 
       // Subtle golden crit screen flash

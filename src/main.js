@@ -4,6 +4,9 @@ import { createSoundEngine } from './runtime/audio.js';
 import { createStorageManager } from './core/storage.js';
 import { createFeedScene } from '../scenes/feed.js';
 import { createDetailScene } from '../scenes/detail.js';
+import { preloadAllArtAssets, spriteCache } from './ui/spriteCache.js';
+
+preloadAllArtAssets();
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
@@ -127,6 +130,7 @@ window.__BACKPACK_GAME__ = {
   toggleMute: () => audio.toggleMute(),
   getProfile: () => storage.loadProfile(),
   clearSave: () => storage.clearRun(),
+  getArtCacheStats: () => spriteCache.getStats(),
 };
 
 function loop(now) {

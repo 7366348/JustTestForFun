@@ -28,15 +28,26 @@ import {
   unlockGridCell,
 } from '../src/core/gameState.js';
 import {
+  drawAmbientEmbers,
   drawBar,
+  drawBronzeFrame,
   drawButton,
   drawFittedText,
+  drawObsidianBackground,
+  drawStitchedLeatherCell,
   drawWrappedText,
   fillRoundRect,
   font,
   pointInRect,
 } from '../src/ui/canvasUtils.js';
-import { drawEnemyAvatar, drawItemIcon, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
+import { THEME } from '../src/ui/artAssets.js';
+import {
+  drawEnemyAvatar,
+  drawHeroAvatar,
+  drawItemIcon,
+  drawPlacedItemTile,
+  drawRelicEmblem,
+} from '../src/ui/itemRenderer.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
 
 export const CELL_SIZE = 54;
@@ -1052,100 +1063,107 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
       }
 
-      // Background
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#0b1120');
-      bg.addColorStop(1, '#111827');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
+      // Obsidian & Bronze Background with warm torch ambience
+      drawObsidianBackground(ctx, w, h, time);
 
-      // 1. Top HUD Bar (y: 18..62, 44px tall touch targets; utility controls softened so resources pop)
+      // 1. Top HUD Bar (y: 18..62, 44px tall touch targets; forged-iron utility buttons + bronze-trimmed resources)
       drawButton(ctx, hitAreas.backBtn, '← Feed', {
-        bg: 'rgba(15, 23, 42, 0.78)',
-        border: 'rgba(148, 163, 184, 0.24)',
-        textColor: '#cbd5e1',
+        bg: THEME.ironPanelDark,
+        border: 'rgba(158, 123, 79, 0.35)',
+        textColor: '#CBD5E1',
         fontSize: 11,
         radius: 10,
+        bevelHeight: 2.5,
       });
 
       const { wavePill, hpPill, goldPill } = hitAreas;
-      fillRoundRect(ctx, wavePill.x, wavePill.y, wavePill.w, wavePill.h, 10, 'rgba(30, 41, 59, 0.9)', 'rgba(96, 165, 250, 0.32)', 1);
-      ctx.fillStyle = '#e2e8f0';
+      fillRoundRect(ctx, wavePill.x, wavePill.y, wavePill.w, wavePill.h, 10, 'rgba(22, 27, 38, 0.94)', 'rgba(158, 123, 79, 0.48)', 1.1);
+      ctx.fillStyle = '#E2E8F0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       drawFittedText(ctx, `${game.wave}/${game.totalWaves} 波`, wavePill.x + wavePill.w / 2, wavePill.y + wavePill.h / 2, wavePill.w - 8, 12, 9, '700');
 
-      fillRoundRect(ctx, hpPill.x, hpPill.y, hpPill.w, hpPill.h, 10, 'rgba(30, 41, 59, 0.9)', 'rgba(248, 113, 113, 0.38)', 1);
-      ctx.fillStyle = '#fca5a5';
+      fillRoundRect(ctx, hpPill.x, hpPill.y, hpPill.w, hpPill.h, 10, 'rgba(22, 27, 38, 0.94)', 'rgba(239, 68, 68, 0.45)', 1.1);
+      ctx.fillStyle = '#FCA5A5';
       drawFittedText(ctx, `♥${game.hp}/${game.maxHp}`, hpPill.x + hpPill.w / 2, hpPill.y + hpPill.h / 2, hpPill.w - 8, 12, 9, '700');
 
-      fillRoundRect(ctx, goldPill.x, goldPill.y, goldPill.w, goldPill.h, 10, 'rgba(30, 41, 59, 0.92)', 'rgba(250, 204, 21, 0.45)', 1.1);
-      ctx.fillStyle = '#fde047';
+      fillRoundRect(ctx, goldPill.x, goldPill.y, goldPill.w, goldPill.h, 10, 'rgba(28, 24, 16, 0.94)', 'rgba(244, 200, 96, 0.58)', 1.2);
+      ctx.fillStyle = THEME.goldBright;
       drawFittedText(ctx, `¥${game.gold}`, goldPill.x + goldPill.w / 2, goldPill.y + goldPill.h / 2, goldPill.w - 8, 12, 9, '800');
 
       drawButton(ctx, hitAreas.resetHudBtn, '↺', {
-        bg: resetConfirmTimer > 0 ? 'rgba(180, 83, 9, 0.94)' : 'rgba(15, 23, 42, 0.78)',
-        border: resetConfirmTimer > 0 ? '#fde047' : 'rgba(148, 163, 184, 0.24)',
-        textColor: resetConfirmTimer > 0 ? '#ffffff' : '#94a3b8',
+        bg: resetConfirmTimer > 0 ? '#B45309' : THEME.ironPanelDark,
+        border: resetConfirmTimer > 0 ? THEME.goldBright : 'rgba(158, 123, 79, 0.35)',
+        textColor: resetConfirmTimer > 0 ? '#ffffff' : '#94A3B8',
         fontSize: 16,
         radius: 10,
+        bevelHeight: 2.5,
       });
 
       const muted = audio ? audio.isMuted() : false;
       drawButton(ctx, hitAreas.muteHudBtn, muted ? '🔇' : '🔊', {
-        bg: muted ? 'rgba(51, 65, 85, 0.78)' : 'rgba(15, 23, 42, 0.78)',
-        border: muted ? 'rgba(148, 163, 184, 0.24)' : 'rgba(250, 204, 21, 0.28)',
-        textColor: muted ? '#94a3b8' : '#e2e8f0',
+        bg: muted ? '#1E2430' : THEME.ironPanelDark,
+        border: muted ? 'rgba(148, 163, 184, 0.25)' : 'rgba(158, 123, 79, 0.42)',
+        textColor: muted ? '#94A3B8' : '#E2E8F0',
         fontSize: 15,
         radius: 10,
+        bevelHeight: 2.5,
       });
 
-      // 2. Combat / Preview Arena (y: 68..210, 142px tall)
-      fillRoundRect(ctx, 12, 68, w - 24, 142, 16, 'rgba(15, 23, 42, 0.9)', 'rgba(71, 85, 105, 0.32)', 1.2);
+      // 2. Combat / Preview Dungeon Arena (y: 68..210, 142px tall; stone brick + riveted bronze + torches + embers)
+      drawBronzeFrame(ctx, 12, 68, w - 24, 142, 16, {
+        fill: '#0D111A',
+        surface: 'dungeon_brick',
+        border: THEME.bronze,
+        borderDark: THEME.bronzeDark,
+        lineWidth: 1.6,
+        rivets: true,
+        rivetInset: 8,
+        rivetRadius: 2.4,
+      });
+
+      // Subtle warm left & right dungeon torchlight glow inside arena
+      const torchFlicker = 0.85 + 0.15 * Math.sin(time * 5.2);
+      ctx.save();
+      const lGlow = ctx.createRadialGradient(34, 108, 4, 34, 108, 68);
+      lGlow.addColorStop(0, `rgba(251, 146, 60, ${0.22 * torchFlicker})`);
+      lGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = lGlow;
+      ctx.fillRect(14, 70, 120, 136);
+      const rGlow = ctx.createRadialGradient(w - 34, 108, 4, w - 34, 108, 68);
+      rGlow.addColorStop(0, `rgba(245, 158, 11, ${0.2 * torchFlicker})`);
+      rGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = rGlow;
+      ctx.fillRect(w - 134, 70, 120, 136);
+      ctx.restore();
+      drawAmbientEmbers(ctx, 12, 68, w - 24, 142, time, 10);
 
       const waveData = game.phase === 'COMBAT' && game.combat ? game.combat : getPreviewWave(game);
       const enemies = game.phase === 'COMBAT' && game.combat ? game.combat.enemies : waveData.enemies;
       const waveTitle = game.phase === 'COMBAT' && game.combat ? game.combat.waveTitle : waveData.title;
 
-      ctx.fillStyle = waveData.type === 'boss' || waveData.waveType === 'boss' ? '#fca5a5' : '#93c5fd';
+      ctx.fillStyle = waveData.type === 'boss' || waveData.waveType === 'boss' ? '#FCA5A5' : THEME.goldBright;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       drawFittedText(ctx, waveTitle, w / 2, 74, w - 48, 12, 10, '700');
 
-      // Left: Player side
+      // Left: Ironclad Knight Hero SVG Portrait
       const playerShield = game.phase === 'COMBAT' && game.combat
         ? game.combat.player.shield
         : game.relicMods.startShield || 0;
       const playerHitFlash = game.phase === 'COMBAT' && game.combat ? game.combat.player.hitFlash : 0;
 
-      ctx.save();
-      if (playerShield > 0) {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(80, 130, 31, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.fillStyle = playerHitFlash > 0 ? '#ffffff' : '#1e3a8a';
-      ctx.strokeStyle = playerHitFlash > 0 ? '#f87171' : '#60a5fa';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(80, 130, 26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = playerHitFlash > 0 ? '#0f172a' : '#f8fafc';
-      ctx.font = font(12, '800');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('冒险者', 80, 130);
-      ctx.restore();
+      drawHeroAvatar(ctx, 80, 130, 27, {
+        shield: playerShield,
+        hitFlash: playerHitFlash,
+      });
 
-      // Player HP bar + dedicated cyan shield overlay bar
-      drawBar(ctx, 28, 164, 104, 13, game.hp / game.maxHp, '#22c55e', 'rgba(15,23,42,0.92)', 5);
+      // Player HP bar + dedicated ice-cyan shield overlay bar
+      drawBar(ctx, 28, 164, 104, 13, game.hp / game.maxHp, THEME.emerald, 'rgba(10, 14, 23, 0.94)', 5);
       if (playerShield > 0) {
         const shieldRatio = Math.min(1, playerShield / Math.max(1, game.maxHp));
         const sW = Math.max(8, 102 * shieldRatio);
-        fillRoundRect(ctx, 29, 161, sW, 3.5, 2, '#38bdf8');
+        fillRoundRect(ctx, 29, 161, sW, 3.5, 2, THEME.iceCyanBright);
       }
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
@@ -1443,18 +1461,24 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         drawFittedText(ctx, `${synLabel}拖拽放置/换位 · 拖至底部半价出售`, w / 2, 239, w - 40, 11, 9, '600');
       }
 
-      // 4. 5x5 Backpack Grid (y: 268..538)
+      // 4. 5x5 Backpack Grid (y: 268..538; Riveted Bronze Frame + Stitched Dark Leather Cells)
       const isUnlockStage = game.phase === 'PREP' && game.pendingUnlocks > 0;
-      fillRoundRect(
+      drawBronzeFrame(
         ctx,
         GRID_X - 8,
         GRID_Y - 6,
         GRID_PIXEL_SIZE + 16,
         GRID_PIXEL_SIZE + 12,
         14,
-        'rgba(15, 23, 42, 0.92)',
-        isUnlockStage ? 'rgba(74, 222, 128, 0.62)' : 'rgba(100, 116, 139, 0.28)',
-        isUnlockStage ? 1.8 : 1.2
+        {
+          fill: 'rgba(13, 17, 26, 0.96)',
+          border: isUnlockStage ? THEME.emeraldBright : THEME.bronze,
+          borderDark: isUnlockStage ? THEME.emeraldBevel : THEME.bronzeDark,
+          lineWidth: isUnlockStage ? 2.0 : 1.7,
+          rivets: true,
+          rivetInset: 7,
+          rivetRadius: 2.3,
+        }
       );
 
       const unlockableSet = new Set(
@@ -1469,21 +1493,11 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const canUnlock = unlockableSet.has(`${r},${c}`);
 
           if (unlocked) {
-            fillRoundRect(
-              ctx,
-              cx + 2,
-              cy + 2,
-              CELL_SIZE - 4,
-              CELL_SIZE - 4,
-              8,
-              'rgba(30, 41, 59, 0.85)',
-              'rgba(71, 85, 105, 0.55)',
-              1.1
-            );
+            drawStitchedLeatherCell(ctx, cx + 2, cy + 2, CELL_SIZE - 4, CELL_SIZE - 4, 8);
           } else if (canUnlock) {
             const pulse = 0.5 + 0.5 * Math.sin(time * 6.5);
             ctx.save();
-            ctx.shadowColor = '#22c55e';
+            ctx.shadowColor = THEME.emerald;
             ctx.shadowBlur = 8 + pulse * 10;
             fillRoundRect(
               ctx,
@@ -1492,8 +1506,8 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
               CELL_SIZE - 4,
               CELL_SIZE - 4,
               8,
-              `rgba(22, 163, 74, ${0.26 + pulse * 0.2})`,
-              `rgba(134, 239, 172, ${0.72 + pulse * 0.28})`,
+              `rgba(16, 185, 129, ${0.26 + pulse * 0.2})`,
+              `rgba(78, 222, 163, ${0.75 + pulse * 0.25})`,
               2.4
             );
             ctx.shadowBlur = 0;
@@ -1511,11 +1525,11 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
               CELL_SIZE - 4,
               CELL_SIZE - 4,
               8,
-              isUnlockStage ? 'rgba(9, 13, 24, 0.82)' : 'rgba(15, 23, 42, 0.65)',
-              isUnlockStage ? 'rgba(51, 65, 85, 0.2)' : 'rgba(51, 65, 85, 0.3)',
+              isUnlockStage ? 'rgba(8, 11, 18, 0.92)' : THEME.slotLocked,
+              isUnlockStage ? 'rgba(51, 65, 85, 0.18)' : 'rgba(92, 69, 41, 0.24)',
               1
             );
-            ctx.fillStyle = isUnlockStage ? 'rgba(100, 116, 139, 0.2)' : 'rgba(100, 116, 139, 0.36)';
+            ctx.fillStyle = isUnlockStage ? 'rgba(100, 116, 139, 0.18)' : 'rgba(158, 123, 79, 0.34)';
             ctx.font = font(11, '700');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1551,6 +1565,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           mergeHighlight: activeMergeTargets.has(item.instanceId) ? mergePulse : 0,
           rotated: item.rotated,
           opacity: isDraggingThis ? 0.28 : 1,
+          time,
         });
       }
 
@@ -1799,11 +1814,23 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         }
         ctx.restore();
       } else if (game.phase === 'PREP') {
+        // Deep-carved wood-grain shop tray with antique bronze riveted frame
+        drawBronzeFrame(ctx, 10, 540, w - 20, 150, 14, {
+          fill: THEME.woodTray,
+          surface: 'wood_tray',
+          border: THEME.bronze,
+          borderDark: THEME.bronzeDark,
+          lineWidth: 1.5,
+          rivets: true,
+          rivetInset: 6,
+          rivetRadius: 2.1,
+        });
+
         for (let i = 0; i < game.shop.slots.length; i += 1) {
           const offer = game.shop.slots[i];
           const card = hitAreas.shopCards[i];
           if (!offer || offer.sold) {
-            fillRoundRect(ctx, card.x, card.y, card.w, card.h, 12, 'rgba(15, 23, 42, 0.45)', 'rgba(51, 65, 85, 0.32)', 1);
+            fillRoundRect(ctx, card.x, card.y, card.w, card.h, 12, 'rgba(13, 17, 26, 0.65)', 'rgba(92, 69, 41, 0.3)', 1);
             ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
             ctx.font = font(12, '700');
             ctx.textAlign = 'center';
@@ -1818,25 +1845,25 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const isLocked = game.shop.locked;
           const canMerge = findMergeableBagItems(game.grid, offer.itemId, offer.tier).length > 0;
           ctx.save();
-          if (!affordable) ctx.globalAlpha = 0.86;
+          if (!affordable) ctx.globalAlpha = 0.88;
 
           const cardBg = isSelectedShop
-            ? 'rgba(30, 58, 138, 0.72)'
+            ? 'rgba(26, 45, 79, 0.94)'
             : !affordable
-            ? 'rgba(15, 23, 42, 0.9)'
-            : 'rgba(24, 34, 52, 0.96)';
+            ? 'rgba(13, 17, 26, 0.94)'
+            : '#1B212E';
           const cardBorder = isSelectedShop
-            ? '#38bdf8'
+            ? THEME.iceCyanBright
             : canMerge
-            ? '#facc15'
+            ? THEME.gold
             : isLocked
-            ? '#38bdf8'
+            ? THEME.iceCyanBright
             : affordable
-            ? 'rgba(148, 163, 184, 0.36)'
-            : 'rgba(71, 85, 105, 0.42)';
+            ? 'rgba(158, 123, 79, 0.48)'
+            : 'rgba(92, 69, 41, 0.38)';
 
           if (canMerge && !isSelectedShop) {
-            ctx.shadowColor = '#facc15';
+            ctx.shadowColor = THEME.gold;
             ctx.shadowBlur = 6 + mergePulse * 8;
           }
 
@@ -1936,41 +1963,58 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         }
 
         drawButton(ctx, hitAreas.refreshBtn, `刷新 ¥${REFRESH_COST}`, {
-          bg: '#1e293b',
-          border: game.gold >= REFRESH_COST ? 'rgba(250, 204, 21, 0.48)' : 'rgba(100, 116, 139, 0.25)',
+          bg: THEME.ironPanel,
+          border: game.gold >= REFRESH_COST ? THEME.gold : 'rgba(158, 123, 79, 0.3)',
           fontSize: 13,
           radius: 10,
+          bevelColor: THEME.ironBevel,
+          bevelHeight: 3,
           disabled: game.gold < REFRESH_COST,
         });
         drawButton(ctx, hitAreas.lockBtn, game.shop.locked ? '已锁定 🔒' : '锁定商店', {
-          bg: game.shop.locked ? '#0369a1' : '#1e293b',
-          border: game.shop.locked ? '#7dd3fc' : 'rgba(148, 163, 184, 0.32)',
+          bg: game.shop.locked ? '#0E4F6E' : THEME.ironPanel,
+          border: game.shop.locked ? THEME.iceCyanBright : THEME.bronze,
           fontSize: 13,
           radius: 10,
+          bevelColor: THEME.ironBevel,
+          bevelHeight: 3,
         });
         drawButton(ctx, hitAreas.rotateBtn, '↻ 旋转 (R)', {
-          bg: selectedInstanceId !== null ? '#0369a1' : '#1e293b',
-          border: selectedInstanceId !== null ? '#7dd3fc' : 'rgba(148, 163, 184, 0.25)',
+          bg: selectedInstanceId !== null ? '#0E4F6E' : THEME.ironPanel,
+          border: selectedInstanceId !== null ? THEME.iceCyanBright : 'rgba(158, 123, 79, 0.35)',
           fontSize: 13,
           radius: 10,
+          bevelColor: THEME.ironBevel,
+          bevelHeight: 3,
           disabled: selectedInstanceId === null,
         });
 
         drawButton(ctx, hitAreas.battleBtn, `开始第 ${game.wave} 波战斗`, {
-          bg: isUnlockStage ? '#166534' : '#22c55e',
-          bgEnd: isUnlockStage ? '#14532d' : '#15803d',
-          border: isUnlockStage ? 'rgba(134, 239, 172, 0.45)' : '#bbf7d0',
+          bg: isUnlockStage ? '#166534' : THEME.emerald,
+          bgEnd: isUnlockStage ? '#14532d' : '#059669',
+          border: isUnlockStage ? 'rgba(78, 222, 163, 0.5)' : THEME.emeraldBright,
           fontSize: isUnlockStage ? 15 : 17,
           radius: 14,
+          bevelColor: THEME.emeraldBevel,
+          bevelHeight: 4,
+          topHighlight: 'rgba(167, 243, 208, 0.55)',
           subLabel: isUnlockStage ? `提示：还有 ${game.pendingUnlocks} 格可免费扩建` : null,
-          glow: isUnlockStage ? null : 'rgba(34, 197, 94, 0.42)',
+          glow: isUnlockStage ? null : 'rgba(16, 185, 129, 0.45)',
         });
       } else if (game.phase === 'COMBAT' && game.combat) {
         const st = game.combat.stats || {};
         const dps = game.combat.elapsed > 0.2 ? (game.combat.totalDamageDealt / game.combat.elapsed).toFixed(1) : '0.0';
 
-        fillRoundRect(ctx, 16, 548, 358, 250, 16, 'rgba(15, 23, 42, 0.92)', 'rgba(56, 189, 248, 0.4)', 1.5);
-        ctx.fillStyle = '#e2e8f0';
+        drawBronzeFrame(ctx, 16, 548, 358, 250, 16, {
+          fill: 'rgba(16, 20, 29, 0.96)',
+          border: THEME.bronze,
+          borderDark: THEME.bronzeDark,
+          lineWidth: 1.6,
+          rivets: true,
+          rivetInset: 9,
+          rivetRadius: 2.5,
+        });
+        ctx.fillStyle = THEME.goldBright;
         ctx.font = font(14, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
@@ -2128,46 +2172,49 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.fillText(toast.text, w / 2, 85);
       }
 
-      // 6. Modals: RELIC (3-choice) / VICTORY / DEFEAT
+      // 6. Modals: RELIC (3-choice) / VICTORY / DEFEAT (Riveted Bronze Frames + SVG Relic Emblems)
       if (game.phase === 'RELIC') {
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+        ctx.fillStyle = 'rgba(4, 7, 14, 0.9)';
         ctx.fillRect(0, 0, w, h);
 
-        fillRoundRect(ctx, 36, 128, w - 72, 82, 16, 'rgba(15, 23, 42, 0.95)', 'rgba(250, 204, 21, 0.45)', 1.4);
-        ctx.fillStyle = '#fde047';
+        drawBronzeFrame(ctx, 36, 128, w - 72, 82, 16, {
+          fill: 'rgba(18, 22, 32, 0.97)',
+          border: THEME.gold,
+          borderDark: THEME.bronzeDark,
+          lineWidth: 1.7,
+          rivets: true,
+          rivetInset: 9,
+          rivetRadius: 2.5,
+        });
+        ctx.fillStyle = THEME.goldBright;
         ctx.font = font(21, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillText('肉鸽强化 · 三选一', w / 2, 144);
 
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#94A3B8';
         ctx.font = font(12, '600');
         ctx.fillText(`第 ${game.wave - 1} 波通关奖励 · 选择 1 项永久增益`, w / 2, 178);
 
         game.relicChoices.forEach((relic, i) => {
           const card = hitAreas.relicCards[i];
-          fillRoundRect(ctx, card.x, card.y, card.w, card.h, 16, 'rgba(24, 34, 52, 0.97)', relic.color, 1.8);
+          drawBronzeFrame(ctx, card.x, card.y, card.w, card.h, 16, {
+            fill: '#181E2B',
+            border: relic.color,
+            borderDark: THEME.bronzeDark,
+            lineWidth: 1.8,
+            rivets: true,
+            rivetInset: 8,
+            rivetRadius: 2.2,
+          });
 
           // Left vertical color ribbon
-          fillRoundRect(ctx, card.x + 2, card.y + 10, 5, card.h - 20, 3, relic.color);
+          fillRoundRect(ctx, card.x + 2, card.y + 12, 5, card.h - 24, 3, relic.color);
 
-          // Circular emblem badge on the left
+          // High-res SVG Relic Emblem Medallion on the left
           const ex = card.x + 38;
           const ey = card.y + card.h / 2;
-          ctx.save();
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-          ctx.strokeStyle = relic.color;
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.arc(ex, ey, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = relic.color;
-          ctx.font = font(19, '800');
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(relic.glyph || '✦', ex, ey + 1);
-          ctx.restore();
+          drawRelicEmblem(ctx, relic, ex, ey, 22);
 
           // Name + build archetype tag pill
           ctx.fillStyle = '#f8fafc';
@@ -2176,7 +2223,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           drawFittedText(ctx, relic.name, card.x + 72, card.y + 16, 128, 16, 13, '800');
 
           if (relic.tag) {
-            fillRoundRect(ctx, card.x + 72, card.y + 38, 66, 18, 6, 'rgba(15, 23, 42, 0.85)', relic.color, 1);
+            fillRoundRect(ctx, card.x + 72, card.y + 38, 66, 18, 6, 'rgba(13, 17, 26, 0.88)', relic.color, 1);
             ctx.fillStyle = relic.color;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -2191,7 +2238,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           drawWrappedText(ctx, relic.desc, card.x + 72, card.y + 62, card.w - 86, 18, 2);
 
           // Action pill top-right
-          fillRoundRect(ctx, card.x + card.w - 76, card.y + 14, 62, 28, 9, 'rgba(255,255,255,0.1)', relic.color, 1.2);
+          fillRoundRect(ctx, card.x + card.w - 76, card.y + 14, 62, 28, 9, 'rgba(36, 43, 58, 0.92)', relic.color, 1.3);
           ctx.fillStyle = '#ffffff';
           ctx.font = font(12, '700');
           ctx.textAlign = 'center';
@@ -2201,24 +2248,22 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       }
 
       if (game.phase === 'VICTORY' || game.phase === 'DEFEAT') {
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
+        ctx.fillStyle = 'rgba(4, 7, 14, 0.92)';
         ctx.fillRect(0, 0, w, h);
 
         const won = game.phase === 'VICTORY';
-        const accent = won ? '#4ade80' : '#f87171';
+        const accent = won ? THEME.emeraldBright : '#F87171';
         const profile = storage ? storage.loadProfile() : { bestWave: game.wave };
 
-        fillRoundRect(
-          ctx,
-          26,
-          196,
-          w - 52,
-          446,
-          20,
-          'rgba(15, 23, 42, 0.98)',
-          accent,
-          1.8
-        );
+        drawBronzeFrame(ctx, 26, 196, w - 52, 446, 20, {
+          fill: 'rgba(16, 20, 29, 0.98)',
+          border: won ? THEME.gold : accent,
+          borderDark: THEME.bronzeDark,
+          lineWidth: 2,
+          rivets: true,
+          rivetInset: 11,
+          rivetRadius: 3,
+        });
 
         // Top emblem badge
         ctx.save();
@@ -2279,21 +2324,26 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           drawFittedText(ctx, st.value, sx + 74, sy + 31, 134, 14, 10, '800');
         });
 
-        // Clear primary vs secondary ghost CTA hierarchy
+        // Clear primary vs secondary 3D beveled CTA hierarchy
         drawButton(ctx, hitAreas.restartBtn, '再来一局', {
-          bg: '#22c55e',
-          bgEnd: '#15803d',
-          border: '#bbf7d0',
+          bg: THEME.emerald,
+          bgEnd: '#059669',
+          border: THEME.emeraldBright,
           fontSize: 17,
           radius: 14,
-          glow: 'rgba(34, 197, 94, 0.36)',
+          bevelColor: THEME.emeraldBevel,
+          bevelHeight: 4,
+          topHighlight: 'rgba(167, 243, 208, 0.5)',
+          glow: 'rgba(16, 185, 129, 0.36)',
         });
         drawButton(ctx, hitAreas.endFeedBtn, '返回 Feed 试玩', {
-          bg: 'rgba(15, 23, 42, 0.65)',
-          border: 'rgba(148, 163, 184, 0.32)',
-          textColor: '#cbd5e1',
+          bg: THEME.ironPanel,
+          border: THEME.bronze,
+          textColor: '#E2E8F0',
           fontSize: 14,
           radius: 12,
+          bevelColor: THEME.ironBevel,
+          bevelHeight: 3,
         });
       }
 
