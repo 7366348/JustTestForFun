@@ -193,6 +193,53 @@ export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enem
   return best;
 }
 
+export function buildWaveBannerData(wave, combat) {
+  const isBoss = combat?.waveType === 'boss';
+  const isElite = combat?.waveType === 'elite';
+  const title = `第 ${wave} 波 · ${combat?.waveTitle || ''}`.trim();
+  const subtitle = isBoss ? '周期狂暴 · 终极决战' : isElite ? '精英强敌来袭' : '自动战斗开始';
+  return {
+    title,
+    subtitle,
+    fullText: `${title} · ${subtitle}`,
+    color: isBoss ? '#f87171' : isElite ? '#facc15' : '#38bdf8',
+    timer: 0.95,
+    maxTimer: 0.95,
+  };
+}
+
+export function getSynergyStarMarkerPos(row, col, occupied) {
+  return {
+    x: GRID_X + col * CELL_SIZE + (occupied ? CELL_SIZE - 9 : CELL_SIZE / 2),
+    y: GRID_Y + row * CELL_SIZE + (occupied ? Math.round(CELL_SIZE * 0.44) : CELL_SIZE / 2),
+    radius: occupied ? 7.5 : 10,
+  };
+}
+
+export function getShopCardVisualLayout(card, def, tier = 1) {
+  const isHighTier = tier >= 2;
+  const isTall = def && def.height > def.width;
+  const iconCx = card.x + card.w / 2;
+  const iconCy = isHighTier ? card.y + 44 : card.y + 54;
+  const iconSize = isHighTier ? (isTall ? 28 : 42) : isTall ? 38 : 52;
+  const plaqueRect = isHighTier
+    ? {
+        x: iconCx - (tier >= 3 ? 38 : 30) / 2,
+        y: card.y + 68,
+        w: tier >= 3 ? 38 : 30,
+        h: 13,
+      }
+    : null;
+  return {
+    iconCx,
+    iconCy,
+    iconSize,
+    plaqueRect,
+    nameY: card.y + 86,
+    descY: card.y + 104,
+  };
+}
+
 export function getDetailLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
   const w = viewport.logicalWidth;
   const shopCards = [0, 1, 2].map((i) => ({
@@ -205,6 +252,8 @@ export function getDetailLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logica
     logicalWidth: w,
     logicalHeight: viewport.logicalHeight,
     gridRect: { x: GRID_X, y: GRID_Y, w: GRID_PIXEL_SIZE, h: GRID_PIXEL_SIZE },
+    // Non-occluding Toast pill docked in the mid info bar (strictly above 5x5 grid 268..538 and shop 546..686)
+    toastRect: { x: 24, y: 226, w: w - 48, h: 28 },
     // Top HUD (all interactive controls >= 44x44 logical px, >= 8px gap between destructive/adjacent buttons)
     backBtn: { x: 10, y: 18, w: 56, h: 44 },
     wavePill: { x: 70, y: 18, w: 66, h: 44 },
@@ -516,6 +565,22 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     return index === 0 ? { x: 214, y: 136 } : { x: 318, y: 136 };
   }
 
+  function clearTransientCombatVfx() {
+    floats = [];
+    particles = [];
+    rings = [];
+    slashes = [];
+    starbursts = [];
+    shieldWaves = [];
+    projectiles = [];
+    waveBanner = null;
+    shakeTimer = 0;
+    shakeMag = 0;
+    screenFlash.alpha = 0;
+    linkPulseByItem.clear();
+    tileBounceByItem.clear();
+  }
+
   function handleCombatEvents(events) {
     if (!game.combat) return;
     const enemies = game.combat.enemies;
@@ -653,6 +718,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         audio?.play('enrage');
         haptics?.trigger('enrage');
       } else if (evt.type === 'victory') {
+        clearTransientCombatVfx();
         audio?.play('victory');
         haptics?.trigger('victory');
         if (game.phase === 'VICTORY') {
@@ -810,6 +876,15 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         shopLocked: game.shop.locked,
         isDragging: Boolean(drag && drag.moved),
         hasSnapBack: Boolean(snapBack),
+        transientVfxCount:
+          slashes.length +
+          projectiles.length +
+          starbursts.length +
+          shieldWaves.length +
+          floats.length +
+          particles.length +
+          rings.length,
+        waveBannerText: waveBanner ? `${waveBanner.title} · ${waveBanner.subtitle}` : null,
         ownedRelics: game.ownedRelics.map((r) => r.id),
         runStats: game.runStats,
       };
@@ -902,6 +977,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const events = advanceCombat(game, dt);
         if (events.length > 0) {
           handleCombatEvents(events);
+        }
+        // Guarantee zero leftover combat VFX when transitioning from COMBAT to PREP / RELIC / VICTORY
+        if (game.phase === 'PREP' || game.phase === 'RELIC' || game.phase === 'VICTORY') {
+          clearTransientCombatVfx();
         }
       }
     },
@@ -1083,15 +1162,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (res.ok && game.combat) {
           audio?.play('click');
           haptics?.trigger('tap');
-          const isBoss = game.combat.waveType === 'boss';
-          const isElite = game.combat.waveType === 'elite';
-          waveBanner = {
-            title: `第 ${game.wave} 波 · ${game.combat.waveTitle}`,
-            subtitle: isBoss ? '关底 Boss · 周期狂暴' : isElite ? '精英强敌来袭' : '自动战斗开始',
-            color: isBoss ? '#f87171' : isElite ? '#facc15' : '#38bdf8',
-            timer: 0.95,
-            maxTimer: 0.95,
-          };
+          waveBanner = buildWaveBannerData(game.wave, game.combat);
         }
         return;
       }
@@ -1536,12 +1607,14 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         fillRoundRect(ctx, 29, 161, sW, 3.5, 2, THEME.iceCyanBright);
       }
       ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-      ctx.shadowBlur = 3;
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, `${game.hp}/${game.maxHp}`, 80, 170.5, 96, 9, 8, '800');
+      drawFittedText(ctx, `${game.hp}/${game.maxHp}`, 80, 170.5, 96, 9, 8, '800', {
+        strokeStyle: 'rgba(9, 13, 22, 0.90)',
+        lineWidth: 2.5,
+        lineJoin: 'round',
+      });
       ctx.restore();
 
       // Player status pills below HP bar (pure vector shield icon, NO emoji)
@@ -1606,12 +1679,14 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
 
         ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-        ctx.shadowBlur = 3;
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, `${enemy.hp}/${enemy.maxHp}`, pos.x, 170.5, barW - 8, 9, 8, '800');
+        drawFittedText(ctx, `${enemy.hp}/${enemy.maxHp}`, pos.x, 170.5, barW - 8, 9, 8, '800', {
+          strokeStyle: 'rgba(9, 13, 22, 0.90)',
+          lineWidth: 2.5,
+          lineJoin: 'round',
+        });
         ctx.restore();
 
         if (game.phase === 'COMBAT' && enemy.hp > 0) {
@@ -2170,22 +2245,21 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           for (const sc of starCells) {
             if (!game.grid.unlocked[sc.row][sc.col]) continue;
             const occupied = Boolean(getItemAtCell(game.grid, sc.row, sc.col));
-            const sx = GRID_X + sc.col * CELL_SIZE + (occupied ? CELL_SIZE - 11 : CELL_SIZE / 2);
-            const sy = GRID_Y + sc.row * CELL_SIZE + (occupied ? CELL_SIZE - 14 : CELL_SIZE / 2);
+            const marker = getSynergyStarMarkerPos(sc.row, sc.col, occupied);
             ctx.save();
             ctx.globalAlpha = starPulse;
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
             ctx.strokeStyle = '#fde047';
             ctx.lineWidth = 1.3;
             ctx.beginPath();
-            ctx.arc(sx, sy, occupied ? 8 : 10, 0, Math.PI * 2);
+            ctx.arc(marker.x, marker.y, marker.radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = '#fde047';
-            ctx.font = font(occupied ? 10 : 12, '800');
+            ctx.font = font(occupied ? 9.5 : 12, '800');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('★', sx, sy + 0.5);
+            ctx.fillText('★', marker.x, marker.y + 0.5);
             ctx.restore();
           }
         }
@@ -2331,7 +2405,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
 
         if (!hoveringRecycle) {
           ctx.fillStyle = '#cbd5e1';
-          drawFittedText(ctx, '或拖回网格直接换位 / 同阶叠放 2合1 升阶（按 R 旋转）', w / 2, rz.y + 114, 336, 11, 9, '500');
+          drawFittedText(ctx, '拖入此处立即出售 · 拖回网格换位或同阶 2合1 升阶', w / 2, rz.y + 114, 336, 11, 9, '500');
         }
         ctx.restore();
       } else if (game.phase === 'PREP') {
@@ -2430,10 +2504,11 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             fill: affordable ? 'rgba(203, 213, 225, 0.76)' : 'rgba(100, 116, 139, 0.5)',
           });
 
-          // Soft radial pedestal shadow + faint quality aura behind enlarged 56px SVG
-          const iconCx = card.x + card.w / 2;
-          const iconCy = card.y + 56;
-          const auraGrad = ctx.createRadialGradient(iconCx, iconCy, 4, iconCx, iconCy, 34);
+          // Soft radial pedestal shadow + faint quality aura behind SVG icon (clean 4-layer spacing on 2★/3★ cards)
+          const cardVisual = getShopCardVisualLayout(card, def, offer.tier);
+          const { iconCx, iconCy, iconSize, plaqueRect } = cardVisual;
+          const auraRadius = isHighTierOffer ? 28 : 34;
+          const auraGrad = ctx.createRadialGradient(iconCx, iconCy, 4, iconCx, iconCy, auraRadius);
           auraGrad.addColorStop(
             0,
             canMerge
@@ -2445,39 +2520,39 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           auraGrad.addColorStop(1, 'rgba(20, 25, 37, 0)');
           ctx.fillStyle = auraGrad;
           ctx.beginPath();
-          ctx.arc(iconCx, iconCy, 34, 0, Math.PI * 2);
+          ctx.arc(iconCx, iconCy, auraRadius, 0, Math.PI * 2);
           ctx.fill();
 
-          const pedGrad = ctx.createRadialGradient(iconCx, iconCy + 19, 2, iconCx, iconCy + 19, 26);
+          const pedOffsetY = isHighTierOffer ? 15 : 19;
+          const pedGrad = ctx.createRadialGradient(iconCx, iconCy + pedOffsetY, 2, iconCx, iconCy + pedOffsetY, 24);
           pedGrad.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
           pedGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
           ctx.fillStyle = pedGrad;
           ctx.beginPath();
-          ctx.ellipse(iconCx, iconCy + 19, 26, 8, 0, 0, Math.PI * 2);
+          ctx.ellipse(iconCx, iconCy + pedOffsetY, 24, 7, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          drawItemIcon(ctx, offer.itemId, iconCx, iconCy, 54);
+          drawItemIcon(ctx, offer.itemId, iconCx, iconCy, iconSize);
 
-          // High-tier (★★ / ★★★) golden star plaque on pedestal above item name
-          if (isHighTierOffer) {
+          // High-tier (★★ / ★★★) golden star plaque cleanly positioned between icon bottom and item name
+          if (plaqueRect) {
             const stars = '★'.repeat(offer.tier);
-            const plaqueW = offer.tier >= 3 ? 38 : 30;
             fillRoundRect(
               ctx,
-              iconCx - plaqueW / 2,
-              card.y + 68,
-              plaqueW,
-              14,
-              7,
-              'rgba(120, 53, 15, 0.92)',
+              plaqueRect.x,
+              plaqueRect.y,
+              plaqueRect.w,
+              plaqueRect.h,
+              6.5,
+              'rgba(120, 53, 15, 0.94)',
               'rgba(253, 224, 71, 0.85)',
               1
             );
             ctx.fillStyle = '#FEF08A';
-            ctx.font = font(9.5, '800');
+            ctx.font = font(9, '800');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(stars, iconCx, card.y + 75.5);
+            ctx.fillText(stars, iconCx, plaqueRect.y + plaqueRect.h / 2 + 0.5);
           }
 
           // Center status badge: Mergeable (priority) or Locked vector padlock (drawn above icon for crisp clearance)
@@ -2824,12 +2899,11 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         );
       }
 
-      // Floating drag ghost rendered above everything except modals (with recycle ghostTag restored!)
+      // Floating drag ghost rendered above everything except modals (no ghostTag over recycleZone so title never collides!)
       if (drag && drag.moved) {
         const { width, height } = getItemDimensions(drag.itemId, drag.rotated);
         const ghostW = width * CELL_SIZE;
         const ghostH = height * CELL_SIZE;
-        const sellPrice = drag.source === 'bag' ? getItemSellPrice(drag.itemId, drag.tier) : 0;
         drawPlacedItemTile(
           ctx,
           {
@@ -2841,10 +2915,11 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           drag.itemId,
           drag.tier,
           {
-            selected: true,
+            selected: !hoveringRecycle,
+            recycleHover: hoveringRecycle,
             rotated: drag.rotated,
-            opacity: hoveringRecycle ? 0.88 : 0.94,
-            ghostTag: hoveringRecycle ? `出售 +${sellPrice}G` : null,
+            opacity: hoveringRecycle ? 0.78 : 0.94,
+            ghostTag: null,
             time,
           }
         );
@@ -2875,20 +2950,24 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         });
       }
 
-      // Non-occluding Toast banner (docked neatly above shop tray at y: 506, never covers combat arena or Hero/Dragon!)
+      // Non-occluding Toast pill docked in the mid info bar (y: 226..254 — strictly clear of 5x5 grid 268..538 and shop 546..686!)
       if (toast) {
         const maxT = toast.maxTimer || 1.6;
         const elapsed = maxT - toast.timer;
         const fadeIn = Math.min(1, elapsed / 0.12);
         const fadeOut = Math.min(1, toast.timer / 0.28);
         const toastAlpha = Math.max(0, Math.min(fadeIn, fadeOut));
+        const tr = hitAreas.toastRect || { x: 24, y: 226, w: w - 48, h: 28 };
         ctx.save();
         ctx.globalAlpha = toastAlpha;
-        fillRoundRect(ctx, 28, 506, w - 56, 28, 14, 'rgba(9, 13, 22, 0.95)', toast.color, 1.4);
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+        ctx.shadowBlur = 10;
+        fillRoundRect(ctx, tr.x, tr.y, tr.w, tr.h, 14, 'rgba(9, 13, 22, 0.96)', toast.color, 1.4);
+        ctx.shadowBlur = 0;
         ctx.fillStyle = toast.color;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, toast.text, w / 2, 520.5, w - 76, 11.5, 9.5, '700');
+        drawFittedText(ctx, toast.text, tr.x + tr.w / 2, tr.y + tr.h / 2 + 0.5, tr.w - 20, 11.5, 9.5, '700');
         ctx.restore();
       }
 

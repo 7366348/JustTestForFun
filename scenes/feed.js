@@ -29,10 +29,10 @@ const FEED_WHETSTONE_DMG_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.damage
 const FEED_WHETSTONE_CRIT_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.critBonus, 3) * 100);
 
 export const FEED_COMBO_HITS = [
-  { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 94, fy: 478, angle: -0.58, flip: 1, hitStop: 0.045 },
-  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 238, fy: 492, angle: 0.62, flip: -1, hitStop: 0.048 },
-  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 98, fy: 528, angle: -0.35, flip: 1, hitStop: 0.055 },
-  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 494, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
+  { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 92, fy: 462, minY: 446, life: 0.62, angle: -0.58, flip: 1, hitStop: 0.045 },
+  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 244, fy: 462, minY: 446, life: 0.66, angle: 0.62, flip: -1, hitStop: 0.048 },
+  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 96, fy: 550, minY: 534, life: 0.68, angle: -0.35, flip: 1, hitStop: 0.055 },
+  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
 
 export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
@@ -285,18 +285,20 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
     state.awakenTimer = 0;
   }
 
-  function spawnRing(x, y, color, maxRadius = 64, lineWidth = 3.2) {
-    state.rings.push({ x, y, color, radius: 10, maxRadius, lineWidth, life: 0.42, maxLife: 0.42 });
+  function spawnRing(x, y, color, maxRadius = 64, lineWidth = 3.2, layer = 'front') {
+    state.rings.push({ x, y, color, radius: 10, maxRadius, lineWidth, life: 0.42, maxLife: 0.42, layer });
   }
 
-  function spawnBurst(x, y, colors, count = 18, speedScale = 1, shape = 'spark') {
+  function spawnBurst(x, y, colors, count = 18, speedScale = 1, shape = 'spark', startRadius = 0) {
     const palette = Array.isArray(colors) ? colors : [colors];
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.42;
       const speed = (80 + Math.random() * 175) * speedScale;
+      const sx = startRadius > 0 ? x + Math.cos(angle) * startRadius : x;
+      const sy = startRadius > 0 ? y + Math.sin(angle) * startRadius : y;
       state.particles.push({
-        x,
-        y,
+        x: sx,
+        y: sy,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - (shape === 'shard' ? 35 : 0),
         life: 0.38 + Math.random() * 0.42,
@@ -336,22 +338,10 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
     state.swordScale = [1.2, 1.2];
     audio?.play('synergy_burst');
     haptics?.trigger('synergy_burst');
-    spawnBurst(cx, cy, ['#FFFBEB', '#FDE047', '#F97316'], 34, 1.1, 'spark');
-    spawnRing(cx, cy, '#FEF08A', 96, 4);
-    spawnRing(cx, cy, '#F97316', 68, 2.5);
-    state.starbursts.push({
-      x: cx,
-      y: cy,
-      radius: 44,
-      spikes: 10,
-      speedLines: 8,
-      outerColor: '#F59E0B',
-      midColor: '#FEF08A',
-      life: 0.36,
-      maxLife: 0.36,
-      layer: 'grid_back',
-      maxAlpha: 0.52,
-    });
+    // Spawn perimeter sparks outside the 60x60 Whetstone tile so icon & label stay 100% crisp
+    spawnBurst(cx, cy, ['#FDE047', '#F59E0B', '#FB923C'], 20, 0.95, 'spark', 32);
+    spawnRing(cx, cy, '#FACC15', 96, 3.2, 'grid_back');
+    spawnRing(cx, cy, '#F97316', 72, 2.2, 'grid_back');
   }
 
   return {
@@ -603,16 +593,17 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           spawnBurst(bx, by, ['#FFFFFF', '#FEF08A', '#F97316'], hit.finisher ? 34 : 18, hit.finisher ? 1.4 : 1.05, 'spark');
           spawnBurst(bx, by, ['#DC2626', '#7F1D1D', '#F59E0B'], hit.finisher ? 22 : 10, 1.1, 'shard');
 
+          const floatLife = hit.life ?? (hit.finisher ? 1.05 : 0.66);
           state.floats.push({
             x: hit.fx,
             y: hit.fy,
-            minY: hit.finisher ? 458 : 450,
+            minY: hit.minY ?? (hit.finisher ? 492 : 446),
             text: hit.label,
             color: hit.finisher ? '#FEF08A' : hit.combo >= 3 ? '#FDBA74' : '#FACC15',
-            size: hit.finisher ? 21 : 15 + hit.combo,
-            life: hit.finisher ? 1.05 : 0.8,
-            maxLife: hit.finisher ? 1.05 : 0.8,
-            scale: hit.finisher ? 1.45 : 1.32,
+            size: hit.finisher ? 20 : 14 + hit.combo,
+            life: floatLife,
+            maxLife: floatLife,
+            scale: hit.finisher ? 1.38 : 1.24,
           });
         }
 
@@ -828,41 +819,49 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         const lcx = layout.leftSword.x + layout.cellSize / 2;
         const rcx = layout.rightSword.x + layout.cellSize / 2;
 
-        for (const sb of state.starbursts) {
-          if (sb.layer !== 'grid_back') continue;
-          const progress = 1 - Math.max(0, sb.life / sb.maxLife);
-          drawImpactStarburst(ctx, sb.x, sb.y, sb.radius, progress, {
-            outerColor: sb.outerColor,
-            midColor: sb.midColor,
-            spikes: sb.spikes || 10,
-            speedLines: sb.speedLines || 8,
-            alpha: Math.min(sb.maxAlpha ?? 0.52, (sb.life / sb.maxLife) * 0.8),
-          });
+        for (const ring of state.rings) {
+          if (ring.layer !== 'grid_back') continue;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, (ring.life / ring.maxLife) * 0.72);
+          ctx.strokeStyle = ring.color;
+          ctx.lineWidth = ring.lineWidth || 2.8;
+          ctx.shadowColor = ring.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
+
+        // Restrained outer border pulse halo around Whetstone cell (strictly behind tile artwork)
+        const borderPulse = 0.55 + 0.45 * Math.sin(state.time * 8);
+        fillRoundRect(
+          ctx,
+          layout.centerSlot.x - 3,
+          layout.centerSlot.y - 3,
+          layout.centerSlot.w + 6,
+          layout.centerSlot.h + 6,
+          12,
+          `rgba(245, 158, 11, ${0.14 + borderPulse * 0.14})`,
+          `rgba(250, 204, 21, ${0.48 + borderPulse * 0.36})`,
+          2
+        );
 
         drawRuneAuraRing(ctx, lcx, scy, 31, state.time, {
           primary: '#F4C860',
           secondary: '#FEF08A',
-          glowColor: 'rgba(244, 200, 96, 0.28)',
-          alpha: 0.62,
+          glowColor: 'rgba(244, 200, 96, 0.24)',
+          alpha: 0.56,
           speed: 1.15,
           motes: 4,
         });
         drawRuneAuraRing(ctx, rcx, scy, 31, state.time, {
           primary: '#F4C860',
           secondary: '#FEF08A',
-          glowColor: 'rgba(244, 200, 96, 0.28)',
-          alpha: 0.62,
+          glowColor: 'rgba(244, 200, 96, 0.24)',
+          alpha: 0.56,
           speed: -1.15,
           motes: 4,
-        });
-        drawRuneAuraRing(ctx, scx, scy, 33, state.time, {
-          primary: '#F97316',
-          secondary: '#FFFBEB',
-          glowColor: 'rgba(249, 115, 22, 0.32)',
-          alpha: 0.68,
-          speed: 1.4,
-          motes: 6,
         });
 
         drawEnergyBeam(ctx, scx, scy, lcx, scy, state.time);
@@ -1307,19 +1306,19 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         }
       );
       ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-      ctx.shadowBlur = 3;
-      ctx.fillStyle = '#FFFFFF';
+      const bossHpLabel =
+        state.bossHp <= 0
+          ? `猩红魔龙已斩杀 · 总伤 ${state.totalDamage} / 240`
+          : `HP ${state.bossHp} / ${state.bossMaxHp}`;
       ctx.font = font(11, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(
-        state.bossHp <= 0
-          ? `猩红魔龙已斩杀 · 总伤 ${state.totalDamage} / 240`
-          : `HP ${state.bossHp} / ${state.bossMaxHp}`,
-        hpBarX + hpBarW / 2,
-        hpBarY + 10.5
-      );
+      ctx.strokeStyle = 'rgba(9, 13, 22, 0.90)';
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(bossHpLabel, hpBarX + hpBarW / 2, hpBarY + 10.5);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(bossHpLabel, hpBarX + hpBarW / 2, hpBarY + 10.5);
       ctx.restore();
 
       // Flying Whetstone interpolation (curved Bezier arc!)
@@ -1347,8 +1346,9 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.restore();
       }
 
-      // Shockwave rings
+      // Shockwave rings (grid_back rings already rendered beneath tiles)
       for (const ring of state.rings) {
+        if (ring.layer === 'grid_back') continue;
         ctx.save();
         ctx.globalAlpha = Math.max(0, ring.life / ring.maxLife);
         ctx.strokeStyle = ring.color;

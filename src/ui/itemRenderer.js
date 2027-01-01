@@ -429,6 +429,7 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     mergeHighlight = 0,
     rotated = false,
     ghostTag = null,
+    recycleHover = false,
     opacity = 1,
     showName = true,
     time = 0,
@@ -442,10 +443,13 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
   ctx.globalAlpha = opacity;
 
   const grad = ctx.createLinearGradient(rect.x, rect.y, rect.x, rect.y + rect.h);
-  grad.addColorStop(0, style.bgTop);
-  grad.addColorStop(1, style.bgBot);
+  grad.addColorStop(0, recycleHover ? '#3B1116' : style.bgTop);
+  grad.addColorStop(1, recycleHover ? '#1F080B' : style.bgBot);
 
-  if (mergeHighlight > 0) {
+  if (recycleHover) {
+    ctx.shadowColor = 'rgba(239, 68, 68, 0.85)';
+    ctx.shadowBlur = 14;
+  } else if (mergeHighlight > 0) {
     ctx.shadowColor = THEME.gold;
     ctx.shadowBlur = 10 + mergeHighlight * 10;
   } else if (buffed) {
@@ -459,8 +463,14 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     ctx.shadowBlur = 6;
   }
 
-  const borderColor = mergeHighlight > 0 ? THEME.goldBright : selected ? '#E0F2FE' : style.border;
-  const borderWidth = mergeHighlight > 0 ? 2.4 : selected ? 2.0 : tier >= 2 ? 1.5 : 1.15;
+  const borderColor = recycleHover
+    ? '#F87171'
+    : mergeHighlight > 0
+    ? THEME.goldBright
+    : selected
+    ? '#E0F2FE'
+    : style.border;
+  const borderWidth = recycleHover ? 2.4 : mergeHighlight > 0 ? 2.4 : selected ? 2.0 : tier >= 2 ? 1.5 : 1.15;
 
   fillRoundRect(
     ctx,

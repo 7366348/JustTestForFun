@@ -76,6 +76,15 @@ export function serializeRunState(state) {
   };
 }
 
+function sanitizeFiniteInt(value, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean') {
+    return fallback;
+  }
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(n)));
+}
+
 export function deserializeRunState(data, rng = Math.random) {
   if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) {
     return null;
@@ -83,11 +92,11 @@ export function deserializeRunState(data, rng = Math.random) {
   const validPhases = new Set(['PREP', 'RELIC', 'VICTORY', 'DEFEAT']);
   const phase = validPhases.has(data.phase) ? data.phase : 'PREP';
 
-  const wave = Math.max(1, Math.min(TOTAL_WAVES, Math.floor(Number(data.wave) || 1)));
-  const maxHp = Math.max(1, Math.floor(Number(data.maxHp) || INITIAL_HP));
-  const hp = Math.max(0, Math.min(maxHp, Math.floor(Number(data.hp) ?? maxHp)));
-  const gold = Math.max(0, Math.floor(Number(data.gold) ?? INITIAL_GOLD));
-  const rawPendingUnlocks = Math.max(0, Math.min(16, Math.floor(Number(data.pendingUnlocks) || 0)));
+  const wave = sanitizeFiniteInt(data.wave, 1, 1, TOTAL_WAVES);
+  const maxHp = sanitizeFiniteInt(data.maxHp, INITIAL_HP, 1, 9999);
+  const hp = sanitizeFiniteInt(data.hp, maxHp, 0, maxHp);
+  const gold = sanitizeFiniteInt(data.gold, INITIAL_GOLD, 0, 999999);
+  const rawPendingUnlocks = sanitizeFiniteInt(data.pendingUnlocks, 0, 0, 16);
 
   // Validate grid unlocked matrix
   if (
@@ -106,12 +115,12 @@ export function deserializeRunState(data, rng = Math.random) {
   if (Array.isArray(data.grid.items)) {
     for (const rawItem of data.grid.items) {
       if (!rawItem || !ITEMS[rawItem.itemId]) continue;
-      const row = Math.floor(Number(rawItem.row));
-      const col = Math.floor(Number(rawItem.col));
-      const tier = Math.max(1, Math.min(MAX_TIER, Math.floor(Number(rawItem.tier) || 1)));
+      const row = sanitizeFiniteInt(rawItem.row, -1, -1, GRID_SIZE);
+      const col = sanitizeFiniteInt(rawItem.col, -1, -1, GRID_SIZE);
+      const tier = sanitizeFiniteInt(rawItem.tier, 1, 1, MAX_TIER);
       const rotated = Boolean(rawItem.rotated);
       if (!inBounds(row, col, GRID_SIZE)) continue;
-      const instanceId = Math.max(1, Math.floor(Number(rawItem.instanceId) || maxId + 1));
+      const instanceId = sanitizeFiniteInt(rawItem.instanceId, maxId + 1, 1, 999999);
       maxId = Math.max(maxId, instanceId);
       grid.items.push({
         instanceId,
@@ -123,23 +132,23 @@ export function deserializeRunState(data, rng = Math.random) {
       });
     }
   }
-  grid.nextInstanceId = Math.max(maxId + 1, Math.floor(Number(data.grid.nextInstanceId) || 1));
+  grid.nextInstanceId = Math.max(maxId + 1, sanitizeFiniteInt(data.grid.nextInstanceId, maxId + 1, 1, 999999));
 
   // Reconstruct shop
   let shop = createShop(wave, rng);
   if (data.shop && Array.isArray(data.shop.slots) && data.shop.slots.length === 3) {
     const validSlots = data.shop.slots.every(
-      (s) => s && ITEMS[s.itemId] && Number.isFinite(Number(s.cost))
+      (s) => s && ITEMS[s.itemId] && s.cost !== null && s.cost !== undefined && s.cost !== '' && Number.isFinite(Number(s.cost))
     );
     if (validSlots) {
       shop = {
         locked: Boolean(data.shop.locked),
-        nextOfferId: Math.max(1, Math.floor(Number(data.shop.nextOfferId) || 10)),
+        nextOfferId: sanitizeFiniteInt(data.shop.nextOfferId, 10, 1, 999999),
         slots: data.shop.slots.map((s, idx) => ({
-          offerId: Math.floor(Number(s.offerId) || idx + 1),
+          offerId: sanitizeFiniteInt(s.offerId, idx + 1, 1, 999999),
           itemId: s.itemId,
-          tier: Math.max(1, Math.min(MAX_TIER, Math.floor(Number(s.tier) || 1))),
-          cost: Math.max(1, Math.floor(Number(s.cost) || ITEMS[s.itemId].cost)),
+          tier: sanitizeFiniteInt(s.tier, 1, 1, MAX_TIER),
+          cost: sanitizeFiniteInt(s.cost, ITEMS[s.itemId].cost, 1, 9999),
           sold: Boolean(s.sold),
         })),
       };
@@ -186,13 +195,15 @@ export function deserializeRunState(data, rng = Math.random) {
     rng,
     lastWaveSummary: null,
     runStats: {
-      totalDamage: Number(data.runStats?.totalDamage) || 0,
-      totalCrits: Number(data.runStats?.totalCrits) || 0,
-      totalMerges: Number(data.runStats?.totalMerges) || 0,
-      totalGoldEarned: Number(data.runStats?.totalGoldEarned) || 0,
+      totalDamage: sanitizeFiniteInt(data.runStats?.totalDamage, 0, 0, 99999999),
+      totalCrits: sanitizeFiniteInt(data.runStats?.totalCrits, 0, 0, 9999999),
+      totalMerges: sanitizeFiniteInt(data.runStats?.totalMerges, 0, 0, 999999),
+      totalGoldEarned: sanitizeFiniteInt(data.runStats?.totalGoldEarned, 0, 0, 9999999),
     },
   };
 }
+
+export const deserializeGameState = deserializeRunState;
 
 export function createStorageManager(storageBackend = null) {
   const getBackend = () => storageBackend || getDefaultStorage();
@@ -207,9 +218,9 @@ export function createStorageManager(storageBackend = null) {
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return fallback;
       return {
-        bestWave: Math.max(1, Math.min(TOTAL_WAVES, Math.floor(Number(parsed.bestWave) || 1))),
-        victories: Math.max(0, Math.floor(Number(parsed.victories) || 0)),
-        totalRuns: Math.max(0, Math.floor(Number(parsed.totalRuns) || 0)),
+        bestWave: sanitizeFiniteInt(parsed.bestWave, 1, 1, TOTAL_WAVES),
+        victories: sanitizeFiniteInt(parsed.victories, 0, 0, 999999),
+        totalRuns: sanitizeFiniteInt(parsed.totalRuns, 0, 0, 999999),
         muted: Boolean(parsed.muted),
       };
     } catch {

@@ -1207,7 +1207,8 @@ export function drawFittedText(
   maxWidth,
   baseSize = 13,
   minSize = 9,
-  weight = '700'
+  weight = '700',
+  options = null
 ) {
   const str = String(text);
   let size = baseSize;
@@ -1222,6 +1223,14 @@ export function drawFittedText(
       output = output.slice(0, -1);
     }
     output = output.length < str.length ? `${output}…` : output;
+  }
+  if (options && options.strokeStyle) {
+    ctx.save();
+    ctx.strokeStyle = options.strokeStyle;
+    ctx.lineWidth = options.lineWidth ?? 2.5;
+    ctx.lineJoin = options.lineJoin ?? 'round';
+    ctx.strokeText(output, x, y);
+    ctx.restore();
   }
   ctx.fillText(output, x, y);
   return { text: output, fontSize: size };
