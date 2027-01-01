@@ -419,6 +419,17 @@ export function computeTileVisualMetrics(
   };
 }
 
+export function getMergeHighlightPillRect(rect) {
+  const pillW = Math.min(Math.max(0, rect.w - 4), 50);
+  const pillH = 14;
+  const x = rect.x + (rect.w - pillW) / 2;
+  const preferredY = rect.y + rect.h - 29;
+  const minY = rect.y + 2;
+  const maxY = Math.max(minY, rect.y + rect.h - pillH - 2);
+  const y = Math.max(minY, Math.min(maxY, preferredY));
+  return { x, y, w: pillW, h: pillH };
+}
+
 export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
   const {
     cdProgress = 0,
@@ -662,18 +673,15 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     ctx.fillText(def.name, rect.x + rect.w / 2, nameY);
   }
 
-  // Proactive 2-in-1 merge target pulse tag (positioned cleanly above tile top edge)
+  // Proactive 2-in-1 merge target pulse tag (strictly constrained inside tile bounds)
   if (mergeHighlight > 0) {
-    const pillW = Math.min(rect.w - 2, 50);
-    const pillH = 15;
-    const px = rect.x + (rect.w - pillW) / 2;
-    const py = rect.y - 12;
-    fillRoundRect(ctx, px, py, pillW, pillH, 7, '#ca8a04', '#fef08a', 1.2);
+    const pill = getMergeHighlightPillRect(rect);
+    fillRoundRect(ctx, pill.x, pill.y, pill.w, pill.h, 7, '#ca8a04', '#fef08a', 1.2);
     ctx.fillStyle = '#ffffff';
-    ctx.font = font(9, '800');
+    ctx.font = font(8.8, '800');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('可合成↑', px + pillW / 2, py + pillH / 2 + 0.5);
+    ctx.fillText('可合成↑', pill.x + pill.w / 2, pill.y + pill.h / 2 + 0.5);
   }
 
   // Optional drag ghost status pill (e.g. recycle hover preview)

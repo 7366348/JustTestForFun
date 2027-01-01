@@ -140,7 +140,10 @@ test('Feed and Detail interactive controls satisfy >=44x44 touch targets, >=88x8
 
 test('Touch drag offset, drag threshold, and cancel snap-back prevent accidental buys and obscured targets', () => {
   assert.ok(DRAG_THRESHOLD >= 8, 'DRAG_THRESHOLD should be >= 8px to avoid tap wobble');
-  assert.ok(TOUCH_DRAG_OFFSET_Y <= -30, 'TOUCH_DRAG_OFFSET_Y should lift dragged item above finger');
+  assert.ok(
+    TOUCH_DRAG_OFFSET_Y <= -16 && TOUCH_DRAG_OFFSET_Y >= -24,
+    'TOUCH_DRAG_OFFSET_Y should lift dragged item above finger without overshooting adjacent grid cells'
+  );
 
   const pt = { x: 180, y: 400 };
   const touchMoved = computeDragPoint(pt, 'touch', true);

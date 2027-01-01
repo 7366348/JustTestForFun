@@ -288,12 +288,53 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
     });
   }
 
-  // Second pass: count all active links (incoming + outgoing) per item
+  // Second pass: count all active links (incoming + outgoing) and complete bidirectional synergy tags
+  const outgoingCounts = new Map(); // fromId -> { whetstone, hourglass, armor_sword, tower_counter }
+  const extraTagsById = new Map(); // instanceId -> string[]
+  const pushExtraTag = (id, tag) => {
+    if (!extraTagsById.has(id)) extraTagsById.set(id, []);
+    extraTagsById.get(id).push(tag);
+  };
+
   for (const link of links) {
     const fromStats = statsById.get(link.fromId);
     const toStats = statsById.get(link.toId);
     if (fromStats) fromStats.synergyCount += 1;
     if (toStats) toStats.synergyCount += 1;
+
+    if (link.type === 'money_crit' && fromStats && toStats) {
+      pushExtraTag(link.toId, `钱袋 暴击偷+${fromStats.critStealGold}G`);
+    } else if (
+      fromStats &&
+      (link.type === 'whetstone' ||
+        link.type === 'hourglass' ||
+        link.type === 'armor_sword' ||
+        link.type === 'tower_counter')
+    ) {
+      if (!outgoingCounts.has(link.fromId)) {
+        outgoingCounts.set(link.fromId, {
+          whetstone: 0,
+          hourglass: 0,
+          armor_sword: 0,
+          tower_counter: 0,
+        });
+      }
+      outgoingCounts.get(link.fromId)[link.type] += 1;
+    }
+  }
+
+  for (const [fromId, counts] of outgoingCounts.entries()) {
+    if (counts.whetstone > 0) pushExtraTag(fromId, `增幅武器×${counts.whetstone}`);
+    if (counts.hourglass > 0) pushExtraTag(fromId, `加速邻接×${counts.hourglass}`);
+    if (counts.armor_sword > 0) pushExtraTag(fromId, `增幅巨剑×${counts.armor_sword}`);
+    if (counts.tower_counter > 0) pushExtraTag(fromId, `赋予反伤×${counts.tower_counter}`);
+  }
+
+  for (const [instanceId, extraTags] of extraTagsById.entries()) {
+    const stats = statsById.get(instanceId);
+    if (stats) {
+      stats.synergyTags = mergeSynergyTags([...stats.synergyTags, ...extraTags]);
+    }
   }
 
   return { statsById, links };

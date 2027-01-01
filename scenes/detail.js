@@ -83,7 +83,7 @@ export const GRID_X = 60;
 export const GRID_Y = 268;
 export const GRID_PIXEL_SIZE = CELL_SIZE * GRID_SIZE;
 export const DRAG_THRESHOLD = 10;
-export const TOUCH_DRAG_OFFSET_Y = -44;
+export const TOUCH_DRAG_OFFSET_Y = -20;
 
 export const FLOAT_ZONE_BOUNDS = {
   minY: 94,
@@ -387,10 +387,10 @@ export function getSynergyLinkAnchor(fromItem, toItem) {
         y: GRID_Y + c1.row * CELL_SIZE + Math.round(CELL_SIZE * 0.36),
       };
     }
-    // Shared horizontal seam: place just onto top edge of lower cell (+2px) so it clears upper cell's bottom name text
+    // Shared horizontal seam: place directly on exact seam line so it stays clear of lower cell stars
     return {
       x: GRID_X + c1.col * CELL_SIZE + Math.round(CELL_SIZE * 0.5),
-      y: GRID_Y + Math.max(c1.row, c2.row) * CELL_SIZE + 2,
+      y: GRID_Y + Math.max(c1.row, c2.row) * CELL_SIZE,
     };
   }
   const p1 = getItemCenter(fromItem);
@@ -416,8 +416,17 @@ export function buildWaveBannerData(wave, combat) {
 export function getSynergyStarMarkerPos(row, col, occupied) {
   return {
     x: GRID_X + col * CELL_SIZE + (occupied ? CELL_SIZE - 9 : CELL_SIZE / 2),
-    y: GRID_Y + row * CELL_SIZE + (occupied ? Math.round(CELL_SIZE * 0.44) : CELL_SIZE / 2),
-    radius: occupied ? 7.5 : 10,
+    y: GRID_Y + row * CELL_SIZE + (occupied ? CELL_SIZE - 23 : CELL_SIZE / 2),
+    radius: occupied ? 6.8 : 10,
+  };
+}
+
+export function buildSellConfirmSummary(item) {
+  const def = getItemDef(item.itemId);
+  const refund = getItemSellPrice(item.itemId, item.tier);
+  return {
+    line1: `确认出售 ${def.name}${'★'.repeat(item.tier)}？（+${refund}G）`,
+    line2: '3 秒内再次点击右侧「确认卖?」，点其他区域取消',
   };
 }
 
@@ -1150,6 +1159,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         scene: 'detail',
         phase: game.phase,
         wave: game.wave,
+        battleSpeed: game.battleSpeed,
         hp: game.hp,
         maxHp: game.maxHp,
         gold: game.gold,
@@ -1369,13 +1379,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             ) {
               sellConfirmInstanceId = selItem.instanceId;
               sellConfirmTimer = 3.0;
+              toast = null;
               audio?.play('click');
               haptics?.trigger('tap');
-              showToast(
-                `再次点击确认出售 ${def.name}${'★'.repeat(selItem.tier)} (+${refund}G)`,
-                '#fbbf24',
-                2.8
-              );
               return;
             }
             const res = sellBagItem(game, selectedInstanceId);
@@ -2172,16 +2178,32 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           const isPendingConfirm =
             selItem.tier >= 2 && sellConfirmInstanceId === selItem.instanceId && sellConfirmTimer > 0;
 
-          drawObsidianPanel(ctx, 12, 216, 280, 46, 11, {
-            fill: THEME.obsidianPanelDeep,
-            border: 'rgba(56, 189, 248, 0.34)',
-          });
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.fillStyle = '#F8FAFC';
-          drawFittedText(ctx, info.line1, 20, 223, 264, 11.5, 8.5, '800');
-          ctx.fillStyle = st?.synergyCount > 0 ? THEME.goldTier : '#CBD5E1';
-          drawFittedText(ctx, info.line2, 20, 241, 264, 10, 7.5, '600');
+          if (isPendingConfirm) {
+            const confirmInfo = buildSellConfirmSummary(selItem);
+            const warnPulse = 0.7 + 0.3 * Math.sin(time * 9);
+            drawObsidianPanel(ctx, 12, 216, 280, 46, 11, {
+              fill: 'rgba(69, 10, 10, 0.94)',
+              border: `rgba(251, 191, 36, ${0.55 + warnPulse * 0.35})`,
+              lineWidth: 1.5,
+            });
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#FEF08A';
+            drawFittedText(ctx, confirmInfo.line1, 20, 223, 264, 11.5, 8.5, '800');
+            ctx.fillStyle = '#FDBA74';
+            drawFittedText(ctx, confirmInfo.line2, 20, 241, 264, 10, 7.5, '600');
+          } else {
+            drawObsidianPanel(ctx, 12, 216, 280, 46, 11, {
+              fill: THEME.obsidianPanelDeep,
+              border: 'rgba(56, 189, 248, 0.34)',
+            });
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#F8FAFC';
+            drawFittedText(ctx, info.line1, 20, 223, 264, 11.5, 8.5, '800');
+            ctx.fillStyle = st?.synergyCount > 0 ? THEME.goldTier : '#CBD5E1';
+            drawFittedText(ctx, info.line2, 20, 241, 264, 10, 7.5, '600');
+          }
 
           drawButton(
             ctx,
@@ -2191,6 +2213,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
               bg: isPendingConfirm ? '#B45309' : '#7F1D1D',
               bgEnd: isPendingConfirm ? '#7C2D12' : '#450A0A',
               border: isPendingConfirm ? '#FDE047' : 'rgba(248, 113, 113, 0.52)',
+              glow: isPendingConfirm
+                ? `rgba(245, 158, 11, ${0.36 + 0.28 * Math.sin(time * 9)})`
+                : null,
               fontSize: 12,
               radius: 10,
               bevelHeight: 2.5,
@@ -2569,7 +2594,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             ctx.fill();
             ctx.stroke();
             ctx.fillStyle = '#fde047';
-            ctx.font = font(occupied ? 9.5 : 12, '800');
+            ctx.font = font(occupied ? 9 : 12, '800');
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText('★', marker.x, marker.y + 0.5);

@@ -30,7 +30,7 @@ const FEED_WHETSTONE_CRIT_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.critB
 
 export const FEED_COMBO_HITS = [
   { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 92, fy: 462, minY: 446, life: 0.62, angle: -0.58, flip: 1, hitStop: 0.045 },
-  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 214, fy: 476, minY: 460, life: 0.66, angle: 0.62, flip: -1, hitStop: 0.048 },
+  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 214, fy: 476, minY: 460, life: 0.54, angle: 0.62, flip: -1, hitStop: 0.048 },
   { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 96, fy: 550, minY: 534, life: 0.68, angle: -0.35, flip: 1, hitStop: 0.055 },
   { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
@@ -1433,8 +1433,8 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.font = font(f.size, '900');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.strokeStyle = 'rgba(9, 13, 22, 0.96)';
-        ctx.lineWidth = 4.2;
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 5.6;
         ctx.lineJoin = 'round';
         ctx.strokeText(f.text, 0, 0);
         ctx.fillStyle = f.color;
