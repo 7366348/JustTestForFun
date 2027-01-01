@@ -1,8 +1,13 @@
 export class SceneManager {
-  constructor() {
+  constructor(services = {}) {
     this.scenes = new Map();
     this.activeName = null;
     this.activeScene = null;
+    this.services = services;
+  }
+
+  setServices(services = {}) {
+    this.services = { ...this.services, ...services };
   }
 
   register(name, scene) {

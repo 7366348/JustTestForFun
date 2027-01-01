@@ -1,6 +1,7 @@
 import { computeViewportLayout, clientToLogical } from './runtime/viewport.js';
 import { SceneManager } from './runtime/sceneManager.js';
 import { createSoundEngine } from './runtime/audio.js';
+import { createHapticsEngine } from './runtime/haptics.js';
 import { createStorageManager } from './core/storage.js';
 import { createFeedScene } from '../scenes/feed.js';
 import { createDetailScene } from '../scenes/detail.js';
@@ -24,24 +25,30 @@ function applyViewport() {
 
 const storage = createStorageManager();
 const initialProfile = storage.loadProfile();
+const haptics = createHapticsEngine({
+  initialMuted: initialProfile.muted,
+});
 const audio = createSoundEngine({
   initialMuted: initialProfile.muted,
   onMuteChange: (muted) => {
+    haptics.setMuted(muted);
     storage.updateProfile({ muted });
   },
 });
 
-const sceneManager = new SceneManager();
+const sceneManager = new SceneManager({ audio, haptics });
 
 const feedScene = createFeedScene({
   switchScene: (name, params) => sceneManager.switchTo(name, params),
   audio,
+  haptics,
   storage,
 });
 
 const detailScene = createDetailScene({
   switchScene: (name, params) => sceneManager.switchTo(name, params),
   audio,
+  haptics,
   storage,
 });
 
@@ -95,6 +102,10 @@ canvas.addEventListener('pointercancel', (e) => {
   sceneManager.dispatchPointer('cancel', getPointFromEvent(e), e);
 });
 
+canvas.addEventListener('touchstart', () => {
+  audio.unlock();
+}, { passive: true });
+
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   sceneManager.dispatchKeyDown(e);
@@ -106,6 +117,7 @@ function handleVisibilityChange(forceHidden = null) {
   const isHidden = forceHidden !== null ? Boolean(forceHidden) : Boolean(document.hidden);
   paused = isHidden;
   audio.setSuspended(isHidden);
+  haptics.setSuspended(isHidden);
   sceneManager.dispatchVisibilityChange(isHidden);
   if (!isHidden) {
     lastTimestamp = performance.now();
@@ -128,6 +140,11 @@ window.__BACKPACK_GAME__ = {
   setVisibilityHidden: (hidden) => handleVisibilityChange(hidden),
   isMuted: () => audio.isMuted(),
   toggleMute: () => audio.toggleMute(),
+  isAudioUnlocked: () => audio.isUnlocked(),
+  isHapticsSupported: () => haptics.isSupported(),
+  getLastHapticPattern: () => haptics.getLastPattern(),
+  triggerHaptic: (type) => haptics.trigger(type),
+  haptics,
   getProfile: () => storage.loadProfile(),
   clearSave: () => storage.clearRun(),
   getArtCacheStats: () => spriteCache.getStats(),

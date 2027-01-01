@@ -760,52 +760,373 @@ export function drawBar(
   }
 }
 
-// Thick curved crescent sword-qi slash arc (white-hot core + molten-gold/crimson outer sweep)
+// Helper to build a razor-tapered crescent sword-qi polygon (needle-sharp tips, full belly)
+function traceTaperedCrescent(ctx, radius, startA, endA, maxThickness, steps = 22) {
+  const outerPts = [];
+  const innerPts = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const a = startA + (endA - startA) * t;
+    // Smooth sine-bell taper -> 0 at both ends (needle sharp), peak slightly toward leading edge
+    const taper = Math.pow(Math.sin(t * Math.PI), 1.25);
+    const skew = 0.72 + 0.48 * Math.sin(Math.pow(t, 0.78) * Math.PI);
+    const thick = maxThickness * taper * skew;
+    const rOut = radius + thick * 0.22;
+    const rIn = Math.max(4, radius - thick * 0.92);
+    outerPts.push([Math.cos(a) * rOut, Math.sin(a) * rOut]);
+    innerPts.push([Math.cos(a) * rIn, Math.sin(a) * rIn]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(outerPts[0][0], outerPts[0][1]);
+  for (let i = 1; i < outerPts.length; i += 1) {
+    ctx.lineTo(outerPts[i][0], outerPts[i][1]);
+  }
+  for (let i = innerPts.length - 1; i >= 0; i -= 1) {
+    ctx.lineTo(innerPts[i][0], innerPts[i][1]);
+  }
+  ctx.closePath();
+}
+
+// Cinematic tapered crescent sword-qi slash (Additive Glow: outer crimson/gold bloom + mid gold arc + white-hot core)
 export function drawCrescentSlash(ctx, x, y, radius, angle, progress, options = {}) {
   const {
-    outerColor = '#F97316',
+    outerColor = '#EF4444',
     midColor = '#FACC15',
     coreColor = '#FFFFFF',
-    thickness = 16,
+    thickness = 18,
     alpha = 1,
     flip = 1,
+    sweep = 1.95,
   } = options;
   const p = Math.max(0, Math.min(1, progress));
-  const sweepSpan = 1.65 + p * 0.45;
-  const startA = -sweepSpan * 0.55;
-  const endA = sweepSpan * 0.45;
-  const fade = Math.max(0, alpha * (1 - p * 0.72));
+  const easeOut = 1 - Math.pow(1 - p, 2.2);
+  const sweepSpan = sweep * (0.72 + easeOut * 0.42);
+  const leadA = -sweepSpan * 0.52 + easeOut * 0.28;
+  const tailA = leadA + sweepSpan;
+  const fade = Math.max(0, alpha * (1 - p * 0.76));
+  const curRadius = radius * (0.88 + easeOut * 0.18);
+  const curThick = thickness * (1.08 - p * 0.32);
 
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   if (flip < 0) ctx.scale(1, -1);
-  ctx.globalAlpha = fade;
+  ctx.globalCompositeOperation = 'lighter';
 
-  // Outer glowing crimson/gold crescent body
+  // Layer 1: Wide additive outer crimson/molten bloom crescent
+  ctx.globalAlpha = fade * 0.78;
   ctx.shadowColor = outerColor;
-  ctx.shadowBlur = 18;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, startA, endA, false);
-  ctx.arc(0, thickness * 0.35, Math.max(6, radius - thickness), endA, startA, true);
-  ctx.closePath();
-  const outerGrad = ctx.createLinearGradient(-radius, 0, radius, 0);
-  outerGrad.addColorStop(0, 'rgba(239, 68, 68, 0.15)');
-  outerGrad.addColorStop(0.5, outerColor);
-  outerGrad.addColorStop(0.85, midColor);
-  outerGrad.addColorStop(1, 'rgba(255, 255, 255, 0.95)');
+  ctx.shadowBlur = 22;
+  traceTaperedCrescent(ctx, curRadius, leadA, tailA, curThick * 1.42, 22);
+  const outerGrad = ctx.createLinearGradient(
+    Math.cos(leadA) * curRadius,
+    Math.sin(leadA) * curRadius,
+    Math.cos(tailA) * curRadius,
+    Math.sin(tailA) * curRadius
+  );
+  outerGrad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+  outerGrad.addColorStop(0.28, outerColor);
+  outerGrad.addColorStop(0.72, midColor);
+  outerGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = outerGrad;
   ctx.fill();
 
-  // Inner white-hot razor core
+  // Layer 2: Crisp bright golden blade crescent
+  ctx.globalAlpha = fade * 0.94;
   ctx.shadowColor = midColor;
-  ctx.shadowBlur = 10;
+  ctx.shadowBlur = 12;
+  traceTaperedCrescent(ctx, curRadius, leadA + 0.08, tailA - 0.06, curThick * 0.88, 20);
+  const midGrad = ctx.createLinearGradient(
+    Math.cos(leadA) * curRadius,
+    Math.sin(leadA) * curRadius,
+    Math.cos(tailA) * curRadius,
+    Math.sin(tailA) * curRadius
+  );
+  midGrad.addColorStop(0, 'rgba(250, 204, 21, 0.05)');
+  midGrad.addColorStop(0.35, midColor);
+  midGrad.addColorStop(0.75, '#FEF08A');
+  midGrad.addColorStop(1, 'rgba(255, 255, 255, 0.15)');
+  ctx.fillStyle = midGrad;
+  ctx.fill();
+
+  // Layer 3: Pure white-hot inner razor core
+  ctx.globalAlpha = fade;
+  ctx.shadowColor = '#FFFFFF';
+  ctx.shadowBlur = 8;
+  traceTaperedCrescent(ctx, curRadius + curThick * 0.04, leadA + 0.18, tailA - 0.14, curThick * 0.36, 18);
+  ctx.fillStyle = coreColor;
+  ctx.fill();
+
+  // Subtle trailing outer energy filament
+  ctx.globalAlpha = fade * 0.55;
+  ctx.shadowBlur = 6;
+  traceTaperedCrescent(ctx, curRadius * 1.12, leadA + 0.22, tailA - 0.24, Math.max(2.2, curThick * 0.16), 14);
+  ctx.fillStyle = midColor;
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// Multi-pointed radial impact starburst + anime/RPG velocity lines (Additive Glow)
+export function drawImpactStarburst(ctx, x, y, radius, progress, options = {}) {
+  const {
+    outerColor = '#F97316',
+    midColor = '#FEF08A',
+    coreColor = '#FFFFFF',
+    spikes = 10,
+    rotation = 0,
+    alpha = 1,
+    speedLines = 8,
+  } = options;
+  const p = Math.max(0, Math.min(1, progress));
+  const expand = 0.45 + 0.75 * (1 - Math.pow(1 - p, 2.5));
+  const fade = Math.max(0, alpha * (1 - Math.pow(p, 1.45)));
+  const rMain = radius * expand;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation + p * 0.22);
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Radial flash halo
+  ctx.globalAlpha = fade * 0.75;
+  const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, rMain * 0.9);
+  halo.addColorStop(0, coreColor);
+  halo.addColorStop(0.32, midColor);
+  halo.addColorStop(0.7, outerColor);
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(0, 0, radius - 1.5, startA + 0.15, endA, false);
-  ctx.arc(0, thickness * 0.18, Math.max(6, radius - thickness * 0.46), endA, startA + 0.15, true);
+  ctx.arc(0, 0, rMain * 0.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sharp alternating starburst spikes
+  ctx.globalAlpha = fade * 0.95;
+  ctx.shadowColor = outerColor;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  const totalPts = spikes * 2;
+  for (let i = 0; i < totalPts; i += 1) {
+    const a = (Math.PI * 2 * i) / totalPts;
+    const isOuter = i % 2 === 0;
+    const isMajor = i % 4 === 0;
+    const r = isOuter ? rMain * (isMajor ? 1.15 : 0.78) : rMain * 0.16;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = midColor;
+  ctx.fill();
+
+  // Inner white-hot star core
+  ctx.globalAlpha = fade;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  for (let i = 0; i < totalPts; i += 1) {
+    const a = (Math.PI * 2 * i) / totalPts;
+    const r = i % 2 === 0 ? rMain * 0.52 : rMain * 0.09;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
   ctx.closePath();
   ctx.fillStyle = coreColor;
   ctx.fill();
+
+  // Radial anime speed lines shooting outward
+  ctx.globalAlpha = fade * 0.85;
+  ctx.strokeStyle = coreColor;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < speedLines; i += 1) {
+    const a = (Math.PI * 2 * i) / speedLines + 0.31;
+    const innerR = rMain * (0.48 + (i % 3) * 0.12);
+    const outerR = rMain * (1.12 + (i % 2) * 0.28);
+    ctx.lineWidth = i % 2 === 0 ? 2.2 : 1.3;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * innerR, Math.sin(a) * innerR);
+    ctx.lineTo(Math.cos(a) * outerR, Math.sin(a) * outerR);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// Rotating dark-gold / ice-cyan geometric rune aura ring with outer engraved dashes & orbiting motes
+export function drawRuneAuraRing(ctx, cx, cy, radius, time = 0, options = {}) {
+  const {
+    primary = '#F4C860',
+    secondary = '#FEF08A',
+    glowColor = 'rgba(244, 200, 96, 0.55)',
+    alpha = 0.85,
+    speed = 1.0,
+    tiltY = 1.0,
+    motes = 4,
+  } = options;
+  const pulse = 0.84 + 0.16 * Math.sin(time * 4.6);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (tiltY !== 1) ctx.scale(1, tiltY);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha * pulse;
+
+  // Soft ambient aura halo
+  const halo = ctx.createRadialGradient(0, 0, radius * 0.35, 0, 0, radius * 1.18);
+  halo.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  halo.addColorStop(0.7, glowColor);
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer rotating dashed rune engraving ring
+  ctx.save();
+  ctx.rotate(time * 0.85 * speed);
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([7, 5, 2, 5]);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Orbiting glowing light motes
+  ctx.fillStyle = secondary;
+  ctx.shadowColor = primary;
+  ctx.shadowBlur = 8;
+  for (let i = 0; i < motes; i += 1) {
+    const a = (Math.PI * 2 * i) / motes;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * radius, Math.sin(a) * radius, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Counter-rotating inner geometric rune diamond/octagon
+  ctx.save();
+  ctx.rotate(-time * 0.65 * speed);
+  ctx.strokeStyle = secondary;
+  ctx.globalAlpha = alpha * 0.55;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  const sides = 6;
+  for (let i = 0; i <= sides; i += 1) {
+    const a = (Math.PI * 2 * i) / sides;
+    const px = Math.cos(a) * radius * 0.78;
+    const py = Math.sin(a) * radius * 0.78;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// Ice-cyan hexagonal energy shield wave for Detail combat block & shield triggers
+export function drawHexShieldWave(ctx, cx, cy, radius, progress, options = {}) {
+  const {
+    primary = '#38BDF8',
+    core = '#E0F2FE',
+    alpha = 1,
+  } = options;
+  const p = Math.max(0, Math.min(1, progress));
+  const expand = 0.72 + 0.48 * (1 - Math.pow(1 - p, 2));
+  const fade = Math.max(0, alpha * (1 - p * 0.88));
+  const r = radius * expand;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Curved frontal energy shield dome
+  ctx.globalAlpha = fade * 0.85;
+  ctx.shadowColor = primary;
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = core;
+  ctx.lineWidth = 3.2 * (1 - p * 0.45);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, -Math.PI * 0.46, Math.PI * 0.46, false);
+  ctx.stroke();
+
+  // Translucent cyan fill glow
+  const shieldGrad = ctx.createRadialGradient(r * 0.35, 0, 2, 0, 0, r);
+  shieldGrad.addColorStop(0, `rgba(224, 242, 254, ${0.42 * fade})`);
+  shieldGrad.addColorStop(0.6, `rgba(56, 189, 248, ${0.24 * fade})`);
+  shieldGrad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+  ctx.fillStyle = shieldGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, -Math.PI * 0.5, Math.PI * 0.5, false);
+  ctx.closePath();
+  ctx.fill();
+
+  // Honeycomb hexagon lattice facets along the barrier
+  ctx.globalAlpha = fade * 0.8;
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 1.2;
+  const hexR = Math.max(5, r * 0.24);
+  const centers = [
+    [r * 0.55, 0],
+    [r * 0.42, -hexR * 1.45],
+    [r * 0.42, hexR * 1.45],
+  ];
+  for (const [hx, hy] of centers) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const a = (Math.PI / 3) * i + Math.PI / 6;
+      const px = hx + Math.cos(a) * hexR;
+      const py = hy + Math.sin(a) * hexR;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// Cinematic peripheral vignette focus + glowing gold-crimson/crimson edge impact frame
+export function drawScreenEdgeFlash(ctx, w, h, intensity, options = {}) {
+  const {
+    edgeColor = 'rgba(220, 38, 38, 1)',
+    midColor = 'rgba(249, 115, 22, 1)',
+    vignetteDark = 0.42,
+    borderWidth = 14,
+  } = options;
+  const f = Math.max(0, Math.min(1, intensity));
+  if (f <= 0.005) return;
+
+  ctx.save();
+  // 1. Momentary peripheral dark vignette focus to pull eyes to the impact center
+  if (vignetteDark > 0) {
+    const darkVig = ctx.createRadialGradient(w / 2, h * 0.52, w * 0.2, w / 2, h * 0.52, h * 0.66);
+    darkVig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    darkVig.addColorStop(0.68, `rgba(4, 6, 12, ${vignetteDark * f * 0.55})`);
+    darkVig.addColorStop(1, `rgba(4, 6, 12, ${vignetteDark * f})`);
+    ctx.fillStyle = darkVig;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // 2. Additive gold-crimson impact halo around all four screen edges
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = f * 0.72;
+  const edgeVig = ctx.createRadialGradient(w / 2, h * 0.5, w * 0.28, w / 2, h * 0.5, h * 0.62);
+  edgeVig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  edgeVig.addColorStop(0.72, midColor.replace(/[\d.]+\)$/, `${0.26 * f})`));
+  edgeVig.addColorStop(1, edgeColor.replace(/[\d.]+\)$/, `${0.82 * f})`));
+  ctx.fillStyle = edgeVig;
+  ctx.fillRect(0, 0, w, h);
+
+  // Crisp glowing screen-frame rim flash
+  ctx.globalAlpha = f * 0.65;
+  ctx.strokeStyle = midColor;
+  ctx.lineWidth = borderWidth * f;
+  ctx.strokeRect(0, 0, w, h);
   ctx.restore();
 }
 

@@ -5,8 +5,11 @@ import {
   drawButton,
   drawCrescentSlash,
   drawFittedText,
+  drawImpactStarburst,
   drawObsidianBackground,
   drawObsidianPanel,
+  drawRuneAuraRing,
+  drawScreenEdgeFlash,
   drawStitchedLeatherCell,
   drawVectorCrown,
   drawVectorRefresh,
@@ -21,10 +24,10 @@ import { drawEnemyAvatar, drawPlacedItemTile } from '../src/ui/itemRenderer.js';
 import { LOGICAL_WIDTH, LOGICAL_HEIGHT } from '../src/runtime/viewport.js';
 
 export const FEED_COMBO_HITS = [
-  { t: 0.06, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 92, fy: 468, angle: -0.58, flip: 1, hitStop: 0.045 },
-  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 242, fy: 482, angle: 0.62, flip: -1, hitStop: 0.048 },
-  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 96, fy: 518, angle: -0.35, flip: 1, hitStop: 0.055 },
-  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 462, angle: 0.22, flip: -1, hitStop: 0.065, finisher: true },
+  { t: 0.06, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 94, fy: 478, angle: -0.58, flip: 1, hitStop: 0.045 },
+  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 238, fy: 492, angle: 0.62, flip: -1, hitStop: 0.048 },
+  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 98, fy: 528, angle: -0.35, flip: 1, hitStop: 0.055 },
+  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 494, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
 
 export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
@@ -117,45 +120,104 @@ function easeOutBack(t) {
 
 function drawEnergyBeam(ctx, x1, y1, x2, y2, time) {
   ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   const pulse = 0.78 + 0.22 * Math.sin(time * 18);
-  // Outer molten-gold glow beam
-  ctx.strokeStyle = `rgba(251, 146, 60, ${0.55 * pulse})`;
-  ctx.lineWidth = 9;
+  // Outer molten-gold additive glow beam
+  ctx.strokeStyle = `rgba(251, 146, 60, ${0.62 * pulse})`;
+  ctx.lineWidth = 10;
   ctx.lineCap = 'round';
   ctx.shadowColor = '#F59E0B';
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = 18;
   ctx.beginPath();
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
 
   // Mid bright gold stream
-  ctx.strokeStyle = `rgba(254, 240, 138, ${0.9 * pulse})`;
-  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = `rgba(254, 240, 138, ${0.92 * pulse})`;
+  ctx.lineWidth = 3.6;
   ctx.beginPath();
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
 
-  // Inner electric lightning arc
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 1.5;
-  ctx.shadowBlur = 6;
-  ctx.beginPath();
-  const segs = 5;
-  for (let i = 0; i <= segs; i += 1) {
-    const t = i / segs;
-    const bx = x1 + (x2 - x1) * t;
-    const by = y1 + (y2 - y1) * t;
-    const jitter = i === 0 || i === segs ? 0 : Math.sin(time * 32 + i * 2.4) * 5.5;
-    if (i === 0) ctx.moveTo(bx, by);
-    else ctx.lineTo(bx, by + jitter);
+  // Dual jumping electric lightning arcs
+  for (let strand = 0; strand < 2; strand += 1) {
+    ctx.strokeStyle = strand === 0 ? '#FFFFFF' : 'rgba(254, 240, 138, 0.85)';
+    ctx.lineWidth = strand === 0 ? 1.6 : 1.1;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    const segs = 6;
+    for (let i = 0; i <= segs; i += 1) {
+      const t = i / segs;
+      const bx = x1 + (x2 - x1) * t;
+      const by = y1 + (y2 - y1) * t;
+      const jitter =
+        i === 0 || i === segs
+          ? 0
+          : Math.sin(time * (34 + strand * 11) + i * 2.5 + strand * 1.9) * (6.2 - strand * 1.5);
+      if (i === 0) ctx.moveTo(bx, by);
+      else ctx.lineTo(bx, by + jitter);
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
   ctx.restore();
 }
 
-export function createFeedScene({ switchScene, audio = null }) {
+function drawLavaFissures(ctx, cx, floorY, width, time, alpha = 1) {
+  if (alpha <= 0.01) return;
+  const pulse = 0.72 + 0.28 * Math.sin(time * 3.6);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha * pulse;
+
+  // Under-floor magma heat glow
+  const glow = ctx.createRadialGradient(cx, floorY, 8, cx, floorY, width * 0.56);
+  glow.addColorStop(0, 'rgba(239, 68, 68, 0.42)');
+  glow.addColorStop(0.5, 'rgba(180, 83, 9, 0.2)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(cx, floorY, width * 0.52, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing jagged lava cracks radiating from under the Boss
+  const cracks = [
+    [[-92, 12], [-56, 2], [-22, 7], [0, 0]],
+    [[96, 10], [60, 1], [24, 6], [0, 0]],
+    [[-74, -14], [-38, -6], [-12, -2], [0, 0]],
+    [[78, -12], [42, -5], [14, -2], [0, 0]],
+    [[-18, 18], [-6, 8], [0, 0]],
+    [[26, 17], [10, 7], [0, 0]],
+  ];
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Outer crimson crack bloom
+  ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
+  ctx.shadowColor = '#EF4444';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  for (const seg of cracks) {
+    ctx.moveTo(cx + seg[0][0], floorY + seg[0][1]);
+    for (let i = 1; i < seg.length; i += 1) {
+      ctx.lineTo(cx + seg[i][0], floorY + seg[i][1]);
+    }
+  }
+  ctx.stroke();
+
+  // Inner molten-amber hot core vein
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+  ctx.shadowColor = '#F97316';
+  ctx.shadowBlur = 5;
+  ctx.lineWidth = 1.15;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+export function createFeedScene({ switchScene, audio = null, haptics = null }) {
   const state = {
     phase: 'idle', // 'idle' | 'flying' | 'synergy' | 'combat' | 'shatter' | 'victory'
     time: 0,
@@ -173,6 +235,7 @@ export function createFeedScene({ switchScene, audio = null }) {
     shakeMag: 0,
     gridShakeTimer: 0,
     slashes: [],
+    starbursts: [],
     floats: [],
     particles: [],
     rings: [],
@@ -183,6 +246,7 @@ export function createFeedScene({ switchScene, audio = null }) {
     swordFlash: [0, 0],
     swordScale: [1, 1],
     whetstonePlaced: false,
+    awakenTimer: 0,
     buttons: {},
   };
 
@@ -202,6 +266,7 @@ export function createFeedScene({ switchScene, audio = null }) {
     state.shakeMag = 0;
     state.gridShakeTimer = 0;
     state.slashes = [];
+    state.starbursts = [];
     state.floats = [];
     state.particles = [];
     state.rings = [];
@@ -212,6 +277,7 @@ export function createFeedScene({ switchScene, audio = null }) {
     state.swordFlash = [0, 0];
     state.swordScale = [1, 1];
     state.whetstonePlaced = false;
+    state.awakenTimer = 0;
   }
 
   function spawnRing(x, y, color, maxRadius = 64, lineWidth = 3.2) {
@@ -249,6 +315,7 @@ export function createFeedScene({ switchScene, audio = null }) {
     state.phase = 'flying';
     state.phaseTimer = 0;
     audio?.play('place');
+    haptics?.trigger('place');
   }
 
   function enterSynergyPhase() {
@@ -258,17 +325,26 @@ export function createFeedScene({ switchScene, audio = null }) {
     state.phase = 'synergy';
     state.phaseTimer = 0;
     state.whetstonePlaced = true;
+    state.awakenTimer = 1.8;
     state.gridShakeTimer = 0.22;
     state.swordFlash = [1, 1];
-    state.swordScale = [1.18, 1.18];
+    state.swordScale = [1.2, 1.2];
     audio?.play('synergy_burst');
-    spawnBurst(cx, cy, ['#FFFBEB', '#FDE047', '#F97316'], 30, 1.05, 'spark');
-    spawnRing(cx, cy, '#FEF08A', 92, 4);
-    spawnRing(cx, cy, '#F97316', 64, 2.5);
-    state.floats.push(
-      { x: layout.leftSword.x + layout.cellSize / 2, y: layout.leftSword.y - 6, text: '+35%伤 +15%暴', color: '#FEF08A', size: 12, life: 0.9, maxLife: 0.9, scale: 1.2 },
-      { x: layout.rightSword.x + layout.cellSize / 2, y: layout.rightSword.y - 6, text: '+35%伤 +15%暴', color: '#FEF08A', size: 12, life: 0.9, maxLife: 0.9, scale: 1.2 }
-    );
+    haptics?.trigger('synergy_burst');
+    spawnBurst(cx, cy, ['#FFFBEB', '#FDE047', '#F97316'], 34, 1.1, 'spark');
+    spawnRing(cx, cy, '#FEF08A', 96, 4);
+    spawnRing(cx, cy, '#F97316', 68, 2.5);
+    state.starbursts.push({
+      x: cx,
+      y: cy,
+      radius: 54,
+      spikes: 10,
+      speedLines: 8,
+      outerColor: '#F59E0B',
+      midColor: '#FEF08A',
+      life: 0.36,
+      maxLife: 0.36,
+    });
   }
 
   return {
@@ -318,10 +394,11 @@ export function createFeedScene({ switchScene, audio = null }) {
       if (Math.abs(state.bossKnockY) < 0.2) state.bossKnockY = 0;
 
       if (state.bossHitFlash > 0) state.bossHitFlash = Math.max(0, state.bossHitFlash - dt);
-      if (state.vignetteFlash > 0) state.vignetteFlash = Math.max(0, state.vignetteFlash - dt * 2.2);
+      if (state.vignetteFlash > 0) state.vignetteFlash = Math.max(0, state.vignetteFlash - dt * 2.1);
       if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
       if (state.gridShakeTimer > 0) state.gridShakeTimer = Math.max(0, state.gridShakeTimer - dt);
       if (state.comboPop > 0) state.comboPop = Math.max(0, state.comboPop - dt * 4.5);
+      if (state.awakenTimer > 0) state.awakenTimer = Math.max(0, state.awakenTimer - dt);
 
       state.swordFlash[0] = Math.max(0, state.swordFlash[0] - dt * 2.8);
       state.swordFlash[1] = Math.max(0, state.swordFlash[1] - dt * 2.8);
@@ -352,7 +429,8 @@ export function createFeedScene({ switchScene, audio = null }) {
       for (let i = state.floats.length - 1; i >= 0; i -= 1) {
         const f = state.floats[i];
         f.life -= dt;
-        f.y -= 28 * dt;
+        const minY = f.minY ?? 452;
+        f.y = Math.max(minY, f.y - 24 * dt);
         if (f.scale > 1) {
           f.scale = Math.max(1, f.scale - dt * 2.6);
         }
@@ -362,6 +440,11 @@ export function createFeedScene({ switchScene, audio = null }) {
       for (let i = state.slashes.length - 1; i >= 0; i -= 1) {
         state.slashes[i].life -= dt;
         if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+      }
+
+      for (let i = state.starbursts.length - 1; i >= 0; i -= 1) {
+        state.starbursts[i].life -= dt;
+        if (state.starbursts[i].life <= 0) state.starbursts.splice(i, 1);
       }
 
       const layout = getFeedLayout();
@@ -437,49 +520,92 @@ export function createFeedScene({ switchScene, audio = null }) {
           }
 
           audio?.play('heavy_slash', { combo: hit.combo });
+          haptics?.trigger(hit.finisher ? 'boss_finisher' : 'heavy_slash');
 
-          // Thick curved crescent sword-qi slash(es)
+          // Tapered razor crescent sword-qi slash + subtle afterimage trail
           state.slashes.push({
-            x: bx + (hit.sword === 0 ? -8 : 8),
+            x: bx + (hit.sword === 0 ? -10 : 10),
             y: by - 4,
-            radius: hit.finisher ? 78 : 56 + hit.combo * 5,
+            radius: hit.finisher ? 86 : 60 + hit.combo * 5,
             angle: hit.angle,
             flip: hit.flip,
             thickness: hit.finisher ? 22 : 14 + hit.combo * 1.8,
             outerColor: hit.finisher ? '#EF4444' : '#F97316',
             midColor: '#FACC15',
-            life: hit.finisher ? 0.36 : 0.28,
-            maxLife: hit.finisher ? 0.36 : 0.28,
+            sweep: hit.finisher ? 2.25 : 1.9,
+            life: hit.finisher ? 0.42 : 0.3,
+            maxLife: hit.finisher ? 0.42 : 0.3,
           });
+          // Secondary afterimage crescent echo
+          state.slashes.push({
+            x: bx + (hit.sword === 0 ? -4 : 4),
+            y: by - 2,
+            radius: hit.finisher ? 72 : 48 + hit.combo * 4,
+            angle: hit.angle + (hit.flip > 0 ? -0.18 : 0.18),
+            flip: hit.flip,
+            thickness: hit.finisher ? 13 : 9,
+            outerColor: '#DC2626',
+            midColor: '#FDBA74',
+            sweep: 1.7,
+            life: hit.finisher ? 0.34 : 0.24,
+            maxLife: hit.finisher ? 0.34 : 0.24,
+          });
+
           if (hit.finisher) {
-            // Crossed twin finisher crescent!
+            // Dual-crossed razor crescent cleaves + giant impact starburst + cinematic edge focus!
+            state.vignetteFlash = 0.85;
             state.slashes.push({
               x: bx,
               y: by - 2,
-              radius: 82,
-              angle: -0.78,
+              radius: 90,
+              angle: -0.92,
               flip: 1,
-              thickness: 20,
+              thickness: 22,
               outerColor: '#DC2626',
               midColor: '#FEF08A',
-              life: 0.38,
-              maxLife: 0.38,
+              sweep: 2.3,
+              life: 0.44,
+              maxLife: 0.44,
+            });
+            state.starbursts.push({
+              x: bx,
+              y: by - 4,
+              radius: 108,
+              spikes: 14,
+              speedLines: 14,
+              outerColor: '#EF4444',
+              midColor: '#FEF08A',
+              life: 0.42,
+              maxLife: 0.42,
+            });
+          } else {
+            state.starbursts.push({
+              x: bx + (hit.sword === 0 ? -12 : 12),
+              y: by - 6,
+              radius: 44 + hit.combo * 8,
+              spikes: 8,
+              speedLines: 8,
+              outerColor: '#F97316',
+              midColor: '#FEF08A',
+              life: 0.26,
+              maxLife: 0.26,
             });
           }
 
-          spawnRing(bx, by, hit.finisher ? '#FEF08A' : '#FACC15', hit.finisher ? 112 : 68, hit.finisher ? 4.5 : 3);
-          spawnBurst(bx, by, ['#FFFFFF', '#FEF08A', '#F97316'], hit.finisher ? 28 : 16, hit.finisher ? 1.35 : 1.0, 'spark');
-          spawnBurst(bx, by, ['#DC2626', '#7F1D1D', '#F59E0B'], hit.finisher ? 18 : 8, 1.05, 'shard');
+          spawnRing(bx, by, hit.finisher ? '#FEF08A' : '#FACC15', hit.finisher ? 118 : 72, hit.finisher ? 4.5 : 3);
+          spawnBurst(bx, by, ['#FFFFFF', '#FEF08A', '#F97316'], hit.finisher ? 34 : 18, hit.finisher ? 1.4 : 1.05, 'spark');
+          spawnBurst(bx, by, ['#DC2626', '#7F1D1D', '#F59E0B'], hit.finisher ? 22 : 10, 1.1, 'shard');
 
           state.floats.push({
             x: hit.fx,
             y: hit.fy,
+            minY: hit.finisher ? 458 : 450,
             text: hit.label,
             color: hit.finisher ? '#FEF08A' : hit.combo >= 3 ? '#FDBA74' : '#FACC15',
-            size: hit.finisher ? 22 : 15 + hit.combo,
+            size: hit.finisher ? 21 : 15 + hit.combo,
             life: hit.finisher ? 1.05 : 0.8,
             maxLife: hit.finisher ? 1.05 : 0.8,
-            scale: hit.finisher ? 1.55 : 1.35,
+            scale: hit.finisher ? 1.45 : 1.32,
           });
         }
 
@@ -487,14 +613,26 @@ export function createFeedScene({ switchScene, audio = null }) {
           state.phase = 'shatter';
           state.phaseTimer = 0;
           state.dissolveProgress = 0;
-          state.shakeTimer = 0.32;
-          state.shakeMag = 13;
-          state.vignetteFlash = 0.42;
+          state.shakeTimer = 0.34;
+          state.shakeMag = 14;
+          state.vignetteFlash = 0.72;
           audio?.play('boss_shatter');
-          spawnRing(bx, by, '#EF4444', 124, 4.5);
-          spawnRing(bx, by, '#FEF08A', 92, 3.2);
-          spawnBurst(bx, by, ['#FEF08A', '#F97316', '#EF4444', '#FFFFFF'], 44, 1.45, 'spark');
-          spawnBurst(bx, by, ['#991B1B', '#450A0A', '#E5B85B'], 24, 1.25, 'shard');
+          haptics?.trigger('boss_shatter');
+          state.starbursts.push({
+            x: bx,
+            y: by - 4,
+            radius: 118,
+            spikes: 14,
+            speedLines: 14,
+            outerColor: '#DC2626',
+            midColor: '#FEF08A',
+            life: 0.44,
+            maxLife: 0.44,
+          });
+          spawnRing(bx, by, '#EF4444', 128, 4.5);
+          spawnRing(bx, by, '#FEF08A', 96, 3.2);
+          spawnBurst(bx, by, ['#FEF08A', '#F97316', '#EF4444', '#FFFFFF'], 48, 1.5, 'spark');
+          spawnBurst(bx, by, ['#991B1B', '#450A0A', '#E5B85B'], 28, 1.3, 'shard');
         }
       } else if (state.phase === 'shatter') {
         const dur = 0.46;
@@ -504,8 +642,9 @@ export function createFeedScene({ switchScene, audio = null }) {
           state.phaseTimer = 0;
           state.dissolveProgress = 1;
           audio?.play('victory');
-          spawnRing(layout.bossCenter.x, layout.bossCenter.y, '#4EDEA3', 105, 3.5);
-          spawnBurst(layout.bossCenter.x, layout.bossCenter.y, ['#FEF08A', '#4EDEA3', '#F4C860'], 28, 1.1, 'spark');
+          haptics?.trigger('victory');
+          spawnRing(layout.bossCenter.x, layout.bossCenter.y, '#4EDEA3', 108, 3.5);
+          spawnBurst(layout.bossCenter.x, layout.bossCenter.y, ['#FEF08A', '#4EDEA3', '#F4C860'], 30, 1.15, 'spark');
         }
       }
     },
@@ -514,6 +653,7 @@ export function createFeedScene({ switchScene, audio = null }) {
       if (pointInRect(point.x, point.y, state.buttons.muteHit)) {
         audio?.toggleMute();
         audio?.play('click');
+        haptics?.trigger('tap');
         return;
       }
       if (state.phase === 'idle') {
@@ -529,11 +669,13 @@ export function createFeedScene({ switchScene, audio = null }) {
       if (state.phase === 'victory') {
         if (pointInRect(point.x, point.y, state.buttons.detailBtn)) {
           audio?.play('click');
+          haptics?.trigger('tap');
           switchScene('detail', { fromFeed: true });
           return;
         }
         if (pointInRect(point.x, point.y, state.buttons.resetBtn)) {
           audio?.play('click');
+          haptics?.trigger('tap');
           reset();
         }
       }
@@ -716,17 +858,68 @@ export function createFeedScene({ switchScene, audio = null }) {
         { opacity: 0.94, time: state.time }
       );
 
-      // Dual-layer golden electric resonance beams once Whetstone locks in
+      // Dual-layer golden electric resonance beams + rotating awakening rune rings once Whetstone locks in
       if (state.whetstonePlaced) {
         const scx = layout.centerSlot.x + layout.cellSize / 2;
         const scy = layout.centerSlot.y + layout.cellSize / 2;
-        drawEnergyBeam(ctx, scx, scy, layout.leftSword.x + layout.cellSize / 2, scy, state.time);
-        drawEnergyBeam(ctx, scx, scy, layout.rightSword.x + layout.cellSize / 2, scy, state.time);
+        const lcx = layout.leftSword.x + layout.cellSize / 2;
+        const rcx = layout.rightSword.x + layout.cellSize / 2;
+
+        // Rotating golden rune aura rings around both awakened swords & central whetstone
+        drawRuneAuraRing(ctx, lcx, scy, 33, state.time, {
+          primary: '#F4C860',
+          secondary: '#FEF08A',
+          glowColor: 'rgba(244, 200, 96, 0.35)',
+          alpha: 0.78,
+          speed: 1.15,
+          motes: 4,
+        });
+        drawRuneAuraRing(ctx, rcx, scy, 33, state.time, {
+          primary: '#F4C860',
+          secondary: '#FEF08A',
+          glowColor: 'rgba(244, 200, 96, 0.35)',
+          alpha: 0.78,
+          speed: -1.15,
+          motes: 4,
+        });
+        drawRuneAuraRing(ctx, scx, scy, 35, state.time, {
+          primary: '#F97316',
+          secondary: '#FFFBEB',
+          glowColor: 'rgba(249, 115, 22, 0.42)',
+          alpha: 0.86,
+          speed: 1.4,
+          motes: 6,
+        });
+
+        drawEnergyBeam(ctx, scx, scy, lcx, scy, state.time);
+        drawEnergyBeam(ctx, scx, scy, rcx, scy, state.time);
         drawPlacedItemTile(ctx, layout.centerSlot, 'whetstone', 3, {
           buffed: true,
           synergyCount: 2,
           time: state.time,
         });
+
+        // Sleek zero-overlap buff micro-capsules anchored cleanly below each awakened sword (inside empty row 2, never touching Hourglass/Money Pouch!)
+        const pillY = layout.leftSword.y + layout.cellSize + 8;
+        const pillW = 76;
+        const pillH = 20;
+        for (const pxCenter of [lcx + 6, rcx - 6]) {
+          fillRoundRect(
+            ctx,
+            pxCenter - pillW / 2,
+            pillY,
+            pillW,
+            pillH,
+            10,
+            'rgba(42, 22, 10, 0.92)',
+            'rgba(250, 204, 21, 0.78)',
+            1.1
+          );
+          ctx.fillStyle = '#FEF08A';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          drawFittedText(ctx, '+35%伤/+15%暴', pxCenter, pillY + pillH / 2 + 0.5, pillW - 8, 9.5, 8, '800');
+        }
       }
       ctx.restore();
 
@@ -927,8 +1120,18 @@ export function createFeedScene({ switchScene, audio = null }) {
       ctx.fillRect(bc.x, bc.y, bc.w, bc.h);
       ctx.restore();
 
-      // Continuous rising molten sparks in Boss arena
-      drawAmbientEmbers(ctx, bc.x, bc.y, bc.w, bc.h, state.time * 1.25, 16);
+      // Continuous rising molten sparks & abyssal lava floor fissures in Boss arena
+      if (state.phase !== 'victory') {
+        drawLavaFissures(
+          ctx,
+          layout.bossCenter.x,
+          layout.bossCenter.y + 42,
+          bc.w - 36,
+          state.time,
+          Math.max(0, 1 - state.dissolveProgress * 1.1)
+        );
+      }
+      drawAmbientEmbers(ctx, bc.x, bc.y, bc.w, bc.h, state.time * 1.35, 22);
 
       // Top Header inside Boss Stage: Boss Tag + Name (Left) & Elastic COMBO Counter (Right)
       fillRoundRect(ctx, bc.x + 10, bc.y + 10, 90, 18, 9, 'rgba(153, 27, 27, 0.52)', 'rgba(248, 113, 113, 0.45)', 1);
@@ -1112,7 +1315,7 @@ export function createFeedScene({ switchScene, audio = null }) {
         ctx.restore();
       }
 
-      // Thick Curved Crescent Sword-Qi Slash VFX
+      // Tapered Razor Crescent Sword-Qi Slash VFX (Additive Glow)
       for (const slash of state.slashes) {
         const progress = 1 - Math.max(0, slash.life / slash.maxLife);
         drawCrescentSlash(ctx, slash.x, slash.y, slash.radius, slash.angle, progress, {
@@ -1120,7 +1323,20 @@ export function createFeedScene({ switchScene, audio = null }) {
           midColor: slash.midColor,
           thickness: slash.thickness,
           flip: slash.flip,
-          alpha: Math.min(1, (slash.life / slash.maxLife) * 1.4),
+          sweep: slash.sweep || 1.95,
+          alpha: Math.min(1, (slash.life / slash.maxLife) * 1.45),
+        });
+      }
+
+      // Multi-pointed Radial Impact Starbursts & Speed Lines (Additive Glow)
+      for (const sb of state.starbursts) {
+        const progress = 1 - Math.max(0, sb.life / sb.maxLife);
+        drawImpactStarburst(ctx, sb.x, sb.y, sb.radius, progress, {
+          outerColor: sb.outerColor,
+          midColor: sb.midColor,
+          spikes: sb.spikes || 10,
+          speedLines: sb.speedLines || 8,
+          alpha: Math.min(1, (sb.life / sb.maxLife) * 1.35),
         });
       }
 
@@ -1245,17 +1461,14 @@ export function createFeedScene({ switchScene, audio = null }) {
         );
       }
 
-      // Gold-Crimson Edge Vignette Screen Flash on heavy crit strikes
+      // Cinematic Vignette Focus + Gold-Crimson Edge Impact Flash
       if (state.vignetteFlash > 0) {
-        ctx.save();
-        const vf = Math.min(0.45, state.vignetteFlash);
-        const vig = ctx.createRadialGradient(w / 2, h * 0.52, w * 0.22, w / 2, h * 0.52, h * 0.62);
-        vig.addColorStop(0, 'rgba(250, 204, 21, 0)');
-        vig.addColorStop(0.7, `rgba(249, 115, 22, ${vf * 0.32})`);
-        vig.addColorStop(1, `rgba(220, 38, 38, ${vf * 0.78})`);
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, w, h);
-        ctx.restore();
+        drawScreenEdgeFlash(ctx, w, h, Math.min(1, state.vignetteFlash), {
+          edgeColor: 'rgba(220, 38, 38, 1)',
+          midColor: 'rgba(250, 204, 21, 1)',
+          vignetteDark: 0.48,
+          borderWidth: 16,
+        });
       }
 
       // Pure in-game mechanism footer caption inside safe zone (clears Douyin bottom & right bars)

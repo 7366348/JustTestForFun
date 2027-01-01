@@ -32,9 +32,13 @@ import {
   drawBar,
   drawBronzeFrame,
   drawButton,
+  drawCrescentSlash,
   drawFittedText,
+  drawHexShieldWave,
+  drawImpactStarburst,
   drawObsidianBackground,
   drawObsidianPanel,
+  drawScreenEdgeFlash,
   drawShapeMiniGrid,
   drawStitchedLeatherCell,
   drawVectorBackArrow,
@@ -52,6 +56,7 @@ import {
   fillRoundRect,
   font,
   pointInRect,
+  roundRectPath,
 } from '../src/ui/canvasUtils.js';
 import { THEME } from '../src/ui/artAssets.js';
 import {
@@ -283,7 +288,7 @@ function buildBagInspectorSummary(item, stats) {
   };
 }
 
-export function createDetailScene({ switchScene, audio = null, storage = null }) {
+export function createDetailScene({ switchScene, audio = null, haptics = null, storage = null }) {
   let game = createGameState();
   let time = 0;
   let selectedInstanceId = null;
@@ -292,12 +297,16 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
   let snapBack = null; // { itemId, tier, rotated, fromX, fromY, toX, toY, timer, maxTimer }
   let floats = [];
   let slashes = [];
+  let starbursts = [];
+  let shieldWaves = [];
+  let projectiles = [];
   let particles = [];
   let rings = [];
   let linkPulseByItem = new Map();
+  let tileBounceByItem = new Map();
   let shakeTimer = 0;
   let shakeMag = 0;
-  let screenFlash = { alpha: 0, color: '#facc15' };
+  let screenFlash = { alpha: 0, color: '#facc15', isCrit: false };
   let waveBanner = null; // { title, subtitle, color, timer, maxTimer }
   let toast = null; // { text, color, timer }
   let resetConfirmTimer = 0;
@@ -313,29 +322,64 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
     shakeMag = Math.max(shakeMag, magnitude);
   }
 
-  function triggerFlash(color, alpha = 0.14) {
-    screenFlash = { color, alpha: Math.max(screenFlash.alpha, alpha) };
+  function triggerFlash(color, alpha = 0.14, isCrit = false) {
+    screenFlash = { color, alpha: Math.max(screenFlash.alpha, alpha), isCrit };
   }
 
   function spawnRing(x, y, color, maxRadius = 46) {
     rings.push({ x, y, color, radius: 8, maxRadius, life: 0.34, maxLife: 0.34 });
   }
 
-  function spawnBurst(x, y, color, count = 12, speedScale = 1) {
+  function spawnBurst(x, y, color, count = 12, speedScale = 1, kind = 'spark') {
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-      const speed = (55 + Math.random() * 110) * speedScale;
+      const speed = (kind === 'mist' ? 22 + Math.random() * 44 : 55 + Math.random() * 110) * speedScale;
       particles.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        life: 0.32 + Math.random() * 0.25,
-        maxLife: 0.57,
+        vy: Math.sin(angle) * speed - (kind === 'mist' ? 22 : 0),
+        life: (kind === 'mist' ? 0.52 : 0.32) + Math.random() * 0.25,
+        maxLife: kind === 'mist' ? 0.77 : 0.57,
         color,
-        size: 2 + Math.random() * 2.5,
+        size: kind === 'mist' ? 4 + Math.random() * 3.5 : 2 + Math.random() * 2.5,
+        kind,
       });
     }
+  }
+
+  function spawnProjectile(sourceItemId, targetPos, color = '#FACC15', isCrit = false) {
+    if (!sourceItemId) return;
+    const item = game.grid.items.find((it) => it.instanceId === sourceItemId);
+    if (!item) return;
+    const start = getItemCenter(item);
+    projectiles.push({
+      x1: start.x,
+      y1: start.y,
+      x2: targetPos.x,
+      y2: targetPos.y - 6,
+      color,
+      isCrit,
+      life: 0.24,
+      maxLife: 0.24,
+    });
+  }
+
+  function spawnMergeCelebration(center) {
+    spawnRing(center.x, center.y, '#FACC15', 66);
+    spawnRing(center.x, center.y, '#FFFBEB', 44);
+    spawnBurst(center.x, center.y, '#FDE047', 22, 1.15);
+    starbursts.push({
+      x: center.x,
+      y: center.y,
+      radius: 58,
+      spikes: 12,
+      speedLines: 10,
+      outerColor: '#F59E0B',
+      midColor: '#FEF08A',
+      life: 0.38,
+      maxLife: 0.38,
+    });
   }
 
   function persistState({ finished = false, won = false } = {}) {
@@ -352,12 +396,16 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
     snapBack = null;
     floats = [];
     slashes = [];
+    starbursts = [];
+    shieldWaves = [];
+    projectiles = [];
     particles = [];
     rings = [];
     linkPulseByItem.clear();
+    tileBounceByItem.clear();
     shakeTimer = 0;
     shakeMag = 0;
-    screenFlash = { alpha: 0, color: '#facc15' };
+    screenFlash = { alpha: 0, color: '#facc15', isCrit: false };
     waveBanner = null;
     resetConfirmTimer = 0;
     storage?.clearRun();
@@ -399,63 +447,91 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
 
     for (const evt of events) {
       if (evt.sourceItemId) {
-        linkPulseByItem.set(evt.sourceItemId, 0.35);
+        linkPulseByItem.set(evt.sourceItemId, 0.38);
+        tileBounceByItem.set(evt.sourceItemId, 0.26);
       }
 
       if (evt.type === 'damage') {
         const pos = findEnemyPos(evt.targetUid);
-        const color =
+        const outerColor =
           evt.itemId === 'poison_dagger'
-            ? '#86efac'
+            ? '#22C55E'
             : evt.itemId === 'greatsword'
-            ? '#fdba74'
-            : '#e2e8f0';
+            ? '#F97316'
+            : '#38BDF8';
+        const midColor =
+          evt.itemId === 'poison_dagger'
+            ? '#86EFAC'
+            : evt.itemId === 'greatsword'
+            ? '#FDBA74'
+            : '#E0F2FE';
         pushFloat(pos.x, pos.y - 26, `-${evt.amount}`, '#f8fafc', 15);
+        spawnProjectile(evt.sourceItemId, pos, midColor, false);
         slashes.push({
-          x: pos.x + (Math.random() - 0.5) * 18,
-          y: pos.y - 6 + (Math.random() - 0.5) * 16,
-          angle: (Math.random() - 0.5) * 1.4,
-          color,
-          width: evt.itemId === 'greatsword' ? 6 : 4,
-          life: 0.22,
-          maxLife: 0.22,
+          x: pos.x + (Math.random() - 0.5) * 14,
+          y: pos.y - 6 + (Math.random() - 0.5) * 12,
+          radius: evt.itemId === 'greatsword' ? 46 : 36,
+          angle: (Math.random() - 0.5) * 1.3,
+          flip: Math.random() > 0.5 ? 1 : -1,
+          outerColor,
+          midColor,
+          thickness: evt.itemId === 'greatsword' ? 14 : 10,
+          life: 0.24,
+          maxLife: 0.24,
         });
-        spawnBurst(pos.x, pos.y - 6, color, 8, 0.8);
+        spawnBurst(pos.x, pos.y - 6, midColor, 9, 0.85);
         triggerShake(0.08, 3.5);
         audio?.play('attack');
       } else if (evt.type === 'crit') {
         const pos = findEnemyPos(evt.targetUid);
         pushFloat(pos.x, pos.y - 34, `暴击 -${evt.amount}!`, '#facc15', 18);
+        spawnProjectile(evt.sourceItemId, pos, '#FEF08A', true);
         slashes.push({
-          x: pos.x + (Math.random() - 0.5) * 14,
-          y: pos.y - 6 + (Math.random() - 0.5) * 12,
+          x: pos.x + (Math.random() - 0.5) * 10,
+          y: pos.y - 6 + (Math.random() - 0.5) * 10,
+          radius: 54,
           angle: -0.65 + (Math.random() - 0.5) * 0.5,
-          color: '#fef08a',
-          width: 7,
+          flip: Math.random() > 0.5 ? 1 : -1,
+          outerColor: '#EF4444',
+          midColor: '#FACC15',
+          thickness: 17,
+          life: 0.32,
+          maxLife: 0.32,
+        });
+        starbursts.push({
+          x: pos.x,
+          y: pos.y - 6,
+          radius: 48,
+          spikes: 10,
+          speedLines: 8,
+          outerColor: '#F97316',
+          midColor: '#FEF08A',
           life: 0.28,
           maxLife: 0.28,
         });
-        spawnRing(pos.x, pos.y - 6, '#facc15', 46);
-        spawnBurst(pos.x, pos.y - 6, '#facc15', 16, 1.15);
-        triggerShake(0.18, 9);
-        triggerFlash('#facc15', 0.14);
+        spawnRing(pos.x, pos.y - 6, '#facc15', 52);
+        spawnBurst(pos.x, pos.y - 6, '#facc15', 18, 1.2);
+        triggerShake(0.18, 9.5);
+        triggerFlash('#facc15', 0.45, true);
         audio?.play('crit');
+        haptics?.trigger('crit');
       } else if (evt.type === 'counter') {
         const pos = findEnemyPos(evt.targetUid);
         pushFloat(pos.x, pos.y - 16, `格挡反伤 -${evt.amount}`, '#38bdf8', 13);
-        spawnBurst(pos.x, pos.y - 6, '#38bdf8', 8, 0.85);
+        spawnBurst(pos.x, pos.y - 6, '#38bdf8', 10, 0.9);
       } else if (evt.type === 'poison_apply') {
         const pos = findEnemyPos(evt.targetUid);
         pushFloat(pos.x, pos.y - 12, `中毒 +${evt.stacks}`, '#4ade80', 12);
-        spawnBurst(pos.x, pos.y - 6, '#22c55e', 7, 0.65);
+        spawnBurst(pos.x, pos.y - 6, '#22c55e', 9, 0.7, 'mist');
         audio?.play('poison');
       } else if (evt.type === 'poison_tick') {
         const pos = findEnemyPos(evt.targetUid);
         pushFloat(pos.x, pos.y - 20, `毒素 -${evt.amount}`, '#22c55e', 14);
-        spawnBurst(pos.x, pos.y - 6, '#4ade80', 6, 0.55);
+        spawnBurst(pos.x, pos.y - 6, '#4ade80', 8, 0.6, 'mist');
       } else if (evt.type === 'shield') {
         pushFloat(80, 120, `护盾 +${evt.amount}`, '#38bdf8', 13, 'player');
-        spawnRing(80, 134, '#38bdf8', 40);
+        spawnRing(80, 134, '#38bdf8', 42);
+        shieldWaves.push({ x: 86, y: 128, radius: 36, life: 0.36, maxLife: 0.36 });
         audio?.play('shield');
       } else if (evt.type === 'thorns') {
         const pos = findEnemyPos(evt.targetUid);
@@ -467,8 +543,9 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           evt.doubled ? 15 : 13,
           'enemy'
         );
-        spawnRing(pos.x, pos.y - 6, '#c084fc', evt.doubled ? 44 : 30);
-        spawnBurst(pos.x, pos.y - 6, '#c084fc', evt.doubled ? 14 : 8, 0.9);
+        spawnRing(pos.x, pos.y - 6, '#e879f9', evt.doubled ? 48 : 34);
+        spawnBurst(pos.x, pos.y - 6, '#f43f5e', evt.doubled ? 16 : 10, 0.95);
+        spawnBurst(pos.x, pos.y - 6, '#c084fc', evt.doubled ? 10 : 6, 0.85);
         audio?.play('thorns');
       } else if (evt.type === 'gold_steal') {
         pushFloat(266, 94, `偷金 +${evt.amount}G`, '#fbbf24', 14, 'enemy');
@@ -476,13 +553,15 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       } else if (evt.type === 'enemy_attack') {
         if (evt.hpLost > 0) {
           pushFloat(80, 126, `-${evt.hpLost}`, '#f87171', 15, 'player');
-          spawnBurst(80, 134, '#f87171', 10, 0.85);
+          spawnBurst(80, 134, '#f87171', 12, 0.9);
           triggerShake(0.14, 7);
-          triggerFlash('#ef4444', 0.14);
+          triggerFlash('#ef4444', 0.38, false);
           audio?.play('hit');
+          haptics?.trigger('hit');
         } else {
           pushFloat(80, 126, `格挡 ${evt.blocked}`, '#93c5fd', 13, 'player');
-          spawnRing(80, 134, '#93c5fd', 36);
+          spawnRing(80, 134, '#93c5fd', 38);
+          shieldWaves.push({ x: 88, y: 128, radius: 40, life: 0.38, maxLife: 0.38 });
           audio?.play('shield');
         }
       } else if (evt.type === 'enrage') {
@@ -491,10 +570,12 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         spawnRing(pos.x, pos.y - 6, '#ef4444', 58);
         spawnBurst(pos.x, pos.y - 6, '#ef4444', 18, 1.2);
         triggerShake(0.24, 11);
-        triggerFlash('#ef4444', 0.18);
+        triggerFlash('#ef4444', 0.45, false);
         audio?.play('enrage');
+        haptics?.trigger('enrage');
       } else if (evt.type === 'victory') {
         audio?.play('victory');
+        haptics?.trigger('victory');
         if (game.phase === 'VICTORY') {
           persistState({ finished: true, won: true });
         } else {
@@ -508,6 +589,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         );
       } else if (evt.type === 'defeat') {
         audio?.play('defeat');
+        haptics?.trigger('hit');
         persistState({ finished: true, won: false });
       }
     }
@@ -584,12 +666,14 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
     if (drag) {
       drag.rotated = !drag.rotated;
       audio?.play('rotate');
+      haptics?.trigger('rotate');
       return;
     }
     if (selectedInstanceId !== null && game.phase === 'PREP') {
       const res = rotateBagItem(game, selectedInstanceId);
       if (res.ok) {
         audio?.play('rotate');
+        haptics?.trigger('rotate');
         if (res.unchanged) {
           showToast('1×1 / 2×2 方形装备无需旋转', '#94a3b8', 1.1);
         } else {
@@ -673,12 +757,17 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         if (shakeTimer <= 0) shakeMag = 0;
       }
       if (screenFlash.alpha > 0) {
-        screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * 0.9);
+        screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * 1.6);
       }
       for (const [id, t] of linkPulseByItem.entries()) {
         const next = t - dt;
         if (next <= 0) linkPulseByItem.delete(id);
         else linkPulseByItem.set(id, next);
+      }
+      for (const [id, t] of tileBounceByItem.entries()) {
+        const next = t - dt;
+        if (next <= 0) tileBounceByItem.delete(id);
+        else tileBounceByItem.set(id, next);
       }
 
       for (let i = rings.length - 1; i >= 0; i -= 1) {
@@ -702,6 +791,21 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       for (let i = slashes.length - 1; i >= 0; i -= 1) {
         slashes[i].life -= dt;
         if (slashes[i].life <= 0) slashes.splice(i, 1);
+      }
+
+      for (let i = starbursts.length - 1; i >= 0; i -= 1) {
+        starbursts[i].life -= dt;
+        if (starbursts[i].life <= 0) starbursts.splice(i, 1);
+      }
+
+      for (let i = shieldWaves.length - 1; i >= 0; i -= 1) {
+        shieldWaves[i].life -= dt;
+        if (shieldWaves[i].life <= 0) shieldWaves.splice(i, 1);
+      }
+
+      for (let i = projectiles.length - 1; i >= 0; i -= 1) {
+        projectiles[i].life -= dt;
+        if (projectiles[i].life <= 0) projectiles.splice(i, 1);
       }
 
       for (let i = floats.length - 1; i >= 0; i -= 1) {
@@ -735,6 +839,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             const relic = game.relicChoices[i];
             chooseRelic(game, relic.id);
             audio?.play('relic');
+            haptics?.trigger('relic');
             persistState();
             showToast(`已获得强化：${relic.name}`, relic.color);
             return;
@@ -746,11 +851,13 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       if (game.phase === 'VICTORY' || game.phase === 'DEFEAT') {
         if (pointInRect(point.x, point.y, hitAreas.restartBtn)) {
           audio?.play('click');
+          haptics?.trigger('tap');
           resetRun();
           return;
         }
         if (pointInRect(point.x, point.y, hitAreas.endFeedBtn)) {
           audio?.play('click');
+          haptics?.trigger('tap');
           switchScene('feed');
           return;
         }
@@ -760,6 +867,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       // Top HUD buttons (active during PREP and COMBAT)
       if (pointInRect(point.x, point.y, hitAreas.backBtn)) {
         audio?.play('click');
+        haptics?.trigger('tap');
         persistState();
         switchScene('feed');
         return;
@@ -767,10 +875,12 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       if (pointInRect(point.x, point.y, hitAreas.muteHudBtn)) {
         audio?.toggleMute();
         audio?.play('click');
+        haptics?.trigger('tap');
         return;
       }
       if (pointInRect(point.x, point.y, hitAreas.resetHudBtn)) {
         audio?.play('click');
+        haptics?.trigger('tap');
         if (resetConfirmTimer > 0) {
           resetRun();
         } else {
@@ -784,6 +894,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         if (pointInRect(point.x, point.y, hitAreas.speedBtn)) {
           game.battleSpeed = game.battleSpeed === 1 ? 2 : 1;
           audio?.play('click');
+          haptics?.trigger('tap');
           persistState();
         }
         return;
@@ -800,6 +911,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           if (res.ok) {
             selectedInstanceId = null;
             audio?.play('sell');
+            haptics?.trigger('sell');
             persistState();
             showToast(`出售成功 +${res.refund}G`, '#fbbf24');
           }
@@ -813,6 +925,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         if (res.ok) {
           selectedShopSlot = null;
           audio?.play('click');
+          haptics?.trigger('tap');
           persistState();
         } else {
           showToast(`需要 ${REFRESH_COST} 金币才能刷新`, '#f87171');
@@ -822,6 +935,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       if (pointInRect(point.x, point.y, hitAreas.lockBtn)) {
         const locked = toggleLockShop(game);
         audio?.play('click');
+        haptics?.trigger('tap');
         persistState();
         showToast(locked ? '已锁定商店货物' : '已解除商店锁定', '#38bdf8');
         return;
@@ -841,6 +955,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         const res = startWaveCombat(game);
         if (res.ok && game.combat) {
           audio?.play('click');
+          haptics?.trigger('tap');
           const isBoss = game.combat.waveType === 'boss';
           const isElite = game.combat.waveType === 'elite';
           waveBanner = {
@@ -896,6 +1011,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           const res = unlockGridCell(game, gridRow, gridCol);
           if (res.ok) {
             audio?.play('unlock');
+            haptics?.trigger('unlock');
             spawnRing(
               GRID_X + gridCol * CELL_SIZE + CELL_SIZE / 2,
               GRID_Y + gridRow * CELL_SIZE + CELL_SIZE / 2,
@@ -947,6 +1063,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       drag.rawY = point.y;
       if (!drag.moved && Math.hypot(point.x - drag.startX, point.y - drag.startY) >= DRAG_THRESHOLD) {
         drag.moved = true;
+        haptics?.trigger('pickup');
       }
       const effective = computeDragPoint(point, drag.pointerType, drag.moved);
       drag.x = effective.x;
@@ -963,6 +1080,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         selectedInstanceId = activeDrag.instanceId;
         selectedShopSlot = null;
         audio?.play('click');
+        haptics?.trigger('tap');
         return;
       }
 
@@ -971,6 +1089,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         selectedShopSlot = activeDrag.slotIndex;
         selectedInstanceId = null;
         audio?.play('click');
+        haptics?.trigger('tap');
         return;
       }
 
@@ -983,6 +1102,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         if (res.ok) {
           selectedInstanceId = null;
           audio?.play('sell');
+          haptics?.trigger('sell');
           persistState();
           showToast(`回收出售 +${res.refund} 金币`, '#fbbf24');
         }
@@ -1007,11 +1127,12 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             const center = getItemCenter(res.item);
             if (res.merged) {
               audio?.play('merge');
-              spawnRing(center.x, center.y, '#facc15', 56);
-              spawnBurst(center.x, center.y, '#fde047', 18, 1);
+              haptics?.trigger('merge');
+              spawnMergeCelebration(center);
               showToast(`2合1 升阶成功！★×${res.item.tier}`, '#facc15');
             } else {
               audio?.play('buy');
+              haptics?.trigger('buy');
               spawnRing(center.x, center.y, '#4ade80', 34);
             }
             persistState();
@@ -1036,15 +1157,17 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
             const center = getItemCenter(res.item);
             if (res.merged) {
               audio?.play('merge');
-              spawnRing(center.x, center.y, '#facc15', 56);
-              spawnBurst(center.x, center.y, '#fde047', 18, 1);
+              haptics?.trigger('merge');
+              spawnMergeCelebration(center);
               showToast(`2合1 升阶成功！★×${res.item.tier}`, '#facc15');
             } else if (res.swapped) {
               audio?.play('swap');
+              haptics?.trigger('swap');
               spawnRing(center.x, center.y, '#38bdf8', 38);
               showToast('装备换位成功 ↔', '#38bdf8', 1.1);
             } else {
               audio?.play('place');
+              haptics?.trigger('place');
             }
             persistState();
           } else {
@@ -1159,23 +1282,46 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         border: 'rgba(255, 255, 255, 0.07)',
       });
 
-      // Subtle warm left & right dungeon torchlight + central arena spotlight & depth vignette
+      // Subtle warm left & right dungeon torch volumetric glow + floor depth shadow + floating stardust
       const torchFlicker = 0.85 + 0.15 * Math.sin(time * 5.2);
       ctx.save();
-      const lGlow = ctx.createRadialGradient(34, 108, 4, 34, 108, 68);
-      lGlow.addColorStop(0, `rgba(217, 119, 6, ${0.18 * torchFlicker})`);
+      ctx.globalCompositeOperation = 'lighter';
+      const lGlow = ctx.createRadialGradient(30, 104, 4, 30, 104, 78);
+      lGlow.addColorStop(0, `rgba(251, 146, 60, ${0.26 * torchFlicker})`);
+      lGlow.addColorStop(0.5, `rgba(217, 119, 6, ${0.1 * torchFlicker})`);
       lGlow.addColorStop(1, 'rgba(217, 119, 6, 0)');
       ctx.fillStyle = lGlow;
-      ctx.fillRect(14, 70, 120, 136);
-      const rGlow = ctx.createRadialGradient(w - 34, 108, 4, w - 34, 108, 68);
-      rGlow.addColorStop(0, `rgba(194, 65, 12, ${0.16 * torchFlicker})`);
+      ctx.fillRect(14, 70, 130, 136);
+
+      const rGlow = ctx.createRadialGradient(w - 30, 104, 4, w - 30, 104, 78);
+      rGlow.addColorStop(0, `rgba(234, 88, 12, ${0.24 * torchFlicker})`);
+      rGlow.addColorStop(0.5, `rgba(194, 65, 12, ${0.09 * torchFlicker})`);
       rGlow.addColorStop(1, 'rgba(194, 65, 12, 0)');
       ctx.fillStyle = rGlow;
-      ctx.fillRect(w - 134, 70, 120, 136);
+      ctx.fillRect(w - 144, 70, 130, 136);
 
-      // Central top-down arena spotlight for crisp figure-ground depth
+      // Gentle drifting arcane stardust motes inside arena
+      for (let i = 0; i < 6; i += 1) {
+        const dx = 28 + ((i * 61 + time * (8 + (i % 3) * 4)) % (w - 56));
+        const dy = 84 + Math.sin(time * 1.4 + i * 1.7) * 26 + (i % 3) * 20;
+        const a = 0.18 + 0.18 * Math.sin(time * 2.8 + i);
+        ctx.fillStyle = i % 2 === 0 ? `rgba(254, 240, 138, ${a})` : `rgba(125, 211, 252, ${a})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.3 + (i % 2) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.save();
+      // Floor perspective depth shadow + central spotlight
+      const floorDepth = ctx.createLinearGradient(0, 148, 0, 208);
+      floorDepth.addColorStop(0, 'rgba(4, 7, 14, 0)');
+      floorDepth.addColorStop(1, 'rgba(4, 7, 14, 0.52)');
+      ctx.fillStyle = floorDepth;
+      ctx.fillRect(14, 148, w - 28, 60);
+
       const arenaSpot = ctx.createRadialGradient(w / 2, 118, 12, w / 2, 128, 180);
-      arenaSpot.addColorStop(0, 'rgba(255, 240, 210, 0.07)');
+      arenaSpot.addColorStop(0, 'rgba(255, 240, 210, 0.08)');
       arenaSpot.addColorStop(0.65, 'rgba(15, 23, 42, 0)');
       arenaSpot.addColorStop(1, 'rgba(4, 7, 14, 0.42)');
       ctx.fillStyle = arenaSpot;
@@ -1695,9 +1841,20 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         const rect = getItemRect(item.row, item.col, item.itemId, item.rotated);
         const cst = combatStateById.get(item.instanceId);
         const synStats = activeSynergy.statsById.get(item.instanceId);
+        const bounceLeft = tileBounceByItem.get(item.instanceId) || 0;
+        const bounceScale = bounceLeft > 0 ? 1 + Math.sin((bounceLeft / 0.26) * Math.PI) * 0.12 : 1;
+
+        ctx.save();
+        if (bounceScale !== 1) {
+          const tcx = rect.x + rect.w / 2;
+          const tcy = rect.y + rect.h / 2;
+          ctx.translate(tcx, tcy);
+          ctx.scale(bounceScale, bounceScale);
+          ctx.translate(-tcx, -tcy);
+        }
         drawPlacedItemTile(ctx, rect, item.itemId, item.tier, {
           cdProgress: cst ? cst.cdProgress : 0,
-          flashAlpha: cst ? cst.flashTimer * 2.4 : 0,
+          flashAlpha: Math.max(cst ? cst.flashTimer * 2.6 : 0, bounceLeft > 0 ? (bounceLeft / 0.26) * 0.9 : 0),
           selected: item.instanceId === selectedInstanceId,
           buffed: buffedIds.has(item.instanceId),
           synergyCount: synStats ? synStats.synergyCount : 0,
@@ -1706,6 +1863,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           opacity: isDraggingThis ? 0.28 : 1,
           time,
         });
+        ctx.restore();
       }
 
       // Draw ★ synergy target cell markers when inspecting or dragging an item
@@ -2016,6 +2174,27 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           ctx.fillStyle = 'rgba(255, 240, 210, 0.06)';
           ctx.fillRect(card.x + 8, card.y + 1, card.w - 16, 1);
 
+          // Periodic diagonal metallic shimmer sweep on mergeable or high-tier (★★/★★★) shop cards
+          if (canMerge || offer.tier >= 2) {
+            const cCycle = (time * 0.65 + i * 0.7) % 2.6;
+            if (cCycle < 0.95) {
+              const p = cCycle / 0.95;
+              const sx = card.x - 30 + p * (card.w + 90);
+              ctx.save();
+              roundRectPath(ctx, card.x + 1, card.y + 1, card.w - 2, card.h - 2, 11);
+              ctx.clip();
+              ctx.globalCompositeOperation = 'lighter';
+              const sheen = ctx.createLinearGradient(sx - 26, card.y, sx + 14, card.y + card.h);
+              const tint = canMerge || offer.tier >= 3 ? '254, 240, 138' : '125, 211, 252';
+              sheen.addColorStop(0, `rgba(${tint}, 0)`);
+              sheen.addColorStop(0.5, `rgba(${tint}, 0.22)`);
+              sheen.addColorStop(1, `rgba(${tint}, 0)`);
+              ctx.fillStyle = sheen;
+              ctx.fillRect(card.x + 1, card.y + 1, card.w - 2, card.h - 2);
+              ctx.restore();
+            }
+          }
+
           // Top-left: Dot-matrix mini-grid shape icon (replaces clunky "2×2" text!)
           drawShapeMiniGrid(ctx, card.x + 8, card.y + 8, def.width, def.height, 4.4, {
             gap: 1.6,
@@ -2272,9 +2451,10 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         }
       }
 
-      // VFX layers (rings, slashes, particles)
+      // VFX layers (rings, weapon projectile beams, hex shield waves, tapered crescent slashes, starbursts, particles)
       for (const ring of rings) {
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = Math.max(0, ring.life / ring.maxLife);
         ctx.strokeStyle = ring.color;
         ctx.lineWidth = 2.6;
@@ -2284,25 +2464,77 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.restore();
       }
 
-      for (const slash of slashes) {
+      // Glowing meteor / sword-qi energy beams from triggered bag items to arena enemies
+      for (const proj of projectiles) {
+        const p = 1 - Math.max(0, proj.life / proj.maxLife);
+        const fade = Math.max(0, proj.life / proj.maxLife);
+        const headT = Math.min(1, p * 1.45);
+        const tailT = Math.max(0, headT - 0.55);
+        const hx = proj.x1 + (proj.x2 - proj.x1) * headT;
+        const hy = proj.y1 + (proj.y2 - proj.y1) * headT;
+        const tx = proj.x1 + (proj.x2 - proj.x1) * tailT;
+        const ty = proj.y1 + (proj.y2 - proj.y1) * tailT;
         ctx.save();
-        ctx.translate(slash.x, slash.y);
-        ctx.rotate(slash.angle);
-        ctx.globalAlpha = Math.max(0, slash.life / slash.maxLife);
-        ctx.strokeStyle = slash.color;
-        ctx.lineWidth = slash.width;
-        ctx.shadowColor = slash.color;
-        ctx.shadowBlur = 12;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = fade;
+        const beamGrad = ctx.createLinearGradient(tx, ty, hx, hy);
+        beamGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        beamGrad.addColorStop(0.65, proj.color);
+        beamGrad.addColorStop(1, '#FFFFFF');
+        ctx.strokeStyle = beamGrad;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = proj.isCrit ? 5.5 : 3.5;
+        ctx.shadowColor = proj.color;
+        ctx.shadowBlur = proj.isCrit ? 14 : 8;
         ctx.beginPath();
-        ctx.moveTo(-36, 0);
-        ctx.lineTo(36, 0);
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
         ctx.stroke();
+
+        // Luminous meteor head orb
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(hx, hy, proj.isCrit ? 4.2 : 2.8, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
+      }
+
+      // Ice-cyan hexagonal energy shield waves in front of Hero
+      for (const sw of shieldWaves) {
+        const progress = 1 - Math.max(0, sw.life / sw.maxLife);
+        drawHexShieldWave(ctx, sw.x, sw.y, sw.radius, progress, {
+          alpha: Math.min(1, (sw.life / sw.maxLife) * 1.3),
+        });
+      }
+
+      // Tapered razor crescent sword-qi slashes (Additive Glow)
+      for (const slash of slashes) {
+        const progress = 1 - Math.max(0, slash.life / slash.maxLife);
+        drawCrescentSlash(ctx, slash.x, slash.y, slash.radius || 42, slash.angle, progress, {
+          outerColor: slash.outerColor || '#F97316',
+          midColor: slash.midColor || '#FACC15',
+          thickness: slash.thickness || 13,
+          flip: slash.flip || 1,
+          alpha: Math.min(1, (slash.life / slash.maxLife) * 1.4),
+        });
+      }
+
+      // Impact & 2-in-1 Merge radial starbursts
+      for (const sb of starbursts) {
+        const progress = 1 - Math.max(0, sb.life / sb.maxLife);
+        drawImpactStarburst(ctx, sb.x, sb.y, sb.radius, progress, {
+          outerColor: sb.outerColor,
+          midColor: sb.midColor,
+          spikes: sb.spikes || 10,
+          speedLines: sb.speedLines || 8,
+          alpha: Math.min(1, (sb.life / sb.maxLife) * 1.35),
+        });
       }
 
       for (const p of particles) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.max(0, (p.life / p.maxLife) * (p.kind === 'mist' ? 0.65 : 1));
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -2374,13 +2606,14 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         ctx.restore();
       }
 
-      // Subtle combat screen flash
+      // Cinematic screen-edge impact flash on crit / heavy hit
       if (screenFlash.alpha > 0) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.22, screenFlash.alpha);
-        ctx.fillStyle = screenFlash.color;
-        ctx.fillRect(0, 0, w, h);
-        ctx.restore();
+        drawScreenEdgeFlash(ctx, w, h, Math.min(0.85, screenFlash.alpha), {
+          edgeColor: screenFlash.isCrit ? 'rgba(249, 115, 22, 1)' : 'rgba(220, 38, 38, 1)',
+          midColor: screenFlash.isCrit ? 'rgba(250, 204, 21, 1)' : 'rgba(239, 68, 68, 1)',
+          vignetteDark: screenFlash.isCrit ? 0.32 : 0.25,
+          borderWidth: 12,
+        });
       }
 
       // Toast banner

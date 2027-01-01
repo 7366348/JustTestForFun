@@ -117,9 +117,9 @@ export function createSoundEngine({
       const osc = audioCtx.createOscillator();
       const gainNode = audioCtx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(Math.max(40, freq), now);
+      osc.frequency.setValueAtTime(Math.max(24, freq), now);
       if (endFreq !== null) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(24, endFreq), now + duration);
       }
 
       gainNode.gain.setValueAtTime(0.0001, now);
@@ -191,9 +191,13 @@ export function createSoundEngine({
       case 'rotate':
         return playTone({ freq: 480, endFreq: 680, duration: 0.055, type: 'triangle', gain: 0.08 });
       case 'merge':
-        playTone({ freq: 523.25, duration: 0.09, type: 'triangle', gain: 0.11, delay: 0 });
-        playTone({ freq: 659.25, duration: 0.09, type: 'triangle', gain: 0.11, delay: 0.07 });
-        return playTone({ freq: 1046.5, endFreq: 1174.6, duration: 0.2, type: 'sine', gain: 0.13, delay: 0.14 });
+        // Rich ascending arpeggiated chord with shimmering high harmonic overtone
+        playTone({ freq: 65, endFreq: 36, duration: 0.14, type: 'sine', gain: 0.18, delay: 0 });
+        playTone({ freq: 523.25, duration: 0.11, type: 'triangle', gain: 0.12, delay: 0 });
+        playTone({ freq: 659.25, duration: 0.11, type: 'triangle', gain: 0.12, delay: 0.055 });
+        playTone({ freq: 783.99, duration: 0.14, type: 'sine', gain: 0.12, delay: 0.11 });
+        playTone({ freq: 1046.5, endFreq: 1174.6, duration: 0.24, type: 'sine', gain: 0.14, delay: 0.16 });
+        return playTone({ freq: 1567.98, endFreq: 2093, duration: 0.26, type: 'sine', gain: 0.08, delay: 0.2 });
       case 'unlock':
         playTone({ freq: 587.3, duration: 0.08, type: 'sine', gain: 0.1 });
         return playTone({ freq: 880, duration: 0.13, type: 'triangle', gain: 0.11, delay: 0.06 });
@@ -204,62 +208,98 @@ export function createSoundEngine({
         playTone({ freq: 784, endFreq: 1046, duration: 0.12, type: 'sine', gain: 0.1 });
         return playTone({ freq: 1174, endFreq: 1568, duration: 0.16, type: 'triangle', gain: 0.09, delay: 0.07 });
       case 'synergy_burst':
-        // Deep slam + ascending golden resonance chord for Feed Whetstone lock-in
+        // Deep sub-bass slam + ascending golden arpeggio chord + shimmering bell harmonic
+        playTone({ freq: 65, endFreq: 32, duration: 0.22, type: 'sine', gain: 0.24 });
         playTone({ freq: 180, endFreq: 72, duration: 0.16, type: 'triangle', gain: 0.15 });
-        playTone({ freq: 523.25, endFreq: 783.99, duration: 0.16, type: 'sine', gain: 0.11, delay: 0.02 });
-        playTone({ freq: 783.99, endFreq: 1046.5, duration: 0.2, type: 'triangle', gain: 0.11, delay: 0.08 });
-        return playTone({ freq: 1318.5, endFreq: 1760, duration: 0.24, type: 'sine', gain: 0.09, delay: 0.14 });
+        playTone({ freq: 523.25, endFreq: 659.25, duration: 0.16, type: 'sine', gain: 0.12, delay: 0.02 });
+        playTone({ freq: 659.25, endFreq: 783.99, duration: 0.18, type: 'triangle', gain: 0.12, delay: 0.065 });
+        playTone({ freq: 783.99, endFreq: 1046.5, duration: 0.22, type: 'triangle', gain: 0.12, delay: 0.11 });
+        playTone({ freq: 1046.5, endFreq: 1567.98, duration: 0.26, type: 'sine', gain: 0.1, delay: 0.16 });
+        return playTone({ freq: 1567.98, endFreq: 2093, duration: 0.28, type: 'sine', gain: 0.08, delay: 0.2 });
       case 'heavy_slash': {
-        // Ascending-pitch visceral crit slash for Feed 4-hit combo (combo: 1..4)
+        // Ascending-pitch visceral crit slash: sub-bass punch (65->32Hz) + metallic blade ring
         const combo = Math.max(1, Math.min(4, Number(opts.combo) || 1));
         const pitchMult = 1 + (combo - 1) * 0.14;
         const isFinisher = combo >= 4;
-        playNoise({
-          duration: isFinisher ? 0.16 : 0.11,
-          gain: isFinisher ? 0.16 : 0.13,
-          filterFreq: 2400 + combo * 420,
-        });
+        // Sub-bass impact punch
         playTone({
-          freq: (isFinisher ? 200 : 250) * (1 + (combo - 1) * 0.05),
-          endFreq: isFinisher ? 58 : 85,
+          freq: isFinisher ? 68 : 64,
+          endFreq: 32,
+          duration: isFinisher ? 0.26 : 0.16,
+          type: 'sine',
+          gain: isFinisher ? 0.28 : 0.22,
+        });
+        // Blade air-slice noise
+        playNoise({
+          duration: isFinisher ? 0.18 : 0.11,
+          gain: isFinisher ? 0.17 : 0.14,
+          filterFreq: 2500 + combo * 440,
+        });
+        // Mid-low steel cleave body
+        playTone({
+          freq: (isFinisher ? 210 : 255) * (1 + (combo - 1) * 0.05),
+          endFreq: isFinisher ? 54 : 82,
           duration: isFinisher ? 0.22 : 0.13,
           type: 'sawtooth',
           gain: isFinisher ? 0.15 : 0.12,
         });
+        // Crisp metallic sword-ring overtones
         playTone({
-          freq: 760 * pitchMult,
-          endFreq: 1380 * pitchMult,
+          freq: 780 * pitchMult,
+          endFreq: 1420 * pitchMult,
           duration: isFinisher ? 0.22 : 0.14,
           type: 'triangle',
           gain: isFinisher ? 0.13 : 0.1,
-          delay: 0.015,
+          delay: 0.012,
+        });
+        playTone({
+          freq: 1860 * pitchMult,
+          endFreq: 2480 * pitchMult,
+          duration: isFinisher ? 0.24 : 0.15,
+          type: 'sine',
+          gain: isFinisher ? 0.1 : 0.075,
+          delay: 0.018,
         });
         if (isFinisher) {
+          playTone({
+            freq: 2637,
+            endFreq: 3136,
+            duration: 0.26,
+            type: 'sine',
+            gain: 0.08,
+            delay: 0.045,
+          });
           return playTone({
             freq: 1568,
             endFreq: 2093,
-            duration: 0.24,
+            duration: 0.28,
             type: 'sine',
-            gain: 0.1,
+            gain: 0.11,
             delay: 0.05,
           });
         }
         return true;
       }
+      case 'boss_finisher':
       case 'boss_shatter':
-        // Deep magma detonation + crystalline ember shatter
+        // Massive sub-bass detonation (65->32Hz) + metallic shatter overtones + ember crackle
+        playTone({ freq: 65, endFreq: 32, duration: 0.4, type: 'sine', gain: 0.3 });
         playTone({ freq: 130, endFreq: 42, duration: 0.36, type: 'sawtooth', gain: 0.16 });
-        playNoise({ duration: 0.28, gain: 0.16, filterFreq: 1400, delay: 0.02 });
-        playNoise({ duration: 0.22, gain: 0.11, filterFreq: 3800, delay: 0.08 });
-        playTone({ freq: 880, endFreq: 440, duration: 0.16, type: 'triangle', gain: 0.09, delay: 0.1 });
-        return playTone({ freq: 1320, endFreq: 660, duration: 0.18, type: 'sine', gain: 0.08, delay: 0.16 });
+        playNoise({ duration: 0.28, gain: 0.17, filterFreq: 1450, delay: 0.02 });
+        playNoise({ duration: 0.24, gain: 0.12, filterFreq: 3900, delay: 0.08 });
+        playTone({ freq: 1760, endFreq: 2637, duration: 0.22, type: 'sine', gain: 0.09, delay: 0.04 });
+        playTone({ freq: 880, endFreq: 440, duration: 0.18, type: 'triangle', gain: 0.1, delay: 0.1 });
+        return playTone({ freq: 1320, endFreq: 660, duration: 0.2, type: 'sine', gain: 0.09, delay: 0.16 });
       case 'attack':
         playNoise({ duration: 0.065, gain: 0.09, filterFreq: 2200 });
         return playTone({ freq: 320, endFreq: 140, duration: 0.075, type: 'sawtooth', gain: 0.07 });
       case 'crit':
-        playNoise({ duration: 0.1, gain: 0.13, filterFreq: 2800 });
-        playTone({ freq: 240, endFreq: 95, duration: 0.12, type: 'sawtooth', gain: 0.11 });
-        return playTone({ freq: 920, endFreq: 1480, duration: 0.14, type: 'triangle', gain: 0.11, delay: 0.02 });
+        // Sub-bass punch + air cleave + metallic blade ring
+        playTone({ freq: 65, endFreq: 32, duration: 0.17, type: 'sine', gain: 0.23 });
+        playNoise({ duration: 0.11, gain: 0.14, filterFreq: 2900 });
+        playTone({ freq: 245, endFreq: 90, duration: 0.13, type: 'sawtooth', gain: 0.12 });
+        playTone({ freq: 940, endFreq: 1520, duration: 0.15, type: 'triangle', gain: 0.11, delay: 0.015 });
+        return playTone({ freq: 1975, endFreq: 2637, duration: 0.18, type: 'sine', gain: 0.085, delay: 0.022 });
       case 'shield':
         playTone({ freq: 420, endFreq: 620, duration: 0.11, type: 'sine', gain: 0.09 });
         return playTone({ freq: 630, endFreq: 840, duration: 0.12, type: 'triangle', gain: 0.07, delay: 0.03 });

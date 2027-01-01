@@ -1,5 +1,11 @@
 import { getItemDef } from '../core/items.js';
-import { drawBossMagicCircle, fillRoundRect, font, roundRectPath } from './canvasUtils.js';
+import {
+  drawBossMagicCircle,
+  drawRuneAuraRing,
+  fillRoundRect,
+  font,
+  roundRectPath,
+} from './canvasUtils.js';
 import {
   THEME,
   getEnemySvg,
@@ -498,16 +504,33 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
   ctx.fillStyle = style.bevel;
   ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, 1.2);
 
-  // Tier 2/3 subtle animated metallic shimmer
-  if (tier >= 2) {
-    const shimmerPhase = ((time * 0.55) % 2.8) - 0.7;
-    const sx = rect.x + shimmerPhase * rect.w;
-    const sheen = ctx.createLinearGradient(sx - 16, rect.y, sx + 16, rect.y + rect.h);
-    sheen.addColorStop(0, 'rgba(255,255,255,0)');
-    sheen.addColorStop(0.5, tier >= 3 ? 'rgba(253, 230, 138, 0.14)' : 'rgba(125, 211, 252, 0.1)');
-    sheen.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sheen;
-    ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6);
+  // Tier 2/3 & mergeable diagonal metallic shimmer sweep (Additive Glow)
+  if (tier >= 2 || mergeHighlight > 0) {
+    const cycleLen = tier >= 3 || mergeHighlight > 0 ? 2.4 : 3.0;
+    const phaseOffset = ((rect.x + rect.y) * 0.004) % cycleLen;
+    const cycle = ((time * 0.72 + phaseOffset) % cycleLen);
+    if (cycle < 0.95) {
+      const p = cycle / 0.95;
+      const diagSpan = rect.w + rect.h + 44;
+      const offset = -22 + p * diagSpan;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const sx1 = rect.x + offset - rect.h * 0.65;
+      const sy1 = rect.y;
+      const sx2 = sx1 + 26;
+      const sy2 = rect.y + rect.h;
+      const sheen = ctx.createLinearGradient(sx1, sy1, sx2, sy2);
+      const peakAlpha = mergeHighlight > 0 ? 0.34 : tier >= 3 ? 0.28 : 0.18;
+      const tint = mergeHighlight > 0 || tier >= 3 ? '254, 240, 138' : '125, 211, 252';
+      sheen.addColorStop(0, `rgba(${tint}, 0)`);
+      sheen.addColorStop(0.42, `rgba(${tint}, ${peakAlpha * 0.45})`);
+      sheen.addColorStop(0.52, `rgba(255, 255, 255, ${peakAlpha})`);
+      sheen.addColorStop(0.65, `rgba(${tint}, ${peakAlpha * 0.4})`);
+      sheen.addColorStop(1, `rgba(${tint}, 0)`);
+      ctx.fillStyle = sheen;
+      ctx.fillRect(rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6);
+      ctx.restore();
+    }
   }
   ctx.restore();
 
@@ -569,8 +592,11 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
     );
   }
 
-  // Trigger flash
+  // Trigger flash (additive golden fill + crisp bright border flash)
   if (flashAlpha > 0) {
+    const fa = Math.min(0.85, flashAlpha);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     fillRoundRect(
       ctx,
       rect.x + 3,
@@ -578,8 +604,11 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
       rect.w - 6,
       rect.h - 6,
       8,
-      `rgba(254, 240, 138, ${Math.min(0.65, flashAlpha)})`
+      `rgba(254, 240, 138, ${Math.min(0.52, fa * 0.65)})`,
+      `rgba(255, 251, 235, ${Math.min(0.95, fa)})`,
+      2.2
     );
+    ctx.restore();
   }
 
   // Orientation-aware icon
@@ -771,7 +800,7 @@ export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34, options = {}) {
   const shouldDrawCircle = showMagicCircle !== null ? showMagicCircle : isBoss;
   const dissolve = Math.max(0, Math.min(1, dissolveProgress));
 
-  // Rotating crimson/molten dungeon magic circle on the ground beneath Boss
+  // Rotating crimson/molten arcane rune circle beneath Boss or cyan rune ring beneath Elite
   if (shouldDrawCircle && dissolve < 0.95) {
     drawBossMagicCircle(
       ctx,
@@ -782,6 +811,25 @@ export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34, options = {}) {
       time,
       { alpha: Math.max(0, 1 - dissolve * 1.15) }
     );
+    drawRuneAuraRing(ctx, 0, radius * 0.84, radius * (isBoss ? 1.66 : 1.28), time, {
+      primary: isBoss ? '#F97316' : '#38BDF8',
+      secondary: isBoss ? '#FEF08A' : '#BAE6FD',
+      glowColor: isBoss ? 'rgba(239, 68, 68, 0.36)' : 'rgba(56, 189, 248, 0.32)',
+      alpha: Math.max(0, 0.78 * (1 - dissolve * 1.15)),
+      tiltY: 0.28,
+      speed: 0.7,
+      motes: 6,
+    });
+  } else if (isElite && dissolve < 0.95) {
+    drawRuneAuraRing(ctx, 0, radius * 0.84, radius * 1.26, time, {
+      primary: '#38BDF8',
+      secondary: '#BAE6FD',
+      glowColor: 'rgba(56, 189, 248, 0.3)',
+      alpha: 0.72,
+      tiltY: 0.3,
+      speed: 0.85,
+      motes: 4,
+    });
   }
 
   // Ground contact shadow on dungeon floor
@@ -844,18 +892,36 @@ export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34, options = {}) {
     }
     ctx.drawImage(sprite, -drawW / 2, -drawH * 0.53, drawW, drawH);
 
-    // Pulsing molten chest core & blazing eye glow for Boss
+    // Pulsing molten chest core + additive wing-edge ember rim glow for Boss
     if (isBoss && dissolve < 0.7) {
       const corePulse = 0.55 + 0.45 * Math.sin(time * 4.5);
       const coreY = drawH * 0.09;
-      const coreGlow = ctx.createRadialGradient(0, coreY, 1, 0, coreY, drawH * 0.22);
-      coreGlow.addColorStop(0, `rgba(255, 251, 235, ${0.42 * corePulse})`);
-      coreGlow.addColorStop(0.45, `rgba(249, 115, 22, ${0.32 * corePulse})`);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const coreGlow = ctx.createRadialGradient(0, coreY, 1, 0, coreY, drawH * 0.26);
+      coreGlow.addColorStop(0, `rgba(255, 251, 235, ${0.56 * corePulse})`);
+      coreGlow.addColorStop(0.45, `rgba(249, 115, 22, ${0.42 * corePulse})`);
       coreGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
       ctx.fillStyle = coreGlow;
       ctx.beginPath();
-      ctx.arc(0, coreY, drawH * 0.22, 0, Math.PI * 2);
+      ctx.arc(0, coreY, drawH * 0.26, 0, Math.PI * 2);
       ctx.fill();
+
+      // Breathing twin-wing molten rim glow
+      const wingPulse = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(time * 2.4 + 0.6));
+      for (const side of [-1, 1]) {
+        const wx = side * drawW * 0.34;
+        const wy = -drawH * 0.08;
+        const wGlow = ctx.createRadialGradient(wx, wy, 2, wx, wy, drawW * 0.26);
+        wGlow.addColorStop(0, `rgba(251, 146, 60, ${0.34 * wingPulse})`);
+        wGlow.addColorStop(0.55, `rgba(220, 38, 38, ${0.2 * wingPulse})`);
+        wGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = wGlow;
+        ctx.beginPath();
+        ctx.arc(wx, wy, drawW * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Pure-white hit flash silhouette burst on strike
