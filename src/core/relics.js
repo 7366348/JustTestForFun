@@ -63,7 +63,7 @@ export const RELICS = [
     name: '生命圣杯',
     tag: '续航·生命',
     glyph: '♥',
-    desc: '最大生命 +20，立即回复 20 生命，每波胜利回 8 血',
+    desc: '最大生命 +20 并回 20 血，每波胜回 8 血',
     color: '#f43f5e',
     apply(mods, state) {
       mods.waveHeal += 8;
@@ -77,7 +77,7 @@ export const RELICS = [
     id: 'golden_compass',
     name: '黄金罗盘',
     tag: '经济·金币',
-    glyph: '¥',
+    glyph: '◈',
     desc: '立即获得 10 金币，每波额外 +4 金币',
     color: '#f59e0b',
     apply(mods, state) {
@@ -92,7 +92,7 @@ export const RELICS = [
     name: '狂战士印记',
     tag: '爆发·暴伤',
     glyph: '🔥',
-    desc: '暴击伤害倍率由 1.75× 提升至 2.25×，暴击率 +8%',
+    desc: '暴击伤害 1.75×→2.25×，全武器暴击 +8%',
     color: '#fb923c',
     apply(mods) {
       mods.critMultiplier += 0.5;

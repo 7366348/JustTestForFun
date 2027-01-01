@@ -30,7 +30,7 @@ const FEED_WHETSTONE_CRIT_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.critB
 
 export const FEED_COMBO_HITS = [
   { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 92, fy: 462, minY: 446, life: 0.62, angle: -0.58, flip: 1, hitStop: 0.045 },
-  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 244, fy: 462, minY: 446, life: 0.66, angle: 0.62, flip: -1, hitStop: 0.048 },
+  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 214, fy: 476, minY: 460, life: 0.66, angle: 0.62, flip: -1, hitStop: 0.048 },
   { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 狂暴暴击!', fx: 96, fy: 550, minY: 534, life: 0.68, angle: -0.35, flip: 1, hitStop: 0.055 },
   { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
@@ -283,6 +283,15 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
     state.swordScale = [1, 1];
     state.whetstonePlaced = false;
     state.awakenTimer = 0;
+    const layout = getFeedLayout();
+    state.buttons = {
+      primaryBtn: layout.primaryBtn,
+      resetBtn: layout.resetBtn,
+      detailBtn: layout.detailBtn,
+      whetstoneCard: layout.whetstoneCard,
+      centerSlotHit: layout.centerSlotHit,
+      muteHit: layout.muteHit,
+    };
   }
 
   function spawnRing(x, y, color, maxRadius = 64, lineWidth = 3.2, layer = 'front') {
@@ -378,8 +387,10 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
 
       state.phaseTimer += dt;
 
-      // Delayed HP damage trail smoothly catches up to real Boss HP
-      if (state.bossTrailHp > state.bossHp) {
+      // Delayed HP damage trail smoothly catches up to real Boss HP (and snaps to 0 on kill for clean slain bar)
+      if (state.bossHp <= 0) {
+        state.bossTrailHp = 0;
+      } else if (state.bossTrailHp > state.bossHp) {
         const diff = state.bossTrailHp - state.bossHp;
         state.bossTrailHp = Math.max(state.bossHp, state.bossTrailHp - Math.max(45, diff * 4.2) * dt);
       }
@@ -496,6 +507,9 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           state.comboCount = hit.combo;
           state.comboPop = 1;
           state.bossHp = Math.max(0, state.bossHp - hit.dmg);
+          if (state.bossHp <= 0) {
+            state.bossTrailHp = 0;
+          }
           state.totalDamage += hit.dmg;
           state.bossHitFlash = hit.finisher ? 0.26 : 0.18;
           state.vignetteFlash = hit.finisher ? 0.48 : 0.26;
@@ -1301,7 +1315,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         'rgba(9, 13, 22, 0.94)',
         9,
         {
-          trailRatio: state.bossTrailHp / state.bossMaxHp,
+          trailRatio: state.bossHp <= 0 ? 0 : state.bossTrailHp / state.bossMaxHp,
           trailColor: '#FEF08A',
         }
       );

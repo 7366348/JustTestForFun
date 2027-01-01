@@ -151,6 +151,15 @@ export function getActiveMergeTargetIds(game, drag, selectedInstanceId, selected
   return result;
 }
 
+export function getRecycleHoverBannerRect(recycleZone) {
+  return {
+    x: recycleZone.x + 12,
+    y: recycleZone.y + 72,
+    w: recycleZone.w - 24,
+    h: 60,
+  };
+}
+
 export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enemy', category = 'normal') {
   const minX = lane === 'player' ? FLOAT_ZONE_BOUNDS.playerMinX : FLOAT_ZONE_BOUNDS.enemyMinX;
   const maxX = lane === 'player' ? FLOAT_ZONE_BOUNDS.playerMaxX : FLOAT_ZONE_BOUNDS.enemyMaxX;
@@ -163,44 +172,44 @@ export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enem
   if (category === 'crit') {
     offsets = [
       [0, 0],
-      [0, -24],
-      [-54, -14],
-      [54, -14],
-      [0, 24],
-      [-48, 18],
-      [48, 18],
+      [0, -26],
+      [0, 26],
+      [-58, -24],
+      [58, -24],
+      [-58, 24],
+      [58, 24],
     ];
   } else if (category === 'gold') {
-    anchorX = Math.min(maxX, baseX + 56);
+    anchorX = Math.min(maxX, baseX + 86);
     anchorY = FLOAT_ZONE_BOUNDS.minY + 4;
     offsets = [
       [0, 0],
-      [0, 24],
-      [-42, 0],
-      [-42, 24],
-      [-76, 12],
+      [0, 26],
+      [-34, 0],
+      [-34, 26],
+      [-76, 26],
     ];
   } else if (category === 'poison') {
-    anchorX = Math.min(maxX, baseX + 42);
-    anchorY = Math.min(FLOAT_ZONE_BOUNDS.maxY, baseY + 18);
+    anchorX = Math.min(maxX, baseX + 46);
+    anchorY = Math.min(FLOAT_ZONE_BOUNDS.maxY, baseY + 26);
     offsets = [
       [0, 0],
-      [-42, 12],
-      [0, -24],
-      [-64, -10],
-      [-24, -26],
+      [-46, 0],
+      [0, -26],
+      [-68, -26],
+      [24, -26],
     ];
   } else {
     offsets = [
       [0, 0],
-      [-56, -18],
-      [56, -18],
-      [0, -28],
+      [0, -26],
       [0, 26],
-      [-54, 18],
-      [54, 18],
-      [-28, -28],
-      [28, -28],
+      [-62, -26],
+      [62, -26],
+      [-62, 26],
+      [62, 26],
+      [-86, 0],
+      [86, 0],
     ];
   }
 
@@ -215,10 +224,10 @@ export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enem
     for (const f of existingFloats) {
       const distX = Math.abs(f.x - cx);
       const distY = Math.abs(f.y - cy);
-      if (distX < 72 && distY < 26) {
+      if (distX < 84 && distY < 26) {
         collides = true;
       }
-      const d = Math.hypot(distX * 0.65, distY * 1.9);
+      const d = Math.hypot(distX * 0.55, distY * 2.2);
       if (d < minClearance) minClearance = d;
     }
     if (!collides) {
@@ -496,7 +505,38 @@ function getItemCenter(item) {
   return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
 }
 
-function buildShopPreviewSummary(itemId, tier = 1, rotated = false) {
+function getShopInspectorDesc(itemId, tier = 1) {
+  const def = getItemDef(itemId);
+  switch (def.id) {
+    case 'short_sword':
+      return '轻快斩击，适配磨刀石与沙漏连携';
+    case 'greatsword':
+      return '每相邻 1 件护甲，本次伤害 +25%';
+    case 'poison_dagger':
+      return `命中叠 ${getTierValue(def.poisonStacks, tier)} 层中毒，每秒持续扣血`;
+    case 'wooden_shield':
+      return `每 ${def.cooldown}s 获得 ${getTierValue(def.shield, tier)} 点护盾抵挡攻击`;
+    case 'tower_shield':
+      return `获 ${getTierValue(def.shield, tier)} 护盾；邻接武器附带 ${getTierValue(def.counterDamage, tier)} 反伤`;
+    case 'thornmail':
+      return `被动：受击反伤 ${getTierValue(def.thorns, tier)}，有护盾时翻倍`;
+    case 'whetstone': {
+      const dmgPct = Math.round(getTierValue(def.damageBonus, tier) * 100);
+      const critPct = Math.round(getTierValue(def.critBonus, tier) * 100);
+      return `被动：十字武器伤 +${dmgPct}%、暴击 +${critPct}%`;
+    }
+    case 'hourglass': {
+      const hastePct = Math.round(getTierValue(def.hasteBonus, tier) * 100);
+      return `被动：左右相邻装备冷却速度 +${hastePct}%`;
+    }
+    case 'money_pouch':
+      return `被动：每波 +${getTierValue(def.waveGold, tier)}G；邻接武器时暴击偷 ${getTierValue(def.critStealGold, tier)}G`;
+    default:
+      return getItemDesc(itemId, tier);
+  }
+}
+
+export function buildShopPreviewSummary(itemId, tier = 1, rotated = false) {
   const def = getItemDef(itemId);
   const { width, height } = getItemDimensions(itemId, rotated);
   const rotLabel = rotated && def.width !== def.height ? '·已旋转' : '';
@@ -511,7 +551,7 @@ function buildShopPreviewSummary(itemId, tier = 1, rotated = false) {
   if (def.cooldown) parts.push(`CD ${def.cooldown}s`);
   return {
     line1: parts.join(' · '),
-    line2: `★ ${getItemDesc(itemId, tier)}`,
+    line2: `★ ${getShopInspectorDesc(itemId, tier)}`,
   };
 }
 
@@ -1051,6 +1091,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       const def = getItemDef(drag.itemId);
       if (def.width === def.height) return;
       drag.rotated = !drag.rotated;
+      toast = null;
       audio?.play('rotate');
       haptics?.trigger('rotate');
       return;
@@ -1059,6 +1100,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       if (!canRotateCurrentTarget()) return;
       const res = rotateBagItem(game, selectedInstanceId);
       if (res.ok && !res.unchanged) {
+        toast = null;
         audio?.play('rotate');
         haptics?.trigger('rotate');
         persistState();
@@ -1070,6 +1112,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     if (selectedShopSlot !== null && game.phase === 'PREP') {
       if (!canRotateCurrentTarget()) return;
       selectedShopRotated = !selectedShopRotated;
+      toast = null;
       audio?.play('rotate');
       haptics?.trigger('rotate');
     }
@@ -1138,6 +1181,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           particles.length +
           rings.length,
         waveBannerText: waveBanner ? `${waveBanner.title} · ${waveBanner.subtitle}` : null,
+        toastText: toast ? toast.text : null,
         ownedRelics: game.ownedRelics.map((r) => r.id),
         runStats: game.runStats,
       };
@@ -1435,6 +1479,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             showToast(`金币不足（需要 ${offer.cost}G）`, '#f87171');
             return;
           }
+          toast = null;
           const cardRect = hitAreas.shopCards[i];
           drag = {
             source: 'shop',
@@ -1540,6 +1585,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           selectedInstanceId = item.instanceId;
           selectedShopSlot = null;
           selectedShopRotated = false;
+          toast = null;
           const itemCenter = getItemCenter(item);
           drag = {
             source: 'bag',
@@ -1574,6 +1620,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       drag.rawY = point.y;
       if (!drag.moved && Math.hypot(point.x - drag.startX, point.y - drag.startY) >= DRAG_THRESHOLD) {
         drag.moved = true;
+        toast = null;
         haptics?.trigger('pickup');
       }
       const effective = computeDragPoint(point, drag.pointerType, drag.moved);
@@ -1601,6 +1648,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       if (activeDrag.source === 'shop' && !activeDrag.moved) {
         selectedShopSlot = activeDrag.slotIndex;
         selectedInstanceId = null;
+        toast = null;
         audio?.play('click');
         haptics?.trigger('tap');
         return;
@@ -2163,7 +2211,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.fillStyle = '#F8FAFC';
         drawFittedText(ctx, info.line1, 20, 223, 258, 11, 9, '800');
         ctx.fillStyle = mergeCount > 0 ? THEME.goldTier : '#CBD5E1';
-        drawFittedText(ctx, info.line2, 20, 241, 258, 10, 9, '600');
+        drawFittedText(ctx, info.line2, 20, 241, 258, 10, 7.5, '600');
 
         drawButton(
           ctx,
@@ -2636,39 +2684,49 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         ctx.setLineDash([]);
         ctx.shadowBlur = 0;
 
-        ctx.fillStyle = hoveringRecycle ? '#fef08a' : '#fecaca';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        drawFittedText(
-          ctx,
-          hoveringRecycle
-            ? `松手立即回收「${dragDef.name}${'★'.repeat(drag.tier)}」`
-            : `拖至此处半价回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
-          w / 2,
-          hoveringRecycle ? rz.y + 20 : rz.y + 34,
-          334,
-          15,
-          12,
-          '800'
-        );
+        if (hoveringRecycle) {
+          // Subtle glowing drop-well indicator in upper half; confirmation banner renders ABOVE drag ghost
+          fillRoundRect(
+            ctx,
+            rz.x + 14,
+            rz.y + 10,
+            rz.w - 28,
+            56,
+            12,
+            'rgba(69, 10, 10, 0.42)',
+            'rgba(253, 224, 71, 0.46)',
+            1.4
+          );
+        } else {
+          ctx.fillStyle = '#fecaca';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          drawFittedText(
+            ctx,
+            `拖至此处半价回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
+            w / 2,
+            rz.y + 34,
+            334,
+            15,
+            12,
+            '800'
+          );
 
-        // Prominent expected gold refund pill (shifted to bottom when hovering so dragged ghost sits cleanly in the middle)
-        const pillY = hoveringRecycle ? rz.y + 96 : rz.y + 58;
-        fillRoundRect(
-          ctx,
-          w / 2 - 80,
-          pillY,
-          160,
-          32,
-          16,
-          hoveringRecycle ? 'rgba(234, 179, 8, 0.36)' : 'rgba(15, 23, 42, 0.72)',
-          hoveringRecycle ? '#fde047' : 'rgba(250, 204, 21, 0.65)',
-          1.6
-        );
-        ctx.fillStyle = '#fde047';
-        drawFittedText(ctx, `预计回收  +${refund}G`, w / 2, pillY + 16, 146, 15, 12, '800');
+          const pillY = rz.y + 58;
+          fillRoundRect(
+            ctx,
+            w / 2 - 80,
+            pillY,
+            160,
+            32,
+            16,
+            'rgba(15, 23, 42, 0.72)',
+            'rgba(250, 204, 21, 0.65)',
+            1.6
+          );
+          ctx.fillStyle = '#fde047';
+          drawFittedText(ctx, `预计回收  +${refund}G`, w / 2, pillY + 16, 146, 15, 12, '800');
 
-        if (!hoveringRecycle) {
           ctx.fillStyle = '#cbd5e1';
           drawFittedText(ctx, '拖入此处立即出售 · 拖回网格换位或同阶 2合1 升阶', w / 2, rz.y + 114, 336, 11, 9, '500');
         }
@@ -3176,11 +3234,12 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         );
       }
 
-      // Floating drag ghost rendered above everything except modals (no ghostTag over recycleZone so title never collides!)
+      // Floating drag ghost rendered above everything except modals (scales to 0.86x & 0.78 alpha when hovering recycle)
       if (drag && drag.moved) {
         const { width, height } = getItemDimensions(drag.itemId, drag.rotated);
-        const ghostW = width * CELL_SIZE;
-        const ghostH = height * CELL_SIZE;
+        const ghostScale = hoveringRecycle ? 0.86 : 1;
+        const ghostW = width * CELL_SIZE * ghostScale;
+        const ghostH = height * CELL_SIZE * ghostScale;
         drawPlacedItemTile(
           ctx,
           {
@@ -3200,6 +3259,57 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             time,
           }
         );
+
+        // Render recycle confirmation banner ABOVE the drag ghost so headline & refund pill are ALWAYS 100% unobstructed
+        if (hoveringRecycle && drag.source === 'bag') {
+          const refund = getItemSellPrice(drag.itemId, drag.tier);
+          const dragDef = getItemDef(drag.itemId);
+          const banner = getRecycleHoverBannerRect(hitAreas.recycleZone);
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+          ctx.shadowBlur = 12;
+          fillRoundRect(
+            ctx,
+            banner.x,
+            banner.y,
+            banner.w,
+            banner.h,
+            12,
+            'rgba(48, 8, 12, 0.92)',
+            'rgba(253, 224, 71, 0.86)',
+            1.8
+          );
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = '#fef08a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          drawFittedText(
+            ctx,
+            `松手立即回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
+            w / 2,
+            banner.y + 17,
+            banner.w - 20,
+            14,
+            11.5,
+            '800'
+          );
+
+          fillRoundRect(
+            ctx,
+            w / 2 - 76,
+            banner.y + 31,
+            152,
+            24,
+            12,
+            'rgba(234, 179, 8, 0.28)',
+            '#fde047',
+            1.3
+          );
+          ctx.fillStyle = '#fde047';
+          drawFittedText(ctx, `预计回收  +${refund}G`, w / 2, banner.y + 43, 140, 13, 11, '800');
+          ctx.restore();
+        }
       }
 
       // Combat floating numbers
