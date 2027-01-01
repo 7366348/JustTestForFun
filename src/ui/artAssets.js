@@ -749,51 +749,185 @@ const ENEMY_SVGS = {
     <polygon points="106,116 96,96 89,116" fill="#FEF9C3" stroke="#090D16" stroke-width="2.2"/>`
   ),
 
-  // Abyssal Crimson Dragon Lord Boss (猩红魔龙 - standing winged dragon lord, NO circular medallion!)
-  boss: wrapSvg(
-    '0 0 160 160',
-    `<defs>
-      <linearGradient id="bsScale" x1="0" y1="0" x2="1" y2="1">
+  // Abyssal Crimson Dragon Lord Boss (猩红魔龙 - Round 5 high-detail 220x180 winged dark-fantasy Boss)
+  boss: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" width="220" height="180">
+    <defs>
+      <linearGradient id="drWingMemL" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#991B1B"/>
+        <stop offset="42%" stop-color="#450A0A"/>
+        <stop offset="82%" stop-color="#1C060B"/>
+        <stop offset="100%" stop-color="#0B0409"/>
+      </linearGradient>
+      <linearGradient id="drWingMemR" x1="1" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#B91C1C"/>
+        <stop offset="45%" stop-color="#450A0A"/>
+        <stop offset="85%" stop-color="#1C060B"/>
+        <stop offset="100%" stop-color="#0B0409"/>
+      </linearGradient>
+      <linearGradient id="drWingBone" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#7F1D1D"/>
+        <stop offset="50%" stop-color="#3B0B10"/>
+        <stop offset="100%" stop-color="#140508"/>
+      </linearGradient>
+      <linearGradient id="drScaleMain" x1="0.2" y1="0" x2="0.8" y2="1">
         <stop offset="0%" stop-color="#EF4444"/>
-        <stop offset="46%" stop-color="#991B1B"/>
-        <stop offset="100%" stop-color="#28070B"/>
+        <stop offset="36%" stop-color="#991B1B"/>
+        <stop offset="76%" stop-color="#450A0A"/>
+        <stop offset="100%" stop-color="#1B0612"/>
       </linearGradient>
-      <linearGradient id="bsHorn" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="drBellyGold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FDE68A"/>
+        <stop offset="32%" stop-color="#C59B49"/>
+        <stop offset="72%" stop-color="#78350F"/>
+        <stop offset="100%" stop-color="#2E1308"/>
+      </linearGradient>
+      <linearGradient id="drHorn" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFBEB"/>
+        <stop offset="35%" stop-color="#E5B85B"/>
+        <stop offset="72%" stop-color="#78350F"/>
+        <stop offset="100%" stop-color="#1C0A05"/>
+      </linearGradient>
+      <radialGradient id="drMoltenCore" cx="50%" cy="46%" r="54%">
+        <stop offset="0%" stop-color="#FFFBEB"/>
+        <stop offset="28%" stop-color="#FDE047"/>
+        <stop offset="62%" stop-color="#F97316"/>
+        <stop offset="92%" stop-color="#DC2626"/>
+        <stop offset="100%" stop-color="#7F1D1D" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="drMawFire" cx="50%" cy="55%" r="55%">
         <stop offset="0%" stop-color="#FEF9C3"/>
-        <stop offset="48%" stop-color="#E5B85B"/>
-        <stop offset="100%" stop-color="#78350F"/>
-      </linearGradient>
-      <radialGradient id="bsCore" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#FEF08A"/>
-        <stop offset="50%" stop-color="#F97316"/>
-        <stop offset="100%" stop-color="#DC2626" stop-opacity="0"/>
+        <stop offset="45%" stop-color="#FB923C"/>
+        <stop offset="85%" stop-color="#DC2626"/>
+        <stop offset="100%" stop-color="#450A0A"/>
+      </radialGradient>
+      <radialGradient id="drBackAura" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#EF4444" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="#991B1B" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#090D16" stop-opacity="0"/>
       </radialGradient>
     </defs>
-    <!-- Sweeping dark dragon wings -->
-    <path d="M6,96 L36,34 L62,74 L30,126 Z" fill="#450A0A" stroke="#090D16" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M12,92 L36,42 L56,74" fill="none" stroke="#E5B85B" stroke-width="1.8" opacity="0.7"/>
-    <path d="M154,96 L124,34 L98,74 L130,126 Z" fill="#450A0A" stroke="#090D16" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M148,92 L124,42 L104,74" fill="none" stroke="#E5B85B" stroke-width="1.8" opacity="0.7"/>
-    <!-- Armored dragon chest & magma glow -->
-    <path d="M44,102 L116,102 L108,150 L52,150 Z" fill="#3B070B" stroke="#090D16" stroke-width="3.5"/>
-    <circle cx="80" cy="126" r="20" fill="url(#bsCore)"/>
-    <!-- Gilded sweeping crown horns -->
-    <path d="M50,50 Q22,26 20,6 Q46,20 66,38 Z" fill="url(#bsHorn)" stroke="#090D16" stroke-width="3"/>
-    <path d="M110,50 Q138,26 140,6 Q114,20 94,38 Z" fill="url(#bsHorn)" stroke="#090D16" stroke-width="3"/>
-    <polygon points="80,10 90,40 70,40" fill="url(#bsHorn)" stroke="#090D16" stroke-width="2.6"/>
-    <!-- Armored dragon head -->
-    <path d="M42,52 L80,30 L118,52 L114,102 L80,136 L46,102 Z" fill="url(#bsScale)" stroke="#090D16" stroke-width="3.6" stroke-linejoin="round"/>
-    <path d="M46,54 L80,35 L114,54" fill="none" stroke="#FDE68A" stroke-width="2.2" opacity="0.72"/>
-    <!-- Fierce brow crest -->
-    <path d="M48,64 L80,78 L112,64" fill="none" stroke="#E5B85B" stroke-width="3.5" stroke-linecap="round"/>
-    <!-- Blazing molten-gold eyes -->
-    <polygon points="52,74 74,83 56,90" fill="#FEF08A" stroke="#EA580C" stroke-width="1.8"/>
-    <polygon points="108,74 86,83 104,90" fill="#FEF08A" stroke="#EA580C" stroke-width="1.8"/>
-    <!-- Molten core & fangs -->
-    <polygon points="80,92 87,104 80,116 73,104" fill="#FB923C" stroke="#FEF08A" stroke-width="1.6"/>
-    <polygon points="60,112 67,128 72,114" fill="#FEF9C3" stroke="#090D16" stroke-width="1.5"/>
-    <polygon points="100,112 93,128 88,114" fill="#FEF9C3" stroke="#090D16" stroke-width="1.5"/>`
-  ),
+
+    <!-- Atmospheric crimson furnace backlight -->
+    <ellipse cx="110" cy="96" rx="94" ry="70" fill="url(#drBackAura)"/>
+
+    <!-- Sweeping Spiked Dragon Tail curling behind right flank -->
+    <path d="M128,136 C164,142 194,126 202,98 C206,84 196,76 188,82 C192,94 182,118 156,124 C144,127 134,126 126,124 Z" fill="url(#drScaleMain)" stroke="#090D16" stroke-width="3.2" stroke-linejoin="round"/>
+    <!-- Tail bone ridges & barbed spear tip -->
+    <polygon points="164,132 174,119 175,134" fill="url(#drHorn)" stroke="#090D16" stroke-width="1.8"/>
+    <polygon points="182,124 194,111 190,126" fill="url(#drHorn)" stroke="#090D16" stroke-width="1.8"/>
+    <polygon points="196,86 212,68 205,94 193,92" fill="url(#drHorn)" stroke="#090D16" stroke-width="2.2" stroke-linejoin="round"/>
+
+    <!-- LEFT MASSIVE BAT-DRAGON WING (asymmetric sweeping spread) -->
+    <g>
+      <!-- Wing membrane -->
+      <path d="M84,82 L54,28 L12,18 C16,44 10,64 6,84 C22,82 32,94 34,110 C48,100 60,104 68,118 C74,106 82,98 88,96 Z" fill="url(#drWingMemL)" stroke="#090D16" stroke-width="3.2" stroke-linejoin="round"/>
+      <!-- Warm fiery wing edge backlight -->
+      <path d="M12,18 L54,28 L84,82" fill="none" stroke="#FDBA74" stroke-width="2.2" opacity="0.72"/>
+      <path d="M8,84 C22,82 32,94 34,110 C48,100 60,104 68,118" fill="none" stroke="#EF4444" stroke-width="1.6" opacity="0.58"/>
+      <!-- Wing finger struts & membrane veins -->
+      <path d="M54,28 L10,54 M54,28 L24,84 M54,28 L48,103 M54,28 L70,111" stroke="#090D16" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M54,28 L10,54 M54,28 L24,84 M54,28 L48,103 M54,28 L70,111" stroke="#7F1D1D" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M22,40 Q34,48 40,62 M34,62 Q46,70 54,84" fill="none" stroke="#DC2626" stroke-width="1" opacity="0.45"/>
+      <!-- Muscular wing arm bone & knuckle claw spike -->
+      <path d="M88,82 L55,24 L10,16 L51,33 L82,92 Z" fill="url(#drWingBone)" stroke="#090D16" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="54,25 46,8 61,21" fill="url(#drHorn)" stroke="#090D16" stroke-width="2"/>
+    </g>
+
+    <!-- RIGHT MASSIVE BAT-DRAGON WING (higher dramatic flare) -->
+    <g>
+      <path d="M136,82 L168,24 L212,12 C206,40 212,62 215,82 C198,80 188,92 186,108 C172,98 160,102 152,116 C146,104 138,98 132,96 Z" fill="url(#drWingMemR)" stroke="#090D16" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M212,12 L168,24 L136,82" fill="none" stroke="#FDE68A" stroke-width="2.4" opacity="0.8"/>
+      <path d="M213,82 C198,80 188,92 186,108 C172,98 160,102 152,116" fill="none" stroke="#F97316" stroke-width="1.6" opacity="0.62"/>
+      <!-- Wing finger struts -->
+      <path d="M168,24 L212,50 M168,24 L196,82 M168,24 L172,101 M168,24 L150,109" stroke="#090D16" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M168,24 L212,50 M168,24 L196,82 M168,24 L172,101 M168,24 L150,109" stroke="#991B1B" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M198,38 Q186,46 180,60 M186,60 Q174,68 166,82" fill="none" stroke="#EF4444" stroke-width="1" opacity="0.45"/>
+      <!-- Wing arm bone & knuckle claw -->
+      <path d="M132,82 L167,20 L214,10 L171,29 L138,92 Z" fill="url(#drWingBone)" stroke="#090D16" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="168,21 176,4 161,17" fill="url(#drHorn)" stroke="#090D16" stroke-width="2"/>
+    </g>
+
+    <!-- ARMORED SCALED DRAGON TORSO & NECK -->
+    <path d="M74,80 C66,102 68,136 80,156 L140,156 C152,136 154,102 146,80 C134,70 86,70 74,80 Z" fill="url(#drScaleMain)" stroke="#090D16" stroke-width="3.4" stroke-linejoin="round"/>
+    <!-- Cool deep-violet under-bounce shadow on lower flank -->
+    <path d="M74,126 C80,146 92,154 110,155 C128,154 140,146 146,126 C134,136 86,136 74,126 Z" fill="#3B0764" opacity="0.42"/>
+    <!-- Segmented Dark-Gold Abdominal Armor Plates -->
+    <path d="M88,128 Q110,136 132,128 L128,140 Q110,147 92,140 Z" fill="url(#drBellyGold)" stroke="#090D16" stroke-width="2"/>
+    <path d="M92,141 Q110,148 128,141 L124,152 Q110,158 96,152 Z" fill="url(#drBellyGold)" stroke="#090D16" stroke-width="2"/>
+    <path d="M95,153 Q110,158 125,153 L121,162 Q110,166 99,162 Z" fill="#78350F" stroke="#090D16" stroke-width="1.8"/>
+
+    <!-- GLOWING MOLTEN CHEST CORE (cracked magma heart) -->
+    <circle cx="110" cy="112" r="24" fill="url(#drMoltenCore)"/>
+    <polygon points="110,95 124,108 118,126 102,126 96,108" fill="#F97316" stroke="#090D16" stroke-width="2.4" stroke-linejoin="round"/>
+    <polygon points="110,99 120,109 115,122 105,122 100,109" fill="#FEF08A"/>
+    <polygon points="110,103 115,110 110,118 105,110" fill="#FFFFFF"/>
+    <!-- Obsidian armor fissure cracks over core -->
+    <path d="M98,107 L107,111 L104,122 M122,107 L113,111 L116,122 M110,96 L110,104" fill="none" stroke="#1C060B" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- POWERFUL CLAWED FORELIMBS -->
+    <!-- Left foreleg & talons -->
+    <path d="M78,104 C58,112 52,130 58,148 L76,148 C74,134 78,124 88,118 Z" fill="url(#drScaleMain)" stroke="#090D16" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="56,146 46,162 60,152" fill="#FEF9C3" stroke="#090D16" stroke-width="2"/>
+    <polygon points="64,148 58,166 70,153" fill="#FEF9C3" stroke="#090D16" stroke-width="2"/>
+    <polygon points="73,147 72,164 80,151" fill="#FEF9C3" stroke="#090D16" stroke-width="2"/>
+    <!-- Right foreleg & talons -->
+    <path d="M142,104 C162,112 168,130 162,148 L144,148 C146,134 142,124 132,118 Z" fill="url(#drScaleMain)" stroke="#090D16" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="164,146 174,162 160,152" fill="#FEF9C3" stroke="#090D16" stroke-width="2"/>
+    <polygon points="156,148 162,166 150,153" fill="#FEF9C3" stroke="#090D16" stroke-width="2"/>
+    <polygon points="147,147 148,164 140,151" fill="#FEF9C3" stroke="#090D16" stroke-width="2"/>
+
+    <!-- REGAL DRAGON HEAD, SERRATED CURVED HORNS & ROARING MAW -->
+    <!-- Back serrated curved horns (ivory to charred bronze) -->
+    <path d="M88,42 C70,28 56,18 52,4 C68,10 84,22 98,34 Z" fill="url(#drHorn)" stroke="#090D16" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M132,42 C150,28 164,18 168,4 C152,10 136,22 122,34 Z" fill="url(#drHorn)" stroke="#090D16" stroke-width="2.8" stroke-linejoin="round"/>
+    <!-- Horn serration rings -->
+    <path d="M64,15 L72,22 M74,23 L82,30 M156,15 L148,22 M146,23 L138,30" stroke="#451A03" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- Multi-layered dark-gold / crimson-iron crown spikes -->
+    <polygon points="110,12 117,36 103,36" fill="url(#drHorn)" stroke="#090D16" stroke-width="2.4"/>
+    <polygon points="94,20 104,40 88,40" fill="#B45309" stroke="#090D16" stroke-width="2"/>
+    <polygon points="126,20 116,40 132,40" fill="#B45309" stroke="#090D16" stroke-width="2"/>
+    <!-- Cheekbone frill spikes -->
+    <polygon points="78,56 58,50 74,68" fill="#7F1D1D" stroke="#090D16" stroke-width="2.4"/>
+    <polygon points="142,56 162,50 146,68" fill="#7F1D1D" stroke="#090D16" stroke-width="2.4"/>
+
+    <!-- Armored Dragon Skull & Snout -->
+    <path d="M78,44 L110,28 L142,44 L146,72 L134,92 L110,104 L86,92 L74,72 Z" fill="url(#drScaleMain)" stroke="#090D16" stroke-width="3.4" stroke-linejoin="round"/>
+    <!-- Warm top rim highlight on skull plates -->
+    <path d="M82,45 L110,32 L138,45" fill="none" stroke="#FDE68A" stroke-width="2.2" opacity="0.82"/>
+    <path d="M110,32 L110,64" stroke="#FDBA74" stroke-width="1.8" opacity="0.62"/>
+
+    <!-- Deep shadowed brow ridge -->
+    <path d="M80,53 L110,64 L140,53 L136,62 L110,70 L84,62 Z" fill="#1C060B" stroke="#C59B49" stroke-width="1.4"/>
+
+    <!-- Blazing Amber / Molten-Gold Glowing Eyes -->
+    <polygon points="84,59 103,66 88,71" fill="#F97316" stroke="#090D16" stroke-width="1.4"/>
+    <polygon points="87,61 100,66 89,69" fill="#FEF08A"/>
+    <circle cx="93" cy="65" r="2.2" fill="#FFFFFF"/>
+
+    <polygon points="136,59 117,66 132,71" fill="#F97316" stroke="#090D16" stroke-width="1.4"/>
+    <polygon points="133,61 120,66 131,69" fill="#FEF08A"/>
+    <circle cx="127" cy="65" r="2.2" fill="#FFFFFF"/>
+
+    <!-- Snout nostrils -->
+    <ellipse cx="102" cy="74" rx="2.4" ry="1.4" transform="rotate(-18 102 74)" fill="#090D16"/>
+    <ellipse cx="118" cy="74" rx="2.4" ry="1.4" transform="rotate(18 118 74)" fill="#090D16"/>
+
+    <!-- Roaring Open Dragon Maw with Molten Throat Fire & Razor Fangs -->
+    <path d="M86,80 Q110,74 134,80 L128,100 Q110,110 92,100 Z" fill="url(#drMawFire)" stroke="#090D16" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Inner throat white-hot flame -->
+    <ellipse cx="110" cy="91" rx="11" ry="6.5" fill="#FEF08A" opacity="0.88"/>
+    <ellipse cx="110" cy="92" rx="6" ry="3.5" fill="#FFFFFF" opacity="0.92"/>
+    <!-- Upper sharp white fangs -->
+    <polygon points="90,80 95,93 99,81" fill="#FFFFFF" stroke="#090D16" stroke-width="1.4"/>
+    <polygon points="101,79 104,88 107,79" fill="#FEF9C3" stroke="#090D16" stroke-width="1.2"/>
+    <polygon points="113,79 116,88 119,79" fill="#FEF9C3" stroke="#090D16" stroke-width="1.2"/>
+    <polygon points="121,81 125,93 130,80" fill="#FFFFFF" stroke="#090D16" stroke-width="1.4"/>
+    <!-- Lower fangs & armored chin spike -->
+    <polygon points="96,99 100,90 103,100" fill="#FEF9C3" stroke="#090D16" stroke-width="1.2"/>
+    <polygon points="117,100 120,90 124,99" fill="#FEF9C3" stroke="#090D16" stroke-width="1.2"/>
+    <polygon points="104,102 110,113 116,102" fill="url(#drHorn)" stroke="#090D16" stroke-width="1.8"/>
+  </svg>`,
 };
 
 // 8 Bespoke Magical Relic Medallion / Crest SVG Illustrations

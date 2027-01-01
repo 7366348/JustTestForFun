@@ -1,5 +1,5 @@
 import { getItemDef } from '../core/items.js';
-import { fillRoundRect, font, roundRectPath } from './canvasUtils.js';
+import { drawBossMagicCircle, fillRoundRect, font, roundRectPath } from './canvasUtils.js';
 import {
   THEME,
   getEnemySvg,
@@ -655,7 +655,8 @@ export function drawPlacedItemTile(ctx, rect, itemId, tier = 1, options = {}) {
 }
 
 export function drawHeroAvatar(ctx, cx, cy, radius = 28, options = {}) {
-  const { shield = 0, hitFlash = 0 } = options;
+  const { shield = 0, hitFlash = 0, time = 0 } = options;
+  const breathY = time ? Math.sin(time * 2.8) * 1.6 : 0;
   ctx.save();
   ctx.translate(cx, cy);
 
@@ -689,7 +690,7 @@ export function drawHeroAvatar(ctx, cx, cy, radius = 28, options = {}) {
   const sprite = spriteCache.getSvgSprite('hero:knight', getHeroSvg());
   if (sprite) {
     const drawSize = radius * 2.34;
-    ctx.drawImage(sprite, -drawSize / 2, -drawSize * 0.54, drawSize, drawSize);
+    ctx.drawImage(sprite, -drawSize / 2, -drawSize * 0.54 + breathY, drawSize, drawSize);
     if (hitFlash > 0) {
       const flashGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 1.15);
       flashGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.75, hitFlash * 3.2)})`);
@@ -752,32 +753,69 @@ export function drawRelicEmblem(ctx, relic, cx, cy, radius = 22) {
   ctx.restore();
 }
 
-export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34) {
+export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34, options = {}) {
+  const {
+    time = 0,
+    knockbackX = 0,
+    knockbackY = 0,
+    showMagicCircle = null,
+    dissolveProgress = 0,
+  } = options;
+
   ctx.save();
   ctx.translate(cx, cy);
 
   const isBoss = enemy.kind === 'boss';
   const isElite = enemy.kind === 'elite';
   const flash = enemy.hitFlash > 0;
+  const shouldDrawCircle = showMagicCircle !== null ? showMagicCircle : isBoss;
+  const dissolve = Math.max(0, Math.min(1, dissolveProgress));
+
+  // Rotating crimson/molten dungeon magic circle on the ground beneath Boss
+  if (shouldDrawCircle && dissolve < 0.95) {
+    drawBossMagicCircle(
+      ctx,
+      0,
+      radius * 0.84,
+      radius * (isBoss ? 1.55 : 1.2),
+      radius * (isBoss ? 0.42 : 0.34),
+      time,
+      { alpha: Math.max(0, 1 - dissolve * 1.15) }
+    );
+  }
 
   // Ground contact shadow on dungeon floor
-  const shadowGrad = ctx.createRadialGradient(0, radius * 0.88, 2, 0, radius * 0.88, radius * 1.18);
-  shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
-  shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = shadowGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, radius * 0.88, radius * 1.14, radius * 0.34, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (dissolve < 0.9) {
+    const shadowGrad = ctx.createRadialGradient(0, radius * 0.88, 2, 0, radius * 0.88, radius * (isBoss ? 1.48 : 1.18));
+    shadowGrad.addColorStop(0, `rgba(0, 0, 0, ${0.68 * (1 - dissolve)})`);
+    shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shadowGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, radius * 0.88, radius * (isBoss ? 1.42 : 1.14), radius * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Apply living breathing bob + physical hit knockback recoil
+  const breathBob = time && dissolve === 0 ? Math.sin(time * (isBoss ? 2.4 : 3.0)) * (isBoss ? 2.6 : 1.5) : 0;
+  const breathScale = time && isBoss && dissolve === 0 ? 1 + Math.sin(time * 2.4) * 0.018 : 1;
+  ctx.translate(knockbackX, knockbackY + breathBob);
+  if (breathScale !== 1) ctx.scale(breathScale, breathScale);
 
   // Atmospheric back-aura for Boss / Enrage / Elite (no stiff border ring!)
   if (isBoss || enemy.enrageStacks > 0) {
-    const aura = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius * 1.5);
-    aura.addColorStop(0, enemy.enrageStacks > 0 ? 'rgba(239, 68, 68, 0.44)' : 'rgba(220, 38, 38, 0.32)');
-    aura.addColorStop(0.6, 'rgba(127, 29, 29, 0.14)');
+    const pulse = 0.88 + 0.12 * Math.sin(time * 4.2);
+    const aura = ctx.createRadialGradient(0, 0, radius * 0.12, 0, 0, radius * 1.75);
+    aura.addColorStop(
+      0,
+      enemy.enrageStacks > 0
+        ? `rgba(239, 68, 68, ${0.46 * pulse * (1 - dissolve)})`
+        : `rgba(220, 38, 38, ${0.34 * pulse * (1 - dissolve)})`
+    );
+    aura.addColorStop(0.55, `rgba(153, 27, 27, ${0.15 * (1 - dissolve)})`);
     aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 1.75, 0, Math.PI * 2);
     ctx.fill();
   } else if (isElite) {
     const aura = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius * 1.38);
@@ -792,17 +830,77 @@ export function drawEnemyAvatar(ctx, enemy, cx, cy, radius = 34) {
   const kind = enemy.kind || 'skeleton';
   const sprite = spriteCache.getSvgSprite(`enemy:${kind}`, getEnemySvg(kind));
   if (sprite) {
-    const drawSize = radius * (isBoss ? 2.48 : 2.32);
-    ctx.drawImage(sprite, -drawSize / 2, -drawSize * 0.54, drawSize, drawSize);
-    if (flash) {
-      const flashGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 1.2);
-      flashGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.78, enemy.hitFlash * 3.5)})`);
-      flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = flashGrad;
+    const natW = sprite.width || sprite.naturalWidth || 160;
+    const natH = sprite.height || sprite.naturalHeight || 160;
+    const aspect = natW / Math.max(1, natH);
+    const drawH = radius * (isBoss ? 2.52 : 2.32);
+    const drawW = drawH * aspect;
+
+    ctx.save();
+    if (dissolve > 0) {
+      ctx.globalAlpha = Math.max(0, 1 - dissolve * 1.15);
+      const shatterScale = 1 + dissolve * 0.16;
+      ctx.scale(shatterScale, shatterScale);
+    }
+    ctx.drawImage(sprite, -drawW / 2, -drawH * 0.53, drawW, drawH);
+
+    // Pulsing molten chest core & blazing eye glow for Boss
+    if (isBoss && dissolve < 0.7) {
+      const corePulse = 0.55 + 0.45 * Math.sin(time * 4.5);
+      const coreY = drawH * 0.09;
+      const coreGlow = ctx.createRadialGradient(0, coreY, 1, 0, coreY, drawH * 0.22);
+      coreGlow.addColorStop(0, `rgba(255, 251, 235, ${0.42 * corePulse})`);
+      coreGlow.addColorStop(0.45, `rgba(249, 115, 22, ${0.32 * corePulse})`);
+      coreGlow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = coreGlow;
       ctx.beginPath();
-      ctx.arc(0, 0, radius * 1.2, 0, Math.PI * 2);
+      ctx.arc(0, coreY, drawH * 0.22, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Pure-white hit flash silhouette burst on strike
+    if (flash) {
+      const intensity = Math.min(1, enemy.hitFlash * 5.2);
+      ctx.save();
+      if (typeof ctx.filter !== 'undefined') {
+        ctx.globalAlpha = Math.min(0.92, intensity);
+        ctx.filter = 'brightness(8) saturate(0)';
+        ctx.drawImage(sprite, -drawW / 2, -drawH * 0.53, drawW, drawH);
+        ctx.filter = 'none';
+      } else {
+        const flashGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 1.35);
+        flashGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.88, intensity)})`);
+        flashGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = flashGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Shatter fissure crack lines during Boss dissolve
+    if (dissolve > 0.02 && dissolve < 0.92) {
+      const crackAlpha = Math.sin(dissolve * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = crackAlpha;
+      ctx.strokeStyle = '#FEF08A';
+      ctx.shadowColor = '#F97316';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-drawW * 0.24, -drawH * 0.22);
+      ctx.lineTo(-drawW * 0.04, -drawH * 0.02);
+      ctx.lineTo(drawW * 0.18, -drawH * 0.2);
+      ctx.moveTo(-drawW * 0.04, -drawH * 0.02);
+      ctx.lineTo(-drawW * 0.16, drawH * 0.24);
+      ctx.moveTo(-drawW * 0.04, -drawH * 0.02);
+      ctx.lineTo(drawW * 0.2, drawH * 0.18);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
     ctx.restore();
     return;
   }

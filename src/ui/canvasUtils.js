@@ -601,6 +601,9 @@ export function drawButton(ctx, rect, label, options = {}) {
     bevelHeight = 3,
     topHighlight = 'rgba(255, 240, 210, 0.14)',
     textShadow = true,
+    innerBorder = null,
+    shimmerTime = null,
+    leftIcon = null,
   } = options;
 
   ctx.save();
@@ -640,21 +643,43 @@ export function drawButton(ctx, rect, label, options = {}) {
   }
   fillRoundRect(ctx, rect.x, rect.y, rect.w, faceH, radius, fill, border, 1.25);
 
-  // Crisp 1px top highlight rim
+  // Crisp 1px top highlight rim + optional forged inner frame + metallic shimmer sweep
+  ctx.save();
+  roundRectPath(ctx, rect.x + 1, rect.y + 1, rect.w - 2, faceH - 2, Math.max(2, radius - 1));
+  ctx.clip();
   if (topHighlight && rect.w > 16) {
-    ctx.save();
-    roundRectPath(ctx, rect.x + 1, rect.y + 1, rect.w - 2, faceH - 2, Math.max(2, radius - 1));
-    ctx.clip();
     ctx.fillStyle = topHighlight;
-    ctx.fillRect(rect.x + 2, rect.y + 1, rect.w - 4, 1.2);
-    ctx.restore();
+    ctx.fillRect(rect.x + 2, rect.y + 1, rect.w - 4, 1.4);
+  }
+  if (shimmerTime !== null && !disabled) {
+    const cycle = (shimmerTime * 0.52) % 2.6;
+    if (cycle < 1.1) {
+      const p = cycle / 1.1;
+      const sx = rect.x - 40 + p * (rect.w + 80);
+      const sheen = ctx.createLinearGradient(sx - 28, rect.y, sx + 28, rect.y + faceH);
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      sheen.addColorStop(0.5, 'rgba(255, 248, 220, 0.24)');
+      sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(rect.x, rect.y, rect.w, faceH);
+    }
+  }
+  ctx.restore();
+
+  if (innerBorder && rect.w >= 48 && faceH >= 28) {
+    roundRectPath(ctx, rect.x + 3.5, rect.y + 3.5, rect.w - 7, faceH - 7, Math.max(2, radius - 3));
+    ctx.strokeStyle = innerBorder;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
   }
 
   if (label) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const textMaxW = Math.max(12, rect.w - 10);
+    const iconShift = leftIcon ? 11 : 0;
+    const textMaxW = Math.max(12, rect.w - 14 - (leftIcon ? 24 : 0));
     const centerY = rect.y + faceH / 2;
+    const labelY = subLabel ? centerY - 9 : centerY + 0.5;
     if (textShadow) {
       ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
       ctx.shadowBlur = 3;
@@ -662,34 +687,67 @@ export function drawButton(ctx, rect, label, options = {}) {
     }
     ctx.fillStyle = textColor;
     if (subLabel) {
-      drawFittedText(ctx, label, rect.x + rect.w / 2, centerY - 9, textMaxW, fontSize, 10, '700');
+      const fitted = drawFittedText(ctx, label, rect.x + rect.w / 2 + iconShift, labelY, textMaxW, fontSize, 10, '800');
+      if (leftIcon === 'crossed_swords') {
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.font = font(fitted.fontSize, '800');
+        const tw = ctx.measureText(fitted.text).width;
+        drawVectorCrossedSwords(ctx, rect.x + rect.w / 2 + iconShift - tw / 2 - 14, labelY, 15, THEME.goldBright);
+      }
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
-      ctx.fillStyle = 'rgba(255, 245, 230, 0.86)';
+      ctx.fillStyle = 'rgba(255, 245, 230, 0.88)';
       drawFittedText(
         ctx,
         subLabel,
         rect.x + rect.w / 2,
         centerY + 11,
-        textMaxW,
+        Math.max(12, rect.w - 14),
         Math.max(10, fontSize - 5),
         9,
         '500'
       );
     } else {
-      drawFittedText(ctx, label, rect.x + rect.w / 2, centerY + 0.5, textMaxW, fontSize, 9, '700');
+      const fitted = drawFittedText(ctx, label, rect.x + rect.w / 2 + iconShift, labelY, textMaxW, fontSize, 9, '800');
+      if (leftIcon === 'crossed_swords') {
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.font = font(fitted.fontSize, '800');
+        const tw = ctx.measureText(fitted.text).width;
+        drawVectorCrossedSwords(ctx, rect.x + rect.w / 2 + iconShift - tw / 2 - 14, labelY, 15, THEME.goldBright);
+      }
     }
   }
   ctx.restore();
 }
 
-export function drawBar(ctx, x, y, w, h, ratio, fillColor, bgColor = 'rgba(10, 14, 23, 0.92)', radius = 5) {
+export function drawBar(
+  ctx,
+  x,
+  y,
+  w,
+  h,
+  ratio,
+  fillColor,
+  bgColor = 'rgba(10, 14, 23, 0.92)',
+  radius = 5,
+  options = {}
+) {
   const clamped = Math.max(0, Math.min(1, ratio));
+  const { trailRatio = null, trailColor = '#FEF08A' } = options;
   // Forged-iron recessed bar track with restrained dark bronze outline
   fillRoundRect(ctx, x, y, w, h, radius, bgColor, 'rgba(148, 126, 94, 0.34)', 1);
+  const fillH = Math.max(2, h - 2);
+  if (trailRatio !== null) {
+    const clampedTrail = Math.max(clamped, Math.min(1, trailRatio));
+    if (clampedTrail > clamped + 0.004) {
+      const trailW = Math.max(4, (w - 2) * clampedTrail);
+      fillRoundRect(ctx, x + 1, y + 1, trailW, fillH, Math.max(2, radius - 1), trailColor);
+    }
+  }
   if (clamped > 0) {
     const fillW = Math.max(4, (w - 2) * clamped);
-    const fillH = Math.max(2, h - 2);
     fillRoundRect(ctx, x + 1, y + 1, fillW, fillH, Math.max(2, radius - 1), fillColor);
     if (fillH >= 6) {
       ctx.save();
@@ -700,6 +758,124 @@ export function drawBar(ctx, x, y, w, h, ratio, fillColor, bgColor = 'rgba(10, 1
       ctx.restore();
     }
   }
+}
+
+// Thick curved crescent sword-qi slash arc (white-hot core + molten-gold/crimson outer sweep)
+export function drawCrescentSlash(ctx, x, y, radius, angle, progress, options = {}) {
+  const {
+    outerColor = '#F97316',
+    midColor = '#FACC15',
+    coreColor = '#FFFFFF',
+    thickness = 16,
+    alpha = 1,
+    flip = 1,
+  } = options;
+  const p = Math.max(0, Math.min(1, progress));
+  const sweepSpan = 1.65 + p * 0.45;
+  const startA = -sweepSpan * 0.55;
+  const endA = sweepSpan * 0.45;
+  const fade = Math.max(0, alpha * (1 - p * 0.72));
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  if (flip < 0) ctx.scale(1, -1);
+  ctx.globalAlpha = fade;
+
+  // Outer glowing crimson/gold crescent body
+  ctx.shadowColor = outerColor;
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, startA, endA, false);
+  ctx.arc(0, thickness * 0.35, Math.max(6, radius - thickness), endA, startA, true);
+  ctx.closePath();
+  const outerGrad = ctx.createLinearGradient(-radius, 0, radius, 0);
+  outerGrad.addColorStop(0, 'rgba(239, 68, 68, 0.15)');
+  outerGrad.addColorStop(0.5, outerColor);
+  outerGrad.addColorStop(0.85, midColor);
+  outerGrad.addColorStop(1, 'rgba(255, 255, 255, 0.95)');
+  ctx.fillStyle = outerGrad;
+  ctx.fill();
+
+  // Inner white-hot razor core
+  ctx.shadowColor = midColor;
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius - 1.5, startA + 0.15, endA, false);
+  ctx.arc(0, thickness * 0.18, Math.max(6, radius - thickness * 0.46), endA, startA + 0.15, true);
+  ctx.closePath();
+  ctx.fillStyle = coreColor;
+  ctx.fill();
+  ctx.restore();
+}
+
+// Rotating dark-crimson / molten arcane rune circle beneath Boss on dungeon floor
+export function drawBossMagicCircle(ctx, cx, cy, rx, ry, time = 0, options = {}) {
+  const {
+    primary = 'rgba(239, 68, 68, 0.48)',
+    secondary = 'rgba(251, 146, 60, 0.34)',
+    alpha = 1,
+  } = options;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / Math.max(1, rx));
+  ctx.globalAlpha = alpha;
+
+  const pulse = 0.85 + 0.15 * Math.sin(time * 3.5);
+
+  // Outer molten halo
+  const halo = ctx.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx * 1.15);
+  halo.addColorStop(0, 'rgba(220, 38, 38, 0.26)');
+  halo.addColorStop(0.65, 'rgba(153, 27, 27, 0.12)');
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx * 1.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotating outer rune ring
+  ctx.save();
+  ctx.rotate(time * 0.45);
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 2.2;
+  ctx.setLineDash([12, 7]);
+  ctx.beginPath();
+  ctx.arc(0, 0, rx * 0.96, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 6 rune ticks around outer circle
+  ctx.fillStyle = secondary;
+  for (let i = 0; i < 6; i += 1) {
+    const a = (Math.PI * 2 * i) / 6;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * rx * 0.84, Math.sin(a) * rx * 0.84, 2.8 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Counter-rotating inner sigil ring & hexagram
+  ctx.save();
+  ctx.rotate(-time * 0.35);
+  ctx.strokeStyle = secondary;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx * 0.72, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (let i = 0; i < 3; i += 1) {
+    const a = (Math.PI * 2 * i) / 3;
+    const x = Math.cos(a) * rx * 0.68;
+    const y = Math.sin(a) * rx * 0.68;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
 }
 
 export function drawFittedText(

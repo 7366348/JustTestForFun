@@ -1159,7 +1159,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         border: 'rgba(255, 255, 255, 0.07)',
       });
 
-      // Subtle warm left & right dungeon torchlight glow inside arena
+      // Subtle warm left & right dungeon torchlight + central arena spotlight & depth vignette
       const torchFlicker = 0.85 + 0.15 * Math.sin(time * 5.2);
       ctx.save();
       const lGlow = ctx.createRadialGradient(34, 108, 4, 34, 108, 68);
@@ -1172,19 +1172,28 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       rGlow.addColorStop(1, 'rgba(194, 65, 12, 0)');
       ctx.fillStyle = rGlow;
       ctx.fillRect(w - 134, 70, 120, 136);
+
+      // Central top-down arena spotlight for crisp figure-ground depth
+      const arenaSpot = ctx.createRadialGradient(w / 2, 118, 12, w / 2, 128, 180);
+      arenaSpot.addColorStop(0, 'rgba(255, 240, 210, 0.07)');
+      arenaSpot.addColorStop(0.65, 'rgba(15, 23, 42, 0)');
+      arenaSpot.addColorStop(1, 'rgba(4, 7, 14, 0.42)');
+      ctx.fillStyle = arenaSpot;
+      ctx.fillRect(14, 70, w - 28, 138);
       ctx.restore();
-      drawAmbientEmbers(ctx, 12, 68, w - 24, 142, time, 10);
 
       const waveData = game.phase === 'COMBAT' && game.combat ? game.combat : getPreviewWave(game);
       const enemies = game.phase === 'COMBAT' && game.combat ? game.combat.enemies : waveData.enemies;
       const waveTitle = game.phase === 'COMBAT' && game.combat ? game.combat.waveTitle : waveData.title;
+      const isBossWave = waveData.type === 'boss' || waveData.waveType === 'boss';
+      drawAmbientEmbers(ctx, 12, 68, w - 24, 142, time, isBossWave ? 16 : 10);
 
-      ctx.fillStyle = waveData.type === 'boss' || waveData.waveType === 'boss' ? '#FCA5A5' : '#E2E8F0';
+      ctx.fillStyle = isBossWave ? '#FCA5A5' : '#E2E8F0';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       drawFittedText(ctx, waveTitle, w / 2, 74, w - 48, 12, 10, '700');
 
-      // Left: Standing Ironclad Knight Hero (unclipped over ground shadow)
+      // Left: Standing Ironclad Knight Hero (unclipped over ground shadow, living idle breath)
       const playerShield = game.phase === 'COMBAT' && game.combat
         ? game.combat.player.shield
         : game.relicMods.startShield || 0;
@@ -1193,6 +1202,7 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       drawHeroAvatar(ctx, 80, 128, 28, {
         shield: playerShield,
         hitFlash: playerHitFlash,
+        time,
       });
 
       // Player HP bar + dedicated ice-cyan shield overlay bar
@@ -1202,10 +1212,14 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         const sW = Math.max(8, 102 * shieldRatio);
         fillRoundRect(ctx, 29, 161, sW, 3.5, 2, THEME.iceCyanBright);
       }
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+      ctx.shadowBlur = 3;
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, `${game.hp}/${game.maxHp}`, 80, 170.5, 96, 9, 8, '700');
+      drawFittedText(ctx, `${game.hp}/${game.maxHp}`, 80, 170.5, 96, 9, 8, '800');
+      ctx.restore();
 
       // Player status pills below HP bar (pure vector shield icon, NO emoji)
       if (playerShield > 0) {
@@ -1227,20 +1241,38 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
         drawFittedText(ctx, `遗物 ×${game.ownedRelics.length}`, 80, 186, 112, 10, 8, '600');
       }
 
-      // VS divider
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
-      ctx.font = font(12, '800');
+      // Antique Dark-Gold Micro-Crest VS Emblem
+      ctx.save();
+      ctx.translate(152, 130);
+      ctx.fillStyle = 'rgba(13, 17, 26, 0.88)';
+      ctx.strokeStyle = 'rgba(197, 155, 73, 0.46)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-14, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = THEME.goldTier;
+      ctx.font = font(9.5, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('VS', 146, 130);
+      ctx.fillText('VS', 0, 0.5);
+      ctx.restore();
 
-      // Right: Standing Enemies
+      // Right: Standing Enemies (enlarged Winged Crimson Dragon Lord with magic circle on Wave 10!)
       enemies.forEach((enemy, idx) => {
         const pos = getEnemyPosition(idx, enemies.length);
-        const radius = enemies.length === 1 ? (enemy.kind === 'boss' ? 31 : 27) : 22;
+        const isBoss = enemy.kind === 'boss';
+        const radius = enemies.length === 1 ? (isBoss ? 36 : 27) : 22;
         ctx.save();
         if (enemy.hp <= 0) ctx.globalAlpha = 0.25;
-        drawEnemyAvatar(ctx, enemy, pos.x, pos.y - 8, radius);
+        drawEnemyAvatar(ctx, enemy, pos.x, isBoss ? pos.y - 10 : pos.y - 8, radius, {
+          time,
+          showMagicCircle: isBoss,
+        });
         ctx.restore();
 
         const barW = enemies.length === 1 ? 132 : 92;
@@ -1250,10 +1282,14 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           fillRoundRect(ctx, pos.x - barW / 2 + 1, 161, Math.max(8, (barW - 2) * eShieldRatio), 3.5, 2, '#38bdf8');
         }
 
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+        ctx.shadowBlur = 3;
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, `${enemy.hp}/${enemy.maxHp}`, pos.x, 170.5, barW - 8, 9, 8, '700');
+        drawFittedText(ctx, `${enemy.hp}/${enemy.maxHp}`, pos.x, 170.5, barW - 8, 9, 8, '800');
+        ctx.restore();
 
         if (game.phase === 'COMBAT' && enemy.hp > 0) {
           drawBar(ctx, pos.x - barW / 2, 179, barW, 4, enemy.cdProgress || 0, '#D97706', 'rgba(10,14,23,0.85)', 2);
@@ -1522,29 +1558,41 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
       }
 
       // 4. Full-Width Aligned 5x5 Backpack Stage (y: 263..544)
-      // Outer full-width obsidian stone/wood stage plinth eliminates awkward left/right black gutters
+      // Seamless dark-leather & forged-metal recessed plinth with soft side shadow vignettes (no stiff empty pillars!)
       const isUnlockStage = game.phase === 'PREP' && game.pendingUnlocks > 0;
       drawObsidianPanel(ctx, 12, GRID_Y - 5, w - 24, GRID_PIXEL_SIZE + 10, 16, {
-        fill: 'rgba(13, 17, 26, 0.92)',
+        fill: 'rgba(13, 17, 26, 0.94)',
         surface: 'wood_tray',
         border: 'rgba(255, 255, 255, 0.06)',
       });
-      // Symmetrical decorative recessed forged-iron side channels flanking the 5x5 grid
-      for (const sideX of [22, w - 46]) {
-        fillRoundRect(ctx, sideX, GRID_Y + 14, 24, GRID_PIXEL_SIZE - 28, 7, 'rgba(9, 12, 20, 0.65)', 'rgba(255, 255, 255, 0.04)', 1);
-        ctx.strokeStyle = 'rgba(197, 155, 73, 0.14)';
-        ctx.lineWidth = 1;
+      // Soft recessed shadow vignette seamlessly blending the plinth flanks into the antique bronze frame
+      ctx.save();
+      const leftFlankGrad = ctx.createLinearGradient(13, 0, GRID_X - 6, 0);
+      leftFlankGrad.addColorStop(0, 'rgba(6, 9, 15, 0.62)');
+      leftFlankGrad.addColorStop(1, 'rgba(6, 9, 15, 0)');
+      ctx.fillStyle = leftFlankGrad;
+      ctx.fillRect(13, GRID_Y - 4, GRID_X - 19, GRID_PIXEL_SIZE + 8);
+
+      const rightFlankX = GRID_X + GRID_PIXEL_SIZE + 6;
+      const rightFlankGrad = ctx.createLinearGradient(rightFlankX, 0, w - 13, 0);
+      rightFlankGrad.addColorStop(0, 'rgba(6, 9, 15, 0)');
+      rightFlankGrad.addColorStop(1, 'rgba(6, 9, 15, 0.62)');
+      ctx.fillStyle = rightFlankGrad;
+      ctx.fillRect(rightFlankX, GRID_Y - 4, w - 13 - rightFlankX, GRID_PIXEL_SIZE + 8);
+
+      // Subtle antique bronze side filigree accent diamond at mid-height
+      ctx.fillStyle = 'rgba(197, 155, 73, 0.22)';
+      for (const fx of [32, w - 32]) {
+        const fy = GRID_Y + GRID_PIXEL_SIZE / 2;
         ctx.beginPath();
-        ctx.moveTo(sideX + 12, GRID_Y + 28);
-        ctx.lineTo(sideX + 12, GRID_Y + GRID_PIXEL_SIZE - 28);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(197, 155, 73, 0.24)';
-        ctx.beginPath();
-        ctx.arc(sideX + 12, GRID_Y + 26, 2, 0, Math.PI * 2);
-        ctx.arc(sideX + 12, GRID_Y + GRID_PIXEL_SIZE / 2, 2.4, 0, Math.PI * 2);
-        ctx.arc(sideX + 12, GRID_Y + GRID_PIXEL_SIZE - 26, 2, 0, Math.PI * 2);
+        ctx.moveTo(fx, fy - 7);
+        ctx.lineTo(fx + 4, fy);
+        ctx.lineTo(fx, fy + 7);
+        ctx.lineTo(fx - 4, fy);
+        ctx.closePath();
         ctx.fill();
       }
+      ctx.restore();
 
       // Core Stage: Restrained Antique Bronze Inner Frame around the 5x5 Grid
       drawBronzeFrame(
@@ -2102,17 +2150,20 @@ export function createDetailScene({ switchScene, audio = null, storage = null })
           disabled: selectedInstanceId === null,
         });
 
-        // Primary CTA: Deep Emerald & Antique Gold Forged Button (restrained dark-fantasy prestige)
+        // Primary CTA: Forged Deep Emerald & Antique Gold Button (inner hairline frame + crossed swords + shimmer sweep)
         drawButton(ctx, hitAreas.battleBtn, `开始第 ${game.wave} 波战斗`, {
           bg: THEME.emeraldForgeTop,
           bgEnd: THEME.emeraldForgeBot,
           border: isUnlockStage ? 'rgba(78, 222, 163, 0.45)' : THEME.goldMuted,
+          innerBorder: isUnlockStage ? 'rgba(78, 222, 163, 0.22)' : 'rgba(229, 184, 91, 0.34)',
           textColor: '#FFFFFF',
           fontSize: isUnlockStage ? 15 : 17,
           radius: 14,
           bevelColor: THEME.emeraldForgeBevel,
           bevelHeight: 3.5,
-          topHighlight: 'rgba(229, 184, 91, 0.4)',
+          topHighlight: 'rgba(229, 184, 91, 0.48)',
+          shimmerTime: isUnlockStage ? null : time,
+          leftIcon: 'crossed_swords',
           subLabel: isUnlockStage ? `提示：还有 ${game.pendingUnlocks} 格可免费扩建` : null,
           glow: isUnlockStage ? null : 'rgba(15, 76, 58, 0.55)',
         });

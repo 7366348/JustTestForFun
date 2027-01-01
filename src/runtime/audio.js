@@ -173,7 +173,7 @@ export function createSoundEngine({
     }
   }
 
-  function play(name) {
+  function play(name, opts = {}) {
     if (muted || suspended || !unlocked) return false;
 
     switch (name) {
@@ -203,6 +203,56 @@ export function createSoundEngine({
       case 'synergy':
         playTone({ freq: 784, endFreq: 1046, duration: 0.12, type: 'sine', gain: 0.1 });
         return playTone({ freq: 1174, endFreq: 1568, duration: 0.16, type: 'triangle', gain: 0.09, delay: 0.07 });
+      case 'synergy_burst':
+        // Deep slam + ascending golden resonance chord for Feed Whetstone lock-in
+        playTone({ freq: 180, endFreq: 72, duration: 0.16, type: 'triangle', gain: 0.15 });
+        playTone({ freq: 523.25, endFreq: 783.99, duration: 0.16, type: 'sine', gain: 0.11, delay: 0.02 });
+        playTone({ freq: 783.99, endFreq: 1046.5, duration: 0.2, type: 'triangle', gain: 0.11, delay: 0.08 });
+        return playTone({ freq: 1318.5, endFreq: 1760, duration: 0.24, type: 'sine', gain: 0.09, delay: 0.14 });
+      case 'heavy_slash': {
+        // Ascending-pitch visceral crit slash for Feed 4-hit combo (combo: 1..4)
+        const combo = Math.max(1, Math.min(4, Number(opts.combo) || 1));
+        const pitchMult = 1 + (combo - 1) * 0.14;
+        const isFinisher = combo >= 4;
+        playNoise({
+          duration: isFinisher ? 0.16 : 0.11,
+          gain: isFinisher ? 0.16 : 0.13,
+          filterFreq: 2400 + combo * 420,
+        });
+        playTone({
+          freq: (isFinisher ? 200 : 250) * (1 + (combo - 1) * 0.05),
+          endFreq: isFinisher ? 58 : 85,
+          duration: isFinisher ? 0.22 : 0.13,
+          type: 'sawtooth',
+          gain: isFinisher ? 0.15 : 0.12,
+        });
+        playTone({
+          freq: 760 * pitchMult,
+          endFreq: 1380 * pitchMult,
+          duration: isFinisher ? 0.22 : 0.14,
+          type: 'triangle',
+          gain: isFinisher ? 0.13 : 0.1,
+          delay: 0.015,
+        });
+        if (isFinisher) {
+          return playTone({
+            freq: 1568,
+            endFreq: 2093,
+            duration: 0.24,
+            type: 'sine',
+            gain: 0.1,
+            delay: 0.05,
+          });
+        }
+        return true;
+      }
+      case 'boss_shatter':
+        // Deep magma detonation + crystalline ember shatter
+        playTone({ freq: 130, endFreq: 42, duration: 0.36, type: 'sawtooth', gain: 0.16 });
+        playNoise({ duration: 0.28, gain: 0.16, filterFreq: 1400, delay: 0.02 });
+        playNoise({ duration: 0.22, gain: 0.11, filterFreq: 3800, delay: 0.08 });
+        playTone({ freq: 880, endFreq: 440, duration: 0.16, type: 'triangle', gain: 0.09, delay: 0.1 });
+        return playTone({ freq: 1320, endFreq: 660, duration: 0.18, type: 'sine', gain: 0.08, delay: 0.16 });
       case 'attack':
         playNoise({ duration: 0.065, gain: 0.09, filterFreq: 2200 });
         return playTone({ freq: 320, endFreq: 140, duration: 0.075, type: 'sawtooth', gain: 0.07 });

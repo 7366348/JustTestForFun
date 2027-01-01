@@ -19,9 +19,11 @@ import { createSpriteCache } from '../src/ui/spriteCache.js';
 import {
   drawAmbientEmbers,
   drawBar,
+  drawBossMagicCircle,
   drawBronzeFrame,
   drawButton,
   drawCornerClasps,
+  drawCrescentSlash,
   drawObsidianBackground,
   drawObsidianPanel,
   drawShapeMiniGrid,
@@ -46,6 +48,8 @@ import {
   drawPlacedItemTile,
   drawRelicEmblem,
 } from '../src/ui/itemRenderer.js';
+import { createFeedScene, FEED_COMBO_HITS, getFeedLayout } from '../scenes/feed.js';
+import { createSoundEngine } from '../src/runtime/audio.js';
 
 function assertValidSvg(svg, label) {
   assert.equal(typeof svg, 'string', `${label} SVG must be a string`);
@@ -271,5 +275,105 @@ test('Round 4 Art Overhaul: vector icons, obsidian panels, standing SVGs without
     drawVectorFlame(ctx, 260, 191, 9);
     drawVectorCrown(ctx, 195, 237, 22);
     drawShapeMiniGrid(ctx, 24, 554, 2, 2, 4.4);
+  });
+});
+
+test('Round 5: High-detail 220x180 Crimson Dragon Boss SVG, VFX helpers, Feed 4-hit burst/shatter state machine, and SFX', () => {
+  const ctx = createNoopCanvasCtx();
+
+  // 1. High-detail Crimson Dragon Boss SVG structure
+  const bossSvg = getEnemySvg('boss');
+  assertValidSvg(bossSvg, 'enemy:boss:round5');
+  assert.ok(bossSvg.includes('viewBox="0 0 220 180"'), 'Crimson Dragon Boss SVG should use 220x180 wide canvas');
+  assert.ok(bossSvg.includes('drWingMemL') && bossSvg.includes('drWingMemR'), 'Boss SVG should include left and right bat wings');
+  assert.ok(bossSvg.includes('drMoltenCore') && bossSvg.includes('drMawFire'), 'Boss SVG should include molten chest core and roaring maw fire');
+
+  // 2. Round 5 VFX & forged button helpers render cleanly in Node
+  assert.doesNotThrow(() => {
+    drawCrescentSlash(ctx, 195, 492, 68, -0.5, 0.35, { flip: 1, thickness: 18 });
+    drawBossMagicCircle(ctx, 195, 536, 80, 22, 1.4);
+    drawBar(ctx, 40, 580, 310, 20, 0.4, '#DC2626', 'rgba(9,13,22,0.94)', 9, {
+      trailRatio: 0.72,
+      trailColor: '#FEF08A',
+    });
+    drawButton(ctx, { x: 36, y: 626, w: 318, h: 88 }, '放入强化并开战', {
+      bg: THEME.moltenTop,
+      bgEnd: THEME.moltenBot,
+      border: THEME.gold,
+      innerBorder: 'rgba(254, 240, 138, 0.32)',
+      shimmerTime: 0.6,
+      leftIcon: 'crossed_swords',
+      subLabel: '一键连携暴击 · 4 段重斩秒杀猩红魔龙',
+    });
+    drawEnemyAvatar(ctx, { kind: 'boss', hitFlash: 0.2, enrageStacks: 1 }, 195, 492, 52, {
+      time: 1.2,
+      knockbackX: 12,
+      knockbackY: -6,
+      showMagicCircle: true,
+      dissolveProgress: 0.45,
+    });
+  });
+
+  // 3. Feed 4-hit burst -> shatter -> victory state machine + HCI layout invariants
+  const feedLayout = getFeedLayout();
+  assert.ok(feedLayout.primaryBtn.w >= 88 && feedLayout.primaryBtn.h >= 88, 'Feed primaryBtn >= 88x88');
+  assert.ok(feedLayout.detailBtn.w >= 88 && feedLayout.detailBtn.h >= 88, 'Feed victory detailBtn >= 88x88');
+  assert.ok(feedLayout.resetBtn.w >= 44 && feedLayout.resetBtn.h >= 44, 'Feed resetBtn >= 44x44');
+  assert.ok(feedLayout.resetBtn.y - (feedLayout.detailBtn.y + feedLayout.detailBtn.h) >= 8, 'Feed detailBtn & resetBtn gap >= 8px');
+  assert.equal(FEED_COMBO_HITS.length, 4, 'Feed showcase should have 4 escalating hits');
+
+  const playedSfx = [];
+  const mockAudio = {
+    play: (name, opts) => playedSfx.push({ name, opts }),
+    isMuted: () => false,
+    toggleMute: () => false,
+  };
+  let enteredDetail = false;
+  const feed = createFeedScene({
+    switchScene: (name) => {
+      if (name === 'detail') enteredDetail = true;
+    },
+    audio: mockAudio,
+  });
+  feed.onEnter();
+  feed.render(ctx, { logicalWidth: 390, logicalHeight: 844 });
+  assert.equal(feed.getStateSnapshot().phase, 'idle');
+
+  // Trigger via primary CTA click
+  feed.onPointerDown({ x: feedLayout.primaryBtn.x + 40, y: feedLayout.primaryBtn.y + 40 });
+  assert.equal(feed.getStateSnapshot().phase, 'flying');
+
+  // Step through flying -> synergy -> 4-hit combat -> shatter -> victory
+  const seenPhases = new Set(['flying']);
+  for (let i = 0; i < 120; i += 1) {
+    feed.update(0.03);
+    seenPhases.add(feed.getStateSnapshot().phase);
+  }
+  assert.ok(seenPhases.has('synergy'), 'Feed should enter synergy phase');
+  assert.ok(seenPhases.has('combat'), 'Feed should enter combat phase');
+  assert.ok(seenPhases.has('shatter'), 'Feed should enter Boss shatter dissolve phase');
+  assert.equal(feed.getStateSnapshot().phase, 'victory', 'Feed should reach victory phase');
+  assert.equal(feed.getStateSnapshot().bossHp, 0);
+  assert.equal(feed.getStateSnapshot().comboCount, 4);
+  assert.equal(feed.getStateSnapshot().totalDamage, 330);
+  assert.equal(feed.getStateSnapshot().dissolveProgress, 1);
+
+  assert.ok(playedSfx.some((e) => e.name === 'synergy_burst'), 'Should play synergy_burst SFX');
+  assert.equal(playedSfx.filter((e) => e.name === 'heavy_slash').length, 4, 'Should play 4 heavy_slash SFX');
+  assert.ok(playedSfx.some((e) => e.name === 'boss_shatter'), 'Should play boss_shatter SFX');
+  assert.ok(playedSfx.some((e) => e.name === 'victory'), 'Should play victory SFX');
+
+  // Clicking victory CTA enters Detail
+  feed.onPointerDown({ x: feedLayout.detailBtn.x + 40, y: feedLayout.detailBtn.y + 40 });
+  assert.equal(enteredDetail, true);
+
+  // 4. Web Audio engine safely handles new Round 5 SFX in Node
+  const sound = createSoundEngine();
+  sound.unlock();
+  assert.doesNotThrow(() => {
+    sound.play('synergy_burst');
+    sound.play('heavy_slash', { combo: 1 });
+    sound.play('heavy_slash', { combo: 4 });
+    sound.play('boss_shatter');
   });
 });
