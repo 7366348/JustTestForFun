@@ -116,7 +116,7 @@ test('Round 13 #3 & #6 & #7: Disabled rotate & locked cell show helpful toasts; 
 
   // Click locked grid cell (0,0) when not in unlock stage
   scene.onPointerDown({ x: GRID_X + 10, y: GRID_Y + 10 });
-  assert.equal(scene.getStateSnapshot().toastText, '第 2 / 4 / 6 / 8 波通关后可免费扩建背包');
+  assert.equal(scene.getStateSnapshot().toastText, '每波胜利后可免费扩建 2 格背包');
 
   // Reset confirm toast copy + cleared when tapping elsewhere
   scene.onPointerDown({ x: layout.resetHudBtn.x + 20, y: layout.resetHudBtn.y + 20 });

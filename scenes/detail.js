@@ -8,6 +8,7 @@ import {
   getCellsForPlacement,
   getItemAtCell,
   getItemCells,
+  getLockedCount,
   getUnlockableCells,
 } from '../src/core/grid.js';
 import {
@@ -1036,7 +1037,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         haptics?.trigger('enrage');
       } else if (evt.type === 'victory') {
         clearTransientCombatVfx();
-        if (game.phase === 'VICTORY' || game.combat?.isBoss) {
+        if (game.phase === 'VICTORY' || game.combat?.waveType === 'boss') {
           audio?.play('boss_shatter');
         }
         audio?.play('victory');
@@ -1180,6 +1181,15 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       }
     },
 
+    onExit() {
+      drag = null;
+      snapBack = null;
+      resetConfirmTimer = 0;
+      unlockSkipConfirmTimer = 0;
+      clearSellConfirm();
+      persistState();
+    },
+
     onVisibilityChange(hidden) {
       if (hidden) {
         drag = null;
@@ -1210,6 +1220,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           text: f.text,
           lane: f.lane || 'enemy',
           category: f.category || 'normal',
+          minY: f.minY,
         })),
         sellConfirmInstanceId,
         isUnlockStage: hasPendingUnlockStage(),
@@ -1226,7 +1237,6 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           particles.length +
           rings.length,
         waveBannerText: waveBanner ? `${waveBanner.title} · ${waveBanner.subtitle}` : null,
-        activeFloats: floats.map((f) => ({ x: f.x, y: f.y, text: f.text, minY: f.minY })),
         toastText: toast ? toast.text : null,
         ownedRelics: game.ownedRelics.map((r) => r.id),
         runStats: game.runStats,
@@ -1288,8 +1298,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         p.life -= dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vx *= 0.93;
-        p.vy *= 0.93;
+        const damp = Math.pow(0.93, dt * 60);
+        p.vx *= damp;
+        p.vy *= damp;
         if (p.life <= 0) particles.splice(i, 1);
       }
 
@@ -1464,7 +1475,12 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           handlePurchaseSuccess(res);
         } else {
           audio?.play('error');
-          showToast('背包空间不足，请先扩格或出售装备', '#f87171');
+          showToast(
+            getLockedCount(game.grid) > 0
+              ? '背包空间不足，请先扩格、调整摆放或出售装备'
+              : '背包空间不足，请先调整摆放或出售装备',
+            '#f87171'
+          );
         }
         return;
       }
@@ -1541,6 +1557,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           return;
         }
         unlockSkipConfirmTimer = 0;
+        drag = null;
         selectedInstanceId = null;
         selectedShopSlot = null;
         selectedShopRotated = false;
@@ -1636,7 +1653,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           if (hasPendingUnlockStage()) {
             showToast('请点击与已解锁区相邻的绿色 + 格扩建', '#4ade80');
           } else {
-            showToast('第 2 / 4 / 6 / 8 波通关后可免费扩建背包', '#94a3b8');
+            showToast('每波胜利后可免费扩建 2 格背包', '#94a3b8');
           }
           return;
         }
@@ -1780,7 +1797,12 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
                 handlePurchaseSuccess(res);
               } else {
                 audio?.play('error');
-                showToast('背包空间不足，请先扩格或出售装备', '#f87171');
+                showToast(
+                  getLockedCount(game.grid) > 0
+                    ? '背包空间不足，请先扩格、调整摆放或出售装备'
+                    : '背包空间不足，请先调整摆放或出售装备',
+                  '#f87171'
+                );
               }
             } else {
               selectedShopSlot = null;

@@ -84,6 +84,7 @@ export const RELICS = [
       mods.waveGoldBonus += 4;
       if (state) {
         state.gold += 10;
+        if (state.runStats) state.runStats.totalGoldEarned += 10;
       }
     },
   },

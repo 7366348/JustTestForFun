@@ -40,7 +40,7 @@ export function createCombatState({
     };
   });
 
-  let totalThorns = 0;
+  let totalThorns = relicMods.thornsBonus || 0;
   let totalCritStealGold = 0;
   let totalWaveGold = 0;
 

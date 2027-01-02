@@ -431,8 +431,8 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.vy += (p.gravity || 0) * dt;
-        p.vx *= 0.94;
-        p.vy *= 0.95;
+        p.vx *= Math.pow(0.94, dt * 60);
+        p.vy *= Math.pow(0.95, dt * 60);
         p.rot += (p.vrot || 0) * dt;
         if (p.life <= 0) state.particles.splice(i, 1);
       }

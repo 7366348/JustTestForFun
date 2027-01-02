@@ -1,4 +1,4 @@
-import { GRID_SIZE, createGrid, getLockedCount, inBounds } from './grid.js';
+import { GRID_SIZE, canPlaceItem, createGrid, getLockedCount, inBounds } from './grid.js';
 import { ITEMS, MAX_TIER } from './items.js';
 import { RELICS, createRelicMods } from './relics.js';
 import { createShop } from './shop.js';
@@ -111,6 +111,7 @@ export function deserializeRunState(data, rng = Math.random) {
   const grid = createGrid(data.grid.unlocked);
   const pendingUnlocks = Math.min(rawPendingUnlocks, getLockedCount(grid));
   let maxId = 0;
+  const usedIds = new Set();
 
   if (Array.isArray(data.grid.items)) {
     for (const rawItem of data.grid.items) {
@@ -120,7 +121,15 @@ export function deserializeRunState(data, rng = Math.random) {
       const tier = sanitizeFiniteInt(rawItem.tier, 1, 1, MAX_TIER);
       const rotated = Boolean(rawItem.rotated);
       if (!inBounds(row, col, GRID_SIZE)) continue;
-      const instanceId = sanitizeFiniteInt(rawItem.instanceId, maxId + 1, 1, 999999);
+      if (!canPlaceItem(grid, rawItem.itemId, row, col, rotated).ok) continue;
+      let instanceId = sanitizeFiniteInt(rawItem.instanceId, maxId + 1, 1, 999999);
+      if (usedIds.has(instanceId)) {
+        instanceId = maxId + 1;
+        while (usedIds.has(instanceId)) {
+          instanceId += 1;
+        }
+      }
+      usedIds.add(instanceId);
       maxId = Math.max(maxId, instanceId);
       grid.items.push({
         instanceId,

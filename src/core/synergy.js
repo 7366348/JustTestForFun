@@ -131,7 +131,6 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
     let hasteBonus = relicMods.hasteBonus || 0;
     let shieldMult = 1 + (relicMods.shieldBonus || 0);
     let poisonBonus = relicMods.poisonBonus || 0;
-    let thornsBonus = relicMods.thornsBonus || 0;
     let blockCounterFlat = 0;
     let blockCounterShieldRatio = 0;
     let adjacentArmorCount = 0;
@@ -257,7 +256,7 @@ export function computeSynergies(grid, relicMods = {}, previewItem = null) {
     const effectivePoison = basePoison > 0 ? basePoison + poisonBonus : 0;
 
     const baseThorns = def.thorns ? getTierValue(def.thorns, item.tier) : 0;
-    const effectiveThorns = baseThorns > 0 ? baseThorns + thornsBonus : 0;
+    const effectiveThorns = baseThorns;
 
     const cdSpeed = Math.max(0.25, 1 + hasteBonus);
     const effectiveCooldown =
