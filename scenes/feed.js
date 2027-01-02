@@ -35,21 +35,85 @@ export const FEED_COMBO_HITS = [
   { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击！！', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
 
+export const FEED_COMBO_BADGE_BASE_W = 74;
+export const FEED_COMBO_BADGE_BASE_H = 26;
+export const FEED_COMBO_MAX_POP_SCALE = 1.24;
+
+export function computeFeedComboBadgeLayout(bossCard, comboPop = 0) {
+  const clampedPop = Math.max(0, Math.min(1, Number(comboPop) || 0));
+  const popScale = 1 + clampedPop * (FEED_COMBO_MAX_POP_SCALE - 1);
+  const baseW = FEED_COMBO_BADGE_BASE_W;
+  const baseH = FEED_COMBO_BADGE_BASE_H;
+  const pad = 8;
+  const maxHalfW = (baseW / 2) * FEED_COMBO_MAX_POP_SCALE;
+  const minCx = bossCard.x + pad + maxHalfW;
+  const maxCx = bossCard.x + bossCard.w - pad - maxHalfW;
+  const cx = minCx <= maxCx ? maxCx : bossCard.x + bossCard.w / 2;
+  const cy = bossCard.y + 24;
+  const halfW = (baseW / 2) * popScale;
+  return {
+    cx,
+    cy,
+    baseW,
+    baseH,
+    popScale,
+    left: cx - halfW,
+    right: cx + halfW,
+  };
+}
+
+export function computeClampedFloatDrawParams(ctx, floatItem, bossCard, padding = 10) {
+  const baseScale = Number.isFinite(floatItem?.scale) && floatItem.scale > 0 ? floatItem.scale : 1;
+  const fontSize = Number.isFinite(floatItem?.size) && floatItem.size > 0 ? floatItem.size : 16;
+  const text = String(floatItem?.text ?? '');
+  let measuredW = text.length * fontSize * 0.72;
+  if (ctx && typeof ctx.measureText === 'function') {
+    ctx.font = font(fontSize, '900');
+    const metrics = ctx.measureText(text);
+    if (metrics && Number.isFinite(metrics.width) && metrics.width > 0) {
+      measuredW = metrics.width;
+    }
+  }
+  const strokeAllowance = 6;
+  const rawW = measuredW + strokeAllowance;
+  const maxAllowedW = Math.max(20, bossCard.w - padding * 2);
+  const scaledW = rawW * baseScale;
+  const effectiveScale = scaledW > maxAllowedW ? baseScale * (maxAllowedW / scaledW) : baseScale;
+  const halfW = (rawW * effectiveScale) / 2;
+  const minX = bossCard.x + padding + halfW;
+  const maxX = bossCard.x + bossCard.w - padding - halfW;
+  const x = minX <= maxX ? Math.max(minX, Math.min(maxX, floatItem.x)) : bossCard.x + bossCard.w / 2;
+  return {
+    x,
+    scale: effectiveScale,
+    halfW,
+    left: x - halfW,
+    right: x + halfW,
+  };
+}
+
 export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
   const w = viewport.logicalWidth;
   const h = viewport.logicalHeight;
+  const screenCenterX = Math.round(w / 2); // 195 on 390px logical width
 
-  // Reserve >= 64px on right for Douyin Feed interaction bar (avatar/like/comment/favorite/share)
-  const safeLeft = 16;
-  const rightSafeReserve = 66;
-  const contentX = safeLeft;
-  const contentW = w - safeLeft - rightSafeReserve; // 308 on 390px logical width -> x: 16..324
-  const contentCenterX = Math.round(contentX + contentW / 2); // 170
+  // Top header & 3x3 stage are truly centered on screen (cx = 195), eliminating whole-page left bias.
+  const muteBtn = { x: 16, y: 18, w: 44, h: 44 };
+  // Expanded >= 88x88 top-left tap hot-zone while keeping visual speaker icon compact
+  const muteHit = { x: 4, y: 4, w: 88, h: 88 };
+  const topPillW = 200;
+  const topPill = {
+    x: Math.round(screenCenterX - topPillW / 2), // 95..295
+    y: 26,
+    w: topPillW,
+    h: 26,
+  };
+  const headlineY = 72;
 
   const cellSize = 60;
   const gridW = cellSize * 3;
-  const gridX = Math.round(contentCenterX - gridW / 2);
-  const gridY = 104;
+  const gridX = Math.round(screenCenterX - gridW / 2); // 105..285 (frame 91..299, dead center)
+  const gridY = 98;
 
   const centerSlot = {
     x: gridX + cellSize,
@@ -65,34 +129,48 @@ export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalH
     h: centerHitSize,
   };
 
+  // Mid-lower area locally clears Douyin right-side interaction bar (>=64px) with balanced left margin
+  const safeLeft = 34;
+  const rightSafeReserve = 66;
+  const contentX = safeLeft;
+  const contentW = w - safeLeft - rightSafeReserve; // 290 on 390px logical width -> x: 34..324
+  const contentCenterX = Math.round(contentX + contentW / 2); // 179
+
   const cardW = contentW;
   const cardX = contentX;
-  const cardY = 304;
+  const cardY = 296;
   const cardH = 88;
 
   const bossCardW = contentW;
   const bossCardX = contentX;
-  const bossCardY = 402;
-  const bossCardH = 218;
+  const bossCardY = 394;
+  const bossCardH = 208;
 
-  const ctaY = 632;
+  // Lift primary CTA row so bottom safe reserve is 144px (>=140px) clearing Douyin bottom caption bar
+  const ctaY = 612;
   const ctaH = 88;
+  const bottomSafeReserve = h - (ctaY + ctaH); // 144 on 844px logical height
   const victoryGap = 10;
   const resetW = 88;
   const detailW = contentW - resetW - victoryGap;
 
   return {
+    screenCenterX,
+    topCenterX: screenCenterX,
+    gridCenterX: screenCenterX,
     contentX,
     contentW,
     contentCenterX,
     rightSafeReserve,
-    safeContentRect: { x: contentX, y: 0, w: contentW, h },
+    bottomSafeReserve,
+    safeContentRect: { x: contentX, y: cardY, w: contentW, h: ctaY + ctaH - cardY },
+    topPill,
+    headlineY,
     gridX,
     gridY,
     cellSize,
-    muteBtn: { x: contentX, y: 20, w: 44, h: 44 },
-    // Expanded >= 88x88 top-left tap hot-zone while keeping visual speaker icon compact
-    muteHit: { x: 4, y: 6, w: 88, h: 88 },
+    muteBtn,
+    muteHit,
     centerSlot,
     centerSlotHit,
     leftSword: {
@@ -109,7 +187,7 @@ export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalH
     },
     whetstoneCard: { x: cardX, y: cardY, w: cardW, h: cardH },
     bossCard: { x: bossCardX, y: bossCardY, w: bossCardW, h: bossCardH },
-    bossCenter: { x: contentCenterX, y: bossCardY + 112 },
+    bossCenter: { x: contentCenterX, y: bossCardY + 106 },
     // Douyin Feed single-click hot-zones: every clickable target strictly >= 88x88 logical px
     primaryBtn: { x: contentX, y: ctaY, w: contentW, h: ctaH },
     resetBtn: { x: contentX, y: ctaY, w: resetW, h: ctaH },
@@ -739,17 +817,25 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         muted ? '#64748B' : '#E2E8F0'
       );
 
-      // Top Subtitle Pill & Hero Headline (framed inside left safe zone, clearing right Douyin overlay)
-      const pillX = layout.muteBtn.x + layout.muteBtn.w + 12;
-      const pillW = layout.contentX + layout.contentW - pillX;
-      drawObsidianPanel(ctx, pillX, 29, pillW, 26, 13, {
+      // Top Subtitle Pill & Hero Headline (truly centered at screenCenterX = 195)
+      const topPill = layout.topPill;
+      drawObsidianPanel(ctx, topPill.x, topPill.y, topPill.w, topPill.h, 13, {
         fill: 'rgba(18, 22, 33, 0.84)',
         border: 'rgba(229, 184, 91, 0.3)',
       });
       ctx.fillStyle = THEME.goldTier;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, '背包策略 · 即点试玩', pillX + pillW / 2, 42, pillW - 18, 11, 9, '700');
+      drawFittedText(
+        ctx,
+        '背包策略 · 轻度肉鸽',
+        layout.screenCenterX,
+        topPill.y + topPill.h / 2,
+        topPill.w - 18,
+        11.5,
+        9,
+        '700'
+      );
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
@@ -757,7 +843,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       ctx.fillStyle = '#F8FAFC';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      drawFittedText(ctx, '一格连携，暴击秒杀魔龙', cx, 77, layout.contentW, 19.5, 14, '800');
+      drawFittedText(ctx, '一格连携，暴击秒杀魔龙', layout.screenCenterX, layout.headlineY, w - 32, 19.5, 14, '800');
       ctx.restore();
 
       // Core Stage: Antique Bronze 3x3 Backpack Container (with micro-shake on Whetstone lock-in)
@@ -1201,10 +1287,9 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       // Top Header inside Boss Stage: Boss Tag + Name (Left) & Elastic COMBO Counter (Right)
       fillRoundRect(ctx, bc.x + 10, bc.y + 10, 90, 18, 9, 'rgba(153, 27, 27, 0.52)', 'rgba(248, 113, 113, 0.45)', 1);
       ctx.fillStyle = '#FECACA';
-      ctx.font = font(9.5, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('第 10 波关底 Boss', bc.x + 55, bc.y + 19.5);
+      drawFittedText(ctx, '第 10 波关底 Boss', bc.x + 55, bc.y + 19.5, 80, 9.5, 7.5, '800');
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
@@ -1216,22 +1301,29 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       ctx.fillText('猩红魔龙', bc.x + 108, bc.y + 19.5);
       ctx.restore();
 
-      // Elastic COMBO x1 -> x4 Counter (top-right of Boss arena, inside safe zone)
+      // Elastic COMBO x1 -> x4 Counter (top-right of Boss arena, strictly inside bc safe bounds)
       if (state.comboCount > 0) {
-        const popScale = 1 + state.comboPop * 0.34;
-        const comboCx = bc.x + bc.w - 46;
-        const comboCy = bc.y + 24;
+        const badge = computeFeedComboBadgeLayout(bc, state.comboPop);
         ctx.save();
-        ctx.translate(comboCx, comboCy);
-        ctx.scale(popScale, popScale);
-        fillRoundRect(ctx, -40, -14, 80, 28, 10, 'rgba(180, 83, 9, 0.88)', '#FEF08A', 1.6);
+        ctx.translate(badge.cx, badge.cy);
+        ctx.scale(badge.popScale, badge.popScale);
+        fillRoundRect(
+          ctx,
+          -badge.baseW / 2,
+          -badge.baseH / 2,
+          badge.baseW,
+          badge.baseH,
+          10,
+          'rgba(180, 83, 9, 0.88)',
+          '#FEF08A',
+          1.6
+        );
         ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
         ctx.shadowBlur = 4;
         ctx.fillStyle = '#FFFBEB';
-        ctx.font = font(12, '900');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`连击 ×${state.comboCount}`, 0, 1);
+        drawFittedText(ctx, `连击 ×${state.comboCount}`, 0, 1, badge.baseW - 10, 11.5, 9, '900');
         ctx.restore();
       }
 
@@ -1430,11 +1522,12 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.restore();
       }
 
-      // Elastic Popping Floating Damage Texts (bold dark stroke, staggered)
+      // Elastic Popping Floating Damage Texts (bold dark stroke, clamped inside Boss card)
       for (const f of state.floats) {
         ctx.save();
-        ctx.translate(f.x, f.y);
-        ctx.scale(f.scale || 1, f.scale || 1);
+        const clamped = computeClampedFloatDrawParams(ctx, f, bc, 10);
+        ctx.translate(clamped.x, f.y);
+        ctx.scale(clamped.scale, clamped.scale);
         ctx.globalAlpha = Math.min(1, (f.life / (f.maxLife || 0.8)) * 1.6);
         ctx.font = font(f.size, '900');
         ctx.textAlign = 'center';
@@ -1543,12 +1636,6 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           borderWidth: 16,
         });
       }
-
-      // Pure in-game mechanism footer caption inside safe zone (clears Douyin bottom & right bars)
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      drawFittedText(ctx, '放入暴击磨刀石，体验双剑 4 段连携暴击', cx, 752, layout.contentW, 11, 9.5, '500');
 
       ctx.restore();
     },

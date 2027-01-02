@@ -375,7 +375,7 @@ test('Round 14b #4: Full Chinese copy & punctuation audit across items, relics, 
 
   // 4. index.html title & aria-label unified to Chinese
   const htmlSrc = fs.readFileSync(path.resolve('index.html'), 'utf8');
-  assert.ok(htmlSrc.includes('<title>背包策略 · 即点试玩</title>'), 'index.html title must be 背包策略 · 即点试玩');
+  assert.ok(htmlSrc.includes('<title>背包策略 · 轻度肉鸽</title>'), 'index.html title must be 背包策略 · 轻度肉鸽');
   assert.ok(
     htmlSrc.includes('aria-label="背包策略游戏画布"'),
     'index.html canvas aria-label must be 背包策略游戏画布'

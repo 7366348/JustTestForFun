@@ -1,5 +1,10 @@
 import { computeViewportLayout, clientToLogical } from './runtime/viewport.js';
 import { SceneManager } from './runtime/sceneManager.js';
+import {
+  createFeedTapRecognizer,
+  getTouchActionForScene,
+  shouldInterceptPointerForScene,
+} from './runtime/gesturePolicy.js';
 import { createSoundEngine } from './runtime/audio.js';
 import { createHapticsEngine } from './runtime/haptics.js';
 import { createStorageManager } from './core/storage.js';
@@ -36,7 +41,18 @@ const audio = createSoundEngine({
   },
 });
 
-const sceneManager = new SceneManager({ audio, haptics });
+const feedTapRecognizer = createFeedTapRecognizer();
+
+function syncCanvasGestureMode(sceneName) {
+  canvas.style.touchAction = getTouchActionForScene(sceneName);
+  feedTapRecognizer.reset();
+}
+
+const sceneManager = new SceneManager({
+  audio,
+  haptics,
+  onSceneChange: syncCanvasGestureMode,
+});
 
 const feedScene = createFeedScene({
   switchScene: (name, params) => sceneManager.switchTo(name, params),
@@ -75,31 +91,53 @@ function getPointFromEvent(e) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
   audio.unlock();
-  if (canvas.setPointerCapture) {
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic pointer events without active pointerId
+  const point = getPointFromEvent(e);
+  if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    e.preventDefault();
+    if (canvas.setPointerCapture) {
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic pointer events without active pointerId
+      }
     }
+    sceneManager.dispatchPointer('down', point, e);
+    return;
   }
-  sceneManager.dispatchPointer('down', getPointFromEvent(e), e);
+  feedTapRecognizer.onPointerDown(e, point);
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  e.preventDefault();
-  sceneManager.dispatchPointer('move', getPointFromEvent(e), e);
+  if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    e.preventDefault();
+    sceneManager.dispatchPointer('move', getPointFromEvent(e), e);
+    return;
+  }
+  feedTapRecognizer.onPointerMove(e);
 });
 
 canvas.addEventListener('pointerup', (e) => {
-  e.preventDefault();
-  sceneManager.dispatchPointer('up', getPointFromEvent(e), e);
+  audio.unlock();
+  const point = getPointFromEvent(e);
+  if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    e.preventDefault();
+    sceneManager.dispatchPointer('up', point, e);
+    return;
+  }
+  const tapPoint = feedTapRecognizer.onPointerUp(e, point);
+  if (tapPoint) {
+    sceneManager.dispatchPointer('down', tapPoint, e);
+  }
 });
 
 canvas.addEventListener('pointercancel', (e) => {
-  e.preventDefault();
-  sceneManager.dispatchPointer('cancel', getPointFromEvent(e), e);
+  if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    e.preventDefault();
+    sceneManager.dispatchPointer('cancel', getPointFromEvent(e), e);
+    return;
+  }
+  feedTapRecognizer.onPointerCancel(e);
 });
 
 canvas.addEventListener('touchstart', () => {

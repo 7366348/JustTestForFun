@@ -227,16 +227,35 @@ export function sellBagItem(state, instanceId) {
 
 export function startWaveCombat(state) {
   if (state.phase !== 'PREP') return { ok: false, reason: 'wrong_phase' };
+  const initialPlayerHp = state.hp;
+  const initialGold = state.gold;
   state.combat = createCombatState({
     grid: state.grid,
     wave: state.wave,
-    playerHp: state.hp,
+    playerHp: initialPlayerHp,
     playerMaxHp: state.maxHp,
     relicMods: state.relicMods,
     rng: state.rng,
   });
+  state.combat.initialPlayerHp = initialPlayerHp;
+  state.combat.initialGold = initialGold;
   state.phase = 'COMBAT';
   return { ok: true, combat: state.combat };
+}
+
+export function abortCombatToPrep(state) {
+  if (!state || state.phase !== 'COMBAT') return false;
+  if (state.combat) {
+    if (Number.isFinite(state.combat.initialPlayerHp)) {
+      state.hp = state.combat.initialPlayerHp;
+    }
+    if (Number.isFinite(state.combat.initialGold)) {
+      state.gold = state.combat.initialGold;
+    }
+  }
+  state.combat = null;
+  state.phase = 'PREP';
+  return true;
 }
 
 export function advanceCombat(state, dt) {
