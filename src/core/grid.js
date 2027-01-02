@@ -86,9 +86,18 @@ export function getItemCells(placedItem) {
   );
 }
 
+function matchesIgnore(instanceId, ignoreInstanceId) {
+  if (ignoreInstanceId == null) return false;
+  if (typeof ignoreInstanceId === 'object') {
+    if (ignoreInstanceId instanceof Set) return ignoreInstanceId.has(instanceId);
+    if (Array.isArray(ignoreInstanceId)) return ignoreInstanceId.includes(instanceId);
+  }
+  return instanceId === ignoreInstanceId;
+}
+
 export function getItemAtCell(grid, r, c, ignoreInstanceId = null) {
   for (const item of grid.items) {
-    if (item.instanceId === ignoreInstanceId) continue;
+    if (matchesIgnore(item.instanceId, ignoreInstanceId)) continue;
     const cells = getItemCells(item);
     if (cells.some((cell) => cell.row === r && cell.col === c)) {
       return item;
@@ -135,6 +144,17 @@ export function findMergeTarget(
   return null;
 }
 
+export function findMergeableBagItems(grid, itemId, tier, ignoreInstanceId = null) {
+  if (!grid || !itemId || tier >= MAX_TIER) return [];
+  return grid.items.filter(
+    (it) =>
+      it.itemId === itemId &&
+      it.tier === tier &&
+      it.tier < MAX_TIER &&
+      !matchesIgnore(it.instanceId, ignoreInstanceId)
+  );
+}
+
 export function canPlaceItem(
   grid,
   itemId,
@@ -158,6 +178,97 @@ export function canPlaceItem(
     }
   }
   return { ok: true, reason: 'valid' };
+}
+
+/**
+ * Checks whether moving an existing bag item to (row, col, rotated) can directly swap
+ * with a single overlapping bag item by relocating that item into the vacated space.
+ */
+export function findSwapTarget(grid, instanceId, row, col, rotated = null) {
+  const item = grid.items.find((it) => it.instanceId === instanceId);
+  if (!item) return null;
+
+  const targetRotated = rotated === null ? item.rotated : Boolean(rotated);
+
+  // If this would be a valid merge, merge takes precedence over swap
+  if (
+    findMergeTarget(
+      grid,
+      item.itemId,
+      item.tier,
+      row,
+      col,
+      targetRotated,
+      instanceId
+    )
+  ) {
+    return null;
+  }
+
+  const overlapping = getOverlappingItems(
+    grid,
+    item.itemId,
+    row,
+    col,
+    targetRotated,
+    instanceId
+  );
+  if (overlapping.length !== 1) return null;
+
+  const other = overlapping[0];
+  const ignoreBoth = new Set([instanceId, other.instanceId]);
+
+  // Moving item must fit cleanly at target when ignoring both items
+  const movingCheck = canPlaceItem(
+    grid,
+    item.itemId,
+    row,
+    col,
+    targetRotated,
+    ignoreBoth
+  );
+  if (!movingCheck.ok) return null;
+
+  const newMovingCells = getCellsForPlacement(item.itemId, row, col, targetRotated);
+  const newMovingSet = new Set(newMovingCells.map((c) => `${c.row},${c.col}`));
+
+  // Try placing the displaced item at the moving item's original anchor first,
+  // then any cell in the moving item's original footprint (preserving orientation first, then rotated).
+  const oldCells = getItemCells(item);
+  const candidateAnchors = [{ row: item.row, col: item.col }];
+  for (const c of oldCells) {
+    if (c.row !== item.row || c.col !== item.col) {
+      candidateAnchors.push({ row: c.row, col: c.col });
+    }
+  }
+
+  const orientations = [other.rotated, !other.rotated];
+  for (const otherRot of orientations) {
+    for (const anchor of candidateAnchors) {
+      const otherCheck = canPlaceItem(
+        grid,
+        other.itemId,
+        anchor.row,
+        anchor.col,
+        otherRot,
+        ignoreBoth
+      );
+      if (!otherCheck.ok) continue;
+
+      const otherCells = getCellsForPlacement(other.itemId, anchor.row, anchor.col, otherRot);
+      const overlapsMoving = otherCells.some((c) => newMovingSet.has(`${c.row},${c.col}`));
+      if (!overlapsMoving) {
+        return {
+          target: other,
+          targetNewRow: anchor.row,
+          targetNewCol: anchor.col,
+          targetNewRotated: otherRot,
+        };
+      }
+    }
+  }
+
+  return null;
 }
 
 export function placeItem(grid, { itemId, tier = 1, row, col, rotated = false, allowMerge = true }) {
@@ -211,7 +322,7 @@ export function moveItem(grid, instanceId, row, col, rotated = null) {
   if (mergeTarget) {
     mergeTarget.tier = Math.min(MAX_TIER, mergeTarget.tier + 1);
     removeItem(grid, instanceId);
-    return { ok: true, merged: true, item: mergeTarget };
+    return { ok: true, merged: true, swapped: false, item: mergeTarget };
   }
 
   const check = canPlaceItem(
@@ -222,14 +333,31 @@ export function moveItem(grid, instanceId, row, col, rotated = null) {
     targetRotated,
     instanceId
   );
-  if (!check.ok) {
-    return { ok: false, merged: false, reason: check.reason };
+  if (check.ok) {
+    item.row = row;
+    item.col = col;
+    item.rotated = targetRotated;
+    return { ok: true, merged: false, swapped: false, item };
   }
 
-  item.row = row;
-  item.col = col;
-  item.rotated = targetRotated;
-  return { ok: true, merged: false, item };
+  const swapPlan = findSwapTarget(grid, instanceId, row, col, targetRotated);
+  if (swapPlan) {
+    item.row = row;
+    item.col = col;
+    item.rotated = targetRotated;
+    swapPlan.target.row = swapPlan.targetNewRow;
+    swapPlan.target.col = swapPlan.targetNewCol;
+    swapPlan.target.rotated = swapPlan.targetNewRotated;
+    return {
+      ok: true,
+      merged: false,
+      swapped: true,
+      item,
+      swappedWith: swapPlan.target,
+    };
+  }
+
+  return { ok: false, merged: false, swapped: false, reason: check.reason };
 }
 
 export function rotateItem(grid, instanceId) {
@@ -271,4 +399,8 @@ export function getUnlockedCount(grid) {
     }
   }
   return count;
+}
+
+export function getLockedCount(grid) {
+  return Math.max(0, grid.size * grid.size - getUnlockedCount(grid));
 }

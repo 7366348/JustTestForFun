@@ -30,7 +30,7 @@ const WAVE_DEFINITIONS = [
     title: '狂躁野猪',
     type: 'normal',
     enemies: [
-      { id: 'boar', name: '铁牙野猪', maxHp: 62, attack: 9, cooldown: 2.4, shield: 0, kind: 'beast' },
+      { id: 'boar', name: '铁牙野猪', maxHp: 58, attack: 8, cooldown: 2.5, shield: 0, kind: 'beast' },
     ],
   },
   {
@@ -38,7 +38,7 @@ const WAVE_DEFINITIONS = [
     title: '骷髅剑士',
     type: 'normal',
     enemies: [
-      { id: 'skeleton', name: '骷髅剑士', maxHp: 80, attack: 11, cooldown: 2.2, shield: 0, kind: 'skeleton' },
+      { id: 'skeleton', name: '骷髅剑士', maxHp: 74, attack: 9, cooldown: 2.3, shield: 0, kind: 'skeleton' },
     ],
   },
   {
@@ -50,10 +50,10 @@ const WAVE_DEFINITIONS = [
         id: 'elite_knight',
         name: '铁壁骑士',
         maxHp: 160,
-        attack: 13,
-        cooldown: 2.5,
-        shield: 30,
-        shieldPerAttack: 10,
+        attack: 11,
+        cooldown: 2.6,
+        shield: 15,
+        shieldPerAttack: 5,
         kind: 'elite',
       },
     ],
@@ -63,8 +63,8 @@ const WAVE_DEFINITIONS = [
     title: '暗影双刃',
     type: 'dual',
     enemies: [
-      { id: 'assassin_a', name: '暗影刺客', maxHp: 95, attack: 10, cooldown: 2.0, shield: 0, kind: 'assassin' },
-      { id: 'assassin_b', name: '暗影弓手', maxHp: 85, attack: 9, cooldown: 2.4, shield: 0, kind: 'assassin' },
+      { id: 'assassin_a', name: '暗影刺客', maxHp: 82, attack: 8, cooldown: 2.2, shield: 0, kind: 'assassin' },
+      { id: 'assassin_b', name: '暗影弓手', maxHp: 74, attack: 7, cooldown: 2.5, shield: 0, kind: 'assassin' },
     ],
   },
   {
@@ -72,7 +72,7 @@ const WAVE_DEFINITIONS = [
     title: '狂暴食人魔',
     type: 'heavy',
     enemies: [
-      { id: 'ogre', name: '重锤食人魔', maxHp: 210, attack: 19, cooldown: 2.9, shield: 0, kind: 'ogre' },
+      { id: 'ogre', name: '重锤食人魔', maxHp: 195, attack: 16, cooldown: 2.9, shield: 0, kind: 'ogre' },
     ],
   },
   {
@@ -80,8 +80,8 @@ const WAVE_DEFINITIONS = [
     title: '双生魔像',
     type: 'dual',
     enemies: [
-      { id: 'golem_a', name: '黑曜魔像', maxHp: 135, attack: 13, cooldown: 2.6, shield: 18, kind: 'elite' },
-      { id: 'golem_b', name: '熔岩魔像', maxHp: 125, attack: 14, cooldown: 2.4, shield: 0, kind: 'ogre' },
+      { id: 'golem_a', name: '黑曜魔像', maxHp: 120, attack: 11, cooldown: 2.7, shield: 12, kind: 'elite' },
+      { id: 'golem_b', name: '熔岩魔像', maxHp: 110, attack: 12, cooldown: 2.5, shield: 0, kind: 'ogre' },
     ],
   },
   {
@@ -89,7 +89,7 @@ const WAVE_DEFINITIONS = [
     title: '血月死神',
     type: 'heavy',
     enemies: [
-      { id: 'reaper', name: '血月死神', maxHp: 280, attack: 22, cooldown: 2.3, shield: 15, kind: 'skeleton' },
+      { id: 'reaper', name: '血月死神', maxHp: 255, attack: 18, cooldown: 2.4, shield: 10, kind: 'reaper' },
     ],
   },
   {
@@ -101,11 +101,11 @@ const WAVE_DEFINITIONS = [
         id: 'crimson_boss',
         name: '猩红魔龙',
         maxHp: 420,
-        attack: 18,
+        attack: 17,
         cooldown: 2.4,
-        shield: 25,
-        enrageInterval: 7.5,
-        enrageAttackGain: 6,
+        shield: 20,
+        enrageInterval: 8.0,
+        enrageAttackGain: 5,
         kind: 'boss',
       },
     ],

@@ -1,12 +1,19 @@
 import { computeViewportLayout, clientToLogical } from './runtime/viewport.js';
 import { SceneManager } from './runtime/sceneManager.js';
+import { createSoundEngine } from './runtime/audio.js';
+import { createHapticsEngine } from './runtime/haptics.js';
+import { createStorageManager } from './core/storage.js';
 import { createFeedScene } from '../scenes/feed.js';
 import { createDetailScene } from '../scenes/detail.js';
+import { preloadAllArtAssets, spriteCache } from './ui/spriteCache.js';
+
+preloadAllArtAssets();
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 
 let viewport = computeViewportLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio);
+let paused = false;
 
 function applyViewport() {
   viewport = computeViewportLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio);
@@ -16,14 +23,33 @@ function applyViewport() {
   canvas.height = viewport.pixelHeight;
 }
 
-const sceneManager = new SceneManager();
+const storage = createStorageManager();
+const initialProfile = storage.loadProfile();
+const haptics = createHapticsEngine({
+  initialMuted: initialProfile.muted,
+});
+const audio = createSoundEngine({
+  initialMuted: initialProfile.muted,
+  onMuteChange: (muted) => {
+    haptics.setMuted(muted);
+    storage.updateProfile({ muted });
+  },
+});
+
+const sceneManager = new SceneManager({ audio, haptics });
 
 const feedScene = createFeedScene({
   switchScene: (name, params) => sceneManager.switchTo(name, params),
+  audio,
+  haptics,
+  storage,
 });
 
 const detailScene = createDetailScene({
   switchScene: (name, params) => sceneManager.switchTo(name, params),
+  audio,
+  haptics,
+  storage,
 });
 
 sceneManager.register('feed', feedScene);
@@ -50,6 +76,7 @@ function getPointFromEvent(e) {
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  audio.unlock();
   if (canvas.setPointerCapture) {
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -75,11 +102,33 @@ canvas.addEventListener('pointercancel', (e) => {
   sceneManager.dispatchPointer('cancel', getPointFromEvent(e), e);
 });
 
+canvas.addEventListener('touchstart', () => {
+  audio.unlock();
+}, { passive: true });
+
 window.addEventListener('keydown', (e) => {
+  audio.unlock();
   sceneManager.dispatchKeyDown(e);
 });
 
-// Expose lightweight read-only inspection handle for automated browser tests
+let lastTimestamp = performance.now();
+
+function handleVisibilityChange(forceHidden = null) {
+  const isHidden = forceHidden !== null ? Boolean(forceHidden) : Boolean(document.hidden);
+  paused = isHidden;
+  audio.setSuspended(isHidden);
+  haptics.setSuspended(isHidden);
+  sceneManager.dispatchVisibilityChange(isHidden);
+  if (!isHidden) {
+    lastTimestamp = performance.now();
+  }
+}
+
+document.addEventListener('visibilitychange', () => handleVisibilityChange());
+window.addEventListener('pagehide', () => handleVisibilityChange(true));
+window.addEventListener('pageshow', () => handleVisibilityChange(false));
+
+// Expose lightweight read-only/debug inspection handle for automated browser tests
 window.__BACKPACK_GAME__ = {
   getActiveScene: () => sceneManager.activeName,
   getSnapshot: () =>
@@ -87,14 +136,29 @@ window.__BACKPACK_GAME__ = {
       ? sceneManager.activeScene.getStateSnapshot()
       : null,
   switchScene: (name, params) => sceneManager.switchTo(name, params),
+  isPaused: () => paused,
+  setVisibilityHidden: (hidden) => handleVisibilityChange(hidden),
+  isMuted: () => audio.isMuted(),
+  toggleMute: () => audio.toggleMute(),
+  isAudioUnlocked: () => audio.isUnlocked(),
+  isHapticsSupported: () => haptics.isSupported(),
+  getLastHapticPattern: () => haptics.getLastPattern(),
+  triggerHaptic: (type) => haptics.trigger(type),
+  haptics,
+  getProfile: () => storage.loadProfile(),
+  clearSave: () => storage.clearRun(),
+  getArtCacheStats: () => spriteCache.getStats(),
 };
 
-let lastTimestamp = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
-  lastTimestamp = now;
+  if (!paused) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
+    lastTimestamp = now;
+    sceneManager.update(dt);
+  } else {
+    lastTimestamp = now;
+  }
 
-  sceneManager.update(dt);
   ctx.setTransform(viewport.scaleX, 0, 0, viewport.scaleY, 0, 0);
   sceneManager.render(ctx, viewport);
 

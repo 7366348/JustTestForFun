@@ -1,8 +1,13 @@
 export class SceneManager {
-  constructor() {
+  constructor(services = {}) {
     this.scenes = new Map();
     this.activeName = null;
     this.activeScene = null;
+    this.services = services;
+  }
+
+  setServices(services = {}) {
+    this.services = { ...this.services, ...services };
   }
 
   register(name, scene) {
@@ -54,6 +59,12 @@ export class SceneManager {
   dispatchKeyDown(event) {
     if (this.activeScene && typeof this.activeScene.onKeyDown === 'function') {
       this.activeScene.onKeyDown(event);
+    }
+  }
+
+  dispatchVisibilityChange(hidden) {
+    if (this.activeScene && typeof this.activeScene.onVisibilityChange === 'function') {
+      this.activeScene.onVisibilityChange(hidden);
     }
   }
 }

@@ -40,7 +40,7 @@ export function createCombatState({
     };
   });
 
-  let totalThorns = 0;
+  let totalThorns = relicMods.thornsBonus || 0;
   let totalCritStealGold = 0;
   let totalWaveGold = 0;
 
@@ -79,6 +79,17 @@ export function createCombatState({
     totalWaveGold,
     goldStolen: 0,
     totalDamageDealt: 0,
+    stats: {
+      totalDamageDealt: 0,
+      critCount: 0,
+      hitCount: 0,
+      shieldGained: relicMods.startShield || 0,
+      poisonDamage: 0,
+      thornsDamage: 0,
+      counterDamage: 0,
+      damageTaken: 0,
+      goldStolen: 0,
+    },
     events: [],
   };
 }
@@ -140,6 +151,9 @@ export function stepCombat(combat, rawDt) {
           const res = applyDamageToEnemy(target, finalDamage);
           target.hitFlash = 0.2;
           combat.totalDamageDealt += res.totalDealt;
+          combat.stats.totalDamageDealt += res.totalDealt;
+          combat.stats.hitCount += 1;
+          if (isCrit) combat.stats.critCount += 1;
 
           pushEvent({
             type: isCrit ? 'crit' : 'damage',
@@ -164,6 +178,7 @@ export function stepCombat(combat, rawDt) {
           // Money Pouch crit gold steal
           if (isCrit && combat.totalCritStealGold > 0) {
             combat.goldStolen += combat.totalCritStealGold;
+            combat.stats.goldStolen += combat.totalCritStealGold;
             pushEvent({
               type: 'gold_steal',
               amount: combat.totalCritStealGold,
@@ -179,6 +194,8 @@ export function stepCombat(combat, rawDt) {
             );
             const cRes = applyDamageToEnemy(target, counterDmg);
             combat.totalDamageDealt += cRes.totalDealt;
+            combat.stats.totalDamageDealt += cRes.totalDealt;
+            combat.stats.counterDamage += cRes.totalDealt;
             pushEvent({
               type: 'counter',
               sourceItemId: itemState.instanceId,
@@ -192,6 +209,7 @@ export function stepCombat(combat, rawDt) {
       // Armor shield gain
       if (stats.shield > 0) {
         combat.player.shield += stats.shield;
+        combat.stats.shieldGained += stats.shield;
         pushEvent({
           type: 'shield',
           sourceItemId: itemState.instanceId,
@@ -211,6 +229,8 @@ export function stepCombat(combat, rawDt) {
       const poisonDmg = Math.max(1, Math.round(enemy.poison * poisonMult));
       const pRes = applyDamageToEnemy(enemy, poisonDmg, { pierceShield: true });
       combat.totalDamageDealt += pRes.totalDealt;
+      combat.stats.totalDamageDealt += pRes.totalDealt;
+      combat.stats.poisonDamage += pRes.totalDealt;
       enemy.poison = Math.max(0, enemy.poison - 1);
       pushEvent({
         type: 'poison_tick',
@@ -235,8 +255,8 @@ export function stepCombat(combat, rawDt) {
     // Boss periodic enrage
     if (enemy.enrageInterval) {
       enemy.enrageTimer += dt;
-      if (enemy.enrageTimer >= enemy.enrageInterval) {
-        enemy.enrageTimer -= enemy.enrageInterval;
+      if (enemy.enrageTimer + 1e-9 >= enemy.enrageInterval) {
+        enemy.enrageTimer = Math.max(0, enemy.enrageTimer - enemy.enrageInterval);
         enemy.enrageStacks += 1;
         enemy.attack += enemy.enrageAttackGain;
         pushEvent({
@@ -262,6 +282,8 @@ export function stepCombat(combat, rawDt) {
         const tRes = applyDamageToEnemy(enemy, reflectAmt);
         enemy.hitFlash = 0.2;
         combat.totalDamageDealt += tRes.totalDealt;
+        combat.stats.totalDamageDealt += tRes.totalDealt;
+        combat.stats.thornsDamage += tRes.totalDealt;
         pushEvent({
           type: 'thorns',
           targetUid: enemy.uid,
@@ -277,6 +299,7 @@ export function stepCombat(combat, rawDt) {
       incoming -= blocked;
       combat.player.hp = Math.max(0, combat.player.hp - incoming);
       combat.player.hitFlash = 0.25;
+      combat.stats.damageTaken += incoming;
 
       pushEvent({
         type: 'enemy_attack',

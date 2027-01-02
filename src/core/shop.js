@@ -2,8 +2,23 @@ import { ITEM_LIST, getItemDef } from './items.js';
 
 export const SHOP_SLOTS = 3;
 export const REFRESH_COST = 2;
+export const MERGE_ASSIST_WEIGHT_BONUS = 0.75;
 
-function getWaveItemWeights(wave) {
+function getTier2OfferChance(wave) {
+  if (wave >= 8) return 0.4;
+  if (wave >= 6) return 0.25;
+  return 0;
+}
+
+function getOfferCost(item, tier) {
+  if (tier >= 2) {
+    return Math.round(item.cost * 1.7);
+  }
+  return item.cost;
+}
+
+function getWaveItemWeights(wave, ownedItemIds = []) {
+  const ownedSet = new Set(Array.isArray(ownedItemIds) ? ownedItemIds : []);
   return ITEM_LIST.map((item) => {
     let weight = 10;
     if (wave <= 2) {
@@ -14,6 +29,9 @@ function getWaveItemWeights(wave) {
       }
     } else if (wave >= 5) {
       if (item.cost >= 5) weight = 14;
+    }
+    if (ownedSet.has(item.id)) {
+      weight = weight * (1 + MERGE_ASSIST_WEIGHT_BONUS);
     }
     return { item, weight };
   });
@@ -29,21 +47,23 @@ function pickWeightedItem(weightedPool, rng) {
   return weightedPool[weightedPool.length - 1].item;
 }
 
-export function createShop(wave = 1, rng = Math.random) {
+export function createShop(wave = 1, rng = Math.random, options = {}) {
   const shop = {
     slots: [],
     locked: false,
     nextOfferId: 1,
   };
-  rollShopSlots(shop, wave, rng, true);
+  rollShopSlots(shop, wave, rng, true, options);
   return shop;
 }
 
-export function rollShopSlots(shop, wave = 1, rng = Math.random, force = false) {
+export function rollShopSlots(shop, wave = 1, rng = Math.random, force = false, options = {}) {
   if (shop.locked && !force) {
     return shop.slots;
   }
-  const weighted = getWaveItemWeights(wave);
+  const ownedItemIds = options?.ownedItemIds || [];
+  const weighted = getWaveItemWeights(wave, ownedItemIds);
+  const tier2Chance = getTier2OfferChance(wave);
   const pickedIds = new Set();
   const slots = [];
 
@@ -55,11 +75,12 @@ export function rollShopSlots(shop, wave = 1, rng = Math.random, force = false) 
       tries += 1;
     }
     pickedIds.add(candidate.id);
+    const tier = tier2Chance > 0 && rng() < tier2Chance ? 2 : 1;
     slots.push({
       offerId: shop.nextOfferId++,
       itemId: candidate.id,
-      tier: 1,
-      cost: candidate.cost,
+      tier,
+      cost: getOfferCost(candidate, tier),
       sold: false,
     });
   }
