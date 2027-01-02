@@ -104,7 +104,8 @@ export function deserializeRunState(data, rng = Math.random) {
 
   const wave = sanitizeFiniteInt(data.wave, 1, 1, TOTAL_WAVES);
   const maxHp = sanitizeFiniteInt(data.maxHp, INITIAL_HP, 1, 9999);
-  const hp = sanitizeFiniteInt(data.hp, maxHp, 0, maxHp);
+  const minHp = phase === 'DEFEAT' ? 0 : 1;
+  const hp = sanitizeFiniteInt(data.hp, maxHp, minHp, maxHp);
   const gold = sanitizeFiniteInt(data.gold, INITIAL_GOLD, 0, 999999);
   const rawPendingUnlocks = sanitizeFiniteInt(data.pendingUnlocks, 0, 0, 16);
 
@@ -119,6 +120,9 @@ export function deserializeRunState(data, rng = Math.random) {
   }
 
   const grid = createGrid(data.grid.unlocked);
+  if (getLockedCount(grid) >= GRID_SIZE * GRID_SIZE) {
+    return null;
+  }
   const pendingUnlocks = Math.min(rawPendingUnlocks, getLockedCount(grid));
   let maxId = 0;
   const usedIds = new Set();
@@ -177,8 +181,8 @@ export function deserializeRunState(data, rng = Math.random) {
   // Reconstruct owned relics & mods (deduplicated preserving order)
   const relicMods = createRelicMods();
   const ownedRelics = [];
+  const seenOwnedRelics = new Set();
   if (Array.isArray(data.ownedRelicIds)) {
-    const seenOwnedRelics = new Set();
     for (const id of data.ownedRelicIds) {
       if (seenOwnedRelics.has(id)) continue;
       const relic = RELIC_BY_ID.get(id);
@@ -195,7 +199,7 @@ export function deserializeRunState(data, rng = Math.random) {
   if (phase === 'RELIC' && Array.isArray(data.relicChoiceIds)) {
     const seenChoiceRelics = new Set();
     for (const id of data.relicChoiceIds) {
-      if (seenChoiceRelics.has(id)) continue;
+      if (seenOwnedRelics.has(id) || seenChoiceRelics.has(id)) continue;
       const relic = RELIC_BY_ID.get(id);
       if (relic) {
         seenChoiceRelics.add(id);

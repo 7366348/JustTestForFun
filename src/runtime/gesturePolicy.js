@@ -116,3 +116,66 @@ export function createFeedTapRecognizer({
     hasPendingTap: () => Boolean(!multiTouchActive && pending && !pending.canceled),
   };
 }
+
+/**
+ * Filters non-primary mouse buttons and isolates a single active pointerId
+ * in the Detail scene so secondary fingers or right-clicks cannot hijack or
+ * corrupt an in-progress drag or button interaction.
+ */
+export function createDetailPointerGate() {
+  let activePointerId = null;
+
+  function isNonPrimaryButton(rawEvent) {
+    return Boolean(rawEvent && typeof rawEvent.button === 'number' && rawEvent.button !== 0);
+  }
+
+  function reset() {
+    activePointerId = null;
+  }
+
+  function onPointerDown(rawEvent) {
+    if (isNonPrimaryButton(rawEvent)) return false;
+    const pointerId = rawEvent?.pointerId ?? 0;
+    if (activePointerId !== null && pointerId !== activePointerId) {
+      return false;
+    }
+    activePointerId = pointerId;
+    return true;
+  }
+
+  function onPointerMove(rawEvent) {
+    const pointerId = rawEvent?.pointerId ?? 0;
+    if (activePointerId !== null && pointerId !== activePointerId) {
+      return false;
+    }
+    return true;
+  }
+
+  function onPointerUp(rawEvent) {
+    if (isNonPrimaryButton(rawEvent)) return false;
+    const pointerId = rawEvent?.pointerId ?? 0;
+    if (activePointerId !== null && pointerId !== activePointerId) {
+      return false;
+    }
+    activePointerId = null;
+    return true;
+  }
+
+  function onPointerCancel(rawEvent) {
+    const pointerId = rawEvent?.pointerId ?? 0;
+    if (activePointerId !== null && pointerId !== activePointerId) {
+      return false;
+    }
+    activePointerId = null;
+    return true;
+  }
+
+  return {
+    reset,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    getActivePointerId: () => activePointerId,
+  };
+}

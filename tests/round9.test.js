@@ -254,9 +254,9 @@ test('Round 9 #9: deserializeRunState / deserializeGameState strictly prevents N
   assert.equal(restored.runStats.totalMerges, 0);
   assert.equal(restored.runStats.totalGoldEarned, 0);
 
-  // Explicit 0 HP and 0 gold must be preserved (not overwritten by fallback!)
-  const zeroSave = { ...base, hp: 0, gold: 0, pendingUnlocks: 0 };
+  // Explicit 0 HP (in DEFEAT phase) and 0 gold must be preserved (not overwritten by fallback!)
+  const zeroSave = { ...base, phase: 'DEFEAT', hp: 0, gold: 0, pendingUnlocks: 0 };
   const restoredZero = deserializeGameState(zeroSave, () => 0.3);
-  assert.equal(restoredZero.hp, 0, 'Valid 0 HP must be preserved');
+  assert.equal(restoredZero.hp, 0, 'Valid 0 HP in DEFEAT must be preserved');
   assert.equal(restoredZero.gold, 0, 'Valid 0 gold must be preserved');
 });

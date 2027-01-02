@@ -1,6 +1,7 @@
 import { computeViewportLayout, clientToLogical } from './runtime/viewport.js';
 import { SceneManager } from './runtime/sceneManager.js';
 import {
+  createDetailPointerGate,
   createFeedTapRecognizer,
   getTouchActionForScene,
   shouldInterceptPointerForScene,
@@ -42,10 +43,12 @@ const audio = createSoundEngine({
 });
 
 const feedTapRecognizer = createFeedTapRecognizer();
+const detailPointerGate = createDetailPointerGate();
 
 function syncCanvasGestureMode(sceneName) {
   canvas.style.touchAction = getTouchActionForScene(sceneName);
   feedTapRecognizer.reset();
+  detailPointerGate.reset();
 }
 
 const sceneManager = new SceneManager({
@@ -94,6 +97,7 @@ canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   const point = getPointFromEvent(e);
   if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    if (!detailPointerGate.onPointerDown(e)) return;
     e.preventDefault();
     if (canvas.setPointerCapture) {
       try {
@@ -110,6 +114,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    if (!detailPointerGate.onPointerMove(e)) return;
     e.preventDefault();
     sceneManager.dispatchPointer('move', getPointFromEvent(e), e);
     return;
@@ -121,6 +126,7 @@ canvas.addEventListener('pointerup', (e) => {
   audio.unlock();
   const point = getPointFromEvent(e);
   if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    if (!detailPointerGate.onPointerUp(e)) return;
     e.preventDefault();
     sceneManager.dispatchPointer('up', point, e);
     return;
@@ -133,6 +139,7 @@ canvas.addEventListener('pointerup', (e) => {
 
 canvas.addEventListener('pointercancel', (e) => {
   if (shouldInterceptPointerForScene(sceneManager.activeName)) {
+    if (!detailPointerGate.onPointerCancel(e)) return;
     e.preventDefault();
     sceneManager.dispatchPointer('cancel', getPointFromEvent(e), e);
     return;
@@ -154,6 +161,10 @@ let lastTimestamp = performance.now();
 function handleVisibilityChange(forceHidden = null) {
   const isHidden = forceHidden !== null ? Boolean(forceHidden) : Boolean(document.hidden);
   paused = isHidden;
+  if (isHidden) {
+    feedTapRecognizer.reset();
+    detailPointerGate.reset();
+  }
   audio.setSuspended(isHidden);
   haptics.setSuspended(isHidden);
   sceneManager.dispatchVisibilityChange(isHidden);

@@ -1207,6 +1207,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     onExit() {
       drag = null;
       snapBack = null;
+      toast = null;
       resetConfirmTimer = 0;
       unlockSkipConfirmTimer = 0;
       clearSellConfirm();
@@ -1451,7 +1452,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       }
 
       if (game.phase === 'COMBAT') {
-        if (pointInRect(point.x, point.y, hitAreas.speedBtn)) {
+        if (!toast && pointInRect(point.x, point.y, hitAreas.speedBtn)) {
           game.battleSpeed = game.battleSpeed === 1 ? 2 : 1;
           audio?.play('click');
           haptics?.trigger('tap');
@@ -1465,8 +1466,6 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (pointInRect(point.x, point.y, hitAreas.inlineSellBtn)) {
           const selItem = game.grid.items.find((it) => it.instanceId === selectedInstanceId);
           if (selItem) {
-            const def = getItemDef(selItem.itemId);
-            const refund = getItemSellPrice(selItem.itemId, selItem.tier);
             if (
               selItem.tier >= 2 &&
               !(sellConfirmInstanceId === selItem.instanceId && sellConfirmTimer > 0)
