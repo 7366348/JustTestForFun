@@ -368,6 +368,9 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         comboCount: state.comboCount,
         whetstonePlaced: state.whetstonePlaced,
         dissolveProgress: state.dissolveProgress,
+        floatCount: state.floats.length,
+        slashCount: state.slashes.length,
+        starburstCount: state.starbursts.length,
         primaryBtnSize: state.buttons.primaryBtn
           ? { w: state.buttons.primaryBtn.w, h: state.buttons.primaryBtn.h }
           : null,
@@ -653,6 +656,9 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
           state.phase = 'victory';
           state.phaseTimer = 0;
           state.dissolveProgress = 1;
+          state.floats = [];
+          state.slashes = [];
+          state.starbursts = [];
           audio?.play('victory');
           haptics?.trigger('victory');
           spawnRing(layout.bossCenter.x, layout.bossCenter.y, '#4EDEA3', 108, 3.5);

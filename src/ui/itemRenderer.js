@@ -387,17 +387,17 @@ export function computeTileVisualMetrics(
     ? rect.y + rect.h * (rect.h <= 60 ? 0.47 : 0.46)
     : rect.y + rect.h * 0.5;
 
-  // Top-left tier stars: compact on narrow 54px tiles so ★★★ never touches ✦N badge
-  const starSize = isWide ? 11 : isNarrow && tier >= 3 ? 8 : isNarrow ? 9 : 10;
-  const starX = rect.x + (isWide ? 6 : 4);
+  // Top-left tier stars: compact on narrow 54px tiles so ★★★ never touches +N badge
+  const starSize = isWide ? 11 : isNarrow && tier >= 3 ? 7 : isNarrow ? 9 : 10;
+  const starX = rect.x + (isWide ? 6 : isNarrow && tier >= 3 ? 3 : 4);
   const starY = rect.y + (isWide ? 5 : 4);
   const starEstimatedW = tier * (starSize * 0.96);
 
   // Top-right synergy badge
-  const badgeW = isWide ? 24 : 19;
+  const badgeW = isWide ? 24 : isNarrow ? 18 : 19;
   const badgeH = isWide ? 15 : 12;
   const badgeFont = isWide ? 9 : 8;
-  const badgeX = rect.x + rect.w - badgeW - (isWide ? 5 : 3);
+  const badgeX = rect.x + rect.w - badgeW - (isWide ? 5 : isNarrow ? 2 : 3);
   const badgeY = rect.y + (isWide ? 4 : 3);
 
   const nameSize = isWide ? 12 : Math.min(11, Math.max(9, Math.floor(rect.w / 5.2)));

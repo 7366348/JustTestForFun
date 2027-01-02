@@ -119,10 +119,10 @@ test('Round 14 #2: Unaffordable non-square shop item disables rotate button and 
 });
 
 test('Round 14 #3: money_pouch short description clearly communicates mutually exclusive mechanics across all tiers', () => {
-  assert.equal(ITEMS.money_pouch.shortDesc, '独立每波+3G / 邻武暴击+1G');
-  assert.equal(getItemShortDesc('money_pouch', 1), '独立每波+3G / 邻武暴击+1G');
-  assert.equal(getItemShortDesc('money_pouch', 2), '独立每波+6G / 邻武暴击+2G');
-  assert.equal(getItemShortDesc('money_pouch', 3), '独立每波+10G / 邻武暴击+4G');
+  assert.equal(ITEMS.money_pouch.shortDesc, '独放每波+3G\n邻武暴击+1G');
+  assert.equal(getItemShortDesc('money_pouch', 1), '独放每波+3G\n邻武暴击+1G');
+  assert.equal(getItemShortDesc('money_pouch', 2), '独放每波+6G\n邻武暴击+2G');
+  assert.equal(getItemShortDesc('money_pouch', 3), '独放每波+10G\n邻武暴击+4G');
 });
 
 test('Round 14 #4: Combat gold float X stays safely within right boundary (enemyMaxX <= 326, gold <= 316)', () => {

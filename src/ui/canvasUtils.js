@@ -1241,58 +1241,64 @@ const NUMERIC_TOKEN_CONT_RE = /[0-9.%Gs]/;
 const NUMERIC_TOKEN_CHAR_RE = /[0-9.+-]/;
 
 export function wrapTextLines(ctx, text, maxWidth, maxLines = 3) {
-  const chars = Array.from(String(text));
+  const paragraphs = String(text).split(/\r?\n/);
   const lines = [];
-  let line = '';
-  let i = 0;
 
-  while (i < chars.length) {
-    const ch = chars[i];
-    const testLine = line + ch;
-    if (ctx.measureText(testLine).width > maxWidth && line.length > 0) {
-      if (lines.length >= maxLines - 1) {
-        const rest = line + chars.slice(i).join('');
-        let clipped = rest;
-        while (ctx.measureText(clipped + '…').width > maxWidth && clipped.length > 1) {
-          clipped = clipped.slice(0, -1);
-        }
-        lines.push(clipped === rest ? clipped : `${clipped}…`);
-        return lines;
-      }
+  for (let pIdx = 0; pIdx < paragraphs.length; pIdx += 1) {
+    if (lines.length >= maxLines) break;
+    const chars = Array.from(paragraphs[pIdx]);
+    if (chars.length === 0) continue;
+    let line = '';
+    let i = 0;
 
-      const isNumericBreak =
-        NUMERIC_TOKEN_CONT_RE.test(ch) && NUMERIC_TOKEN_CHAR_RE.test(line[line.length - 1]);
-      if (isNumericBreak || (NO_LINE_START_CHARS.has(ch) && line.length > 2)) {
-        let splitAt = line.length;
-        if (NUMERIC_TOKEN_CHAR_RE.test(line[splitAt - 1])) {
-          while (splitAt > 0 && NUMERIC_TOKEN_CHAR_RE.test(line[splitAt - 1])) {
-            splitAt -= 1;
+    while (i < chars.length) {
+      const ch = chars[i];
+      const testLine = line + ch;
+      if (ctx.measureText(testLine).width > maxWidth && line.length > 0) {
+        if (lines.length >= maxLines - 1) {
+          const rest = line + chars.slice(i).join('');
+          let clipped = rest;
+          while (ctx.measureText(clipped + '…').width > maxWidth && clipped.length > 1) {
+            clipped = clipped.slice(0, -1);
           }
-        } else if (NO_LINE_START_CHARS.has(ch)) {
-          splitAt = line.length - 1;
+          lines.push(clipped === rest ? clipped : `${clipped}…`);
+          return lines;
         }
-        if (splitAt > 0 && splitAt < line.length) {
-          const carried = line.slice(splitAt);
-          const pushed = line.slice(0, splitAt).trimEnd();
-          if (pushed.length > 0) {
-            lines.push(pushed);
-            line = carried + ch;
-            i += 1;
-            continue;
+
+        const isNumericBreak =
+          NUMERIC_TOKEN_CONT_RE.test(ch) && NUMERIC_TOKEN_CHAR_RE.test(line[line.length - 1]);
+        if (isNumericBreak || (NO_LINE_START_CHARS.has(ch) && line.length > 2)) {
+          let splitAt = line.length;
+          if (NUMERIC_TOKEN_CHAR_RE.test(line[splitAt - 1])) {
+            while (splitAt > 0 && NUMERIC_TOKEN_CHAR_RE.test(line[splitAt - 1])) {
+              splitAt -= 1;
+            }
+          } else if (NO_LINE_START_CHARS.has(ch)) {
+            splitAt = line.length - 1;
+          }
+          if (splitAt > 0 && splitAt < line.length) {
+            const carried = line.slice(splitAt);
+            const pushed = line.slice(0, splitAt).trimEnd();
+            if (pushed.length > 0) {
+              lines.push(pushed);
+              line = carried + ch;
+              i += 1;
+              continue;
+            }
           }
         }
-      }
 
-      lines.push(line.trimEnd());
-      line = ch === ' ' ? '' : ch;
-    } else {
-      line = testLine;
+        lines.push(line.trimEnd());
+        line = ch === ' ' ? '' : ch;
+      } else {
+        line = testLine;
+      }
+      i += 1;
     }
-    i += 1;
-  }
 
-  if (line) {
-    lines.push(line);
+    if (line) {
+      lines.push(line);
+    }
   }
   return lines;
 }

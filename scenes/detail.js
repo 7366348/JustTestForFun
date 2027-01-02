@@ -94,6 +94,8 @@ export const FLOAT_ZONE_BOUNDS = {
   enemyMaxX: 326,
 };
 
+export const WAVE_BANNER_FLOAT_MIN_Y = 104;
+
 export const MAX_FLOATS_PER_LANE = 4;
 export const FLOAT_MERGE_WINDOW = 0.25;
 
@@ -171,11 +173,19 @@ export function computeDragGhostRect(drag, ghostW, ghostH, hoveringRecycle = fal
   return { x, y, w: ghostW, h: ghostH };
 }
 
-export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enemy', category = 'normal') {
+export function allocateFloatPosition(
+  existingFloats,
+  baseX,
+  baseY,
+  lane = 'enemy',
+  category = 'normal',
+  minY = FLOAT_ZONE_BOUNDS.minY
+) {
+  const effectiveMinY = Math.max(FLOAT_ZONE_BOUNDS.minY, minY);
   const minX = lane === 'player' ? FLOAT_ZONE_BOUNDS.playerMinX : FLOAT_ZONE_BOUNDS.enemyMinX;
   const maxX = lane === 'player' ? FLOAT_ZONE_BOUNDS.playerMaxX : FLOAT_ZONE_BOUNDS.enemyMaxX;
   const clampX = (x) => Math.max(minX, Math.min(maxX, x));
-  const clampY = (y) => Math.max(FLOAT_ZONE_BOUNDS.minY, Math.min(FLOAT_ZONE_BOUNDS.maxY, y));
+  const clampY = (y) => Math.max(effectiveMinY, Math.min(FLOAT_ZONE_BOUNDS.maxY, y));
 
   let anchorX = baseX;
   let anchorY = baseY;
@@ -192,7 +202,7 @@ export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enem
     ];
   } else if (category === 'gold') {
     anchorX = Math.min(maxX, 316, baseX + 50);
-    anchorY = FLOAT_ZONE_BOUNDS.minY + 4;
+    anchorY = effectiveMinY + 4;
     offsets = [
       [0, 0],
       [0, 26],
@@ -309,11 +319,12 @@ export function enqueueCombatFloat(floats, opts) {
     }
   }
 
+  const effectiveMinY = Math.max(FLOAT_ZONE_BOUNDS.minY, minY);
   const sameLaneFloats = floats.filter((f) => (f.lane || 'enemy') === lane);
-  const pos = allocateFloatPosition(sameLaneFloats, x, y, lane, category);
+  const pos = allocateFloatPosition(sameLaneFloats, x, y, lane, category, effectiveMinY);
   const entry = {
     x: pos.x,
-    y: Math.max(minY, pos.y),
+    y: Math.max(effectiveMinY, pos.y),
     text,
     color,
     size,
@@ -324,18 +335,18 @@ export function enqueueCombatFloat(floats, opts) {
     priority,
     life,
     age: 0,
-    minY,
+    minY: effectiveMinY,
   };
   floats.push(entry);
   return entry;
 }
 
-export function stepCombatFloats(floats, dt) {
+export function stepCombatFloats(floats, dt, minYOverride = null) {
   for (let i = floats.length - 1; i >= 0; i -= 1) {
     const f = floats[i];
     f.life -= dt;
     f.age = (f.age || 0) + dt;
-    const minY = f.minY ?? FLOAT_ZONE_BOUNDS.minY;
+    const minY = Math.max(f.minY ?? FLOAT_ZONE_BOUNDS.minY, minYOverride ?? FLOAT_ZONE_BOUNDS.minY);
     f.y = Math.max(minY, f.y - 22 * dt);
     if (f.life <= 0) floats.splice(i, 1);
   }
@@ -593,7 +604,7 @@ function buildBagInspectorSummary(item, stats) {
   if (stats?.moneyPouchMode === 'wave_gold') parts.push(`每波+${stats.waveGold}G`);
 
   const synCount = stats?.synergyCount || 0;
-  const tierShortDesc = getItemShortDesc(item.itemId, item.tier);
+  const tierShortDesc = getItemShortDesc(item.itemId, item.tier).replace(/\r?\n/g, ' / ');
   let line2 = `★ ${tierShortDesc}`;
   if (synCount > 0) {
     const tags = stats?.synergyTags?.length ? stats.synergyTags.join(' · ') : tierShortDesc;
@@ -813,6 +824,11 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
   }
 
   function pushFloat(x, y, text, color = '#ffffff', size = 14, lane = 'enemy', extra = null) {
+    const bannerActive = Boolean(waveBanner && waveBanner.timer > 0 && game.phase === 'COMBAT');
+    const baseMinY = extra?.minY ?? FLOAT_ZONE_BOUNDS.minY;
+    const effectiveMinY = bannerActive
+      ? Math.max(FLOAT_ZONE_BOUNDS.minY, WAVE_BANNER_FLOAT_MIN_Y, baseMinY)
+      : Math.max(FLOAT_ZONE_BOUNDS.minY, baseMinY);
     enqueueCombatFloat(floats, {
       x,
       y,
@@ -821,6 +837,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       size,
       lane,
       ...(extra || {}),
+      minY: effectiveMinY,
     });
   }
 
@@ -1209,6 +1226,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           particles.length +
           rings.length,
         waveBannerText: waveBanner ? `${waveBanner.title} · ${waveBanner.subtitle}` : null,
+        activeFloats: floats.map((f) => ({ x: f.x, y: f.y, text: f.text, minY: f.minY })),
         toastText: toast ? toast.text : null,
         ownedRelics: game.ownedRelics.map((r) => r.id),
         runStats: game.runStats,
@@ -1295,7 +1313,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (projectiles[i].life <= 0) projectiles.splice(i, 1);
       }
 
-      stepCombatFloats(floats, dt);
+      const activeBannerMinY =
+        waveBanner && waveBanner.timer > 0 && game.phase === 'COMBAT' ? WAVE_BANNER_FLOAT_MIN_Y : null;
+      stepCombatFloats(floats, dt, activeBannerMinY);
 
       if (game.phase === 'COMBAT') {
         const events = advanceCombat(game, dt);

@@ -179,9 +179,9 @@ test('Round 8 #4 & #5 & #7: Tier-aware item descriptions, Feed combo t=0, and da
   assert.equal(getItemShortDesc('hourglass', 2), '左右装备触发加速 +50%');
   assert.equal(getItemShortDesc('hourglass', 3), '左右装备触发加速 +75%');
 
-  assert.equal(getItemShortDesc('money_pouch', 1), '独立每波+3G / 邻武暴击+1G');
-  assert.equal(getItemShortDesc('money_pouch', 2), '独立每波+6G / 邻武暴击+2G');
-  assert.equal(getItemShortDesc('money_pouch', 3), '独立每波+10G / 邻武暴击+4G');
+  assert.equal(getItemShortDesc('money_pouch', 1), '独放每波+3G\n邻武暴击+1G');
+  assert.equal(getItemShortDesc('money_pouch', 2), '独放每波+6G\n邻武暴击+2G');
+  assert.equal(getItemShortDesc('money_pouch', 3), '独放每波+10G\n邻武暴击+4G');
 
   for (const id of Object.keys(ITEMS)) {
     for (const tier of [1, 2, 3]) {

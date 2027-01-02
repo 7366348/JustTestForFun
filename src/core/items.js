@@ -95,7 +95,7 @@ export const ITEMS = {
     thorns: [6, 12, 22],
     color: '#a855f7',
     accent: '#f3e8ff',
-    shortDesc: '受击反伤(有盾×2)',
+    shortDesc: '反伤 6 · 有盾翻倍',
     desc: '被动：受击反伤，自身拥有护盾时反伤翻倍。',
   },
   whetstone: {
@@ -139,7 +139,7 @@ export const ITEMS = {
     critStealGold: [1, 2, 4],
     color: '#f59e0b',
     accent: '#fef3c7',
-    shortDesc: '独立每波+3G / 邻武暴击+1G',
+    shortDesc: '独放每波+3G\n邻武暴击+1G',
     desc: '被动：每波 +3G；相邻有武器时改为暴击额外 +1G。',
   },
 };
@@ -186,7 +186,7 @@ export function getItemShortDesc(itemId, tier = 1) {
     case 'tower_shield':
       return `护盾 +${getTierValue(def.shield, tier)} · 邻接武器反伤 ${getTierValue(def.counterDamage, tier)}`;
     case 'thornmail':
-      return `受击反伤 ${getTierValue(def.thorns, tier)} · 有盾翻倍`;
+      return `反伤 ${getTierValue(def.thorns, tier)} · 有盾翻倍`;
     case 'whetstone': {
       const dmgPct = Math.round(getTierValue(def.damageBonus, tier) * 100);
       const critPct = Math.round(getTierValue(def.critBonus, tier) * 100);
@@ -197,7 +197,7 @@ export function getItemShortDesc(itemId, tier = 1) {
       return `左右装备触发加速 +${hastePct}%`;
     }
     case 'money_pouch':
-      return `独立每波+${getTierValue(def.waveGold, tier)}G / 邻武暴击+${getTierValue(def.critStealGold, tier)}G`;
+      return `独放每波+${getTierValue(def.waveGold, tier)}G\n邻武暴击+${getTierValue(def.critStealGold, tier)}G`;
     default:
       return def.shortDesc;
   }
