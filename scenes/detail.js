@@ -453,9 +453,11 @@ export function buildSellConfirmSummary(item) {
   };
 }
 
-export function getShopCardVisualLayout(card, def, tier = 1) {
+export function getShopCardVisualLayout(card, def, tier = 1, rotated = false) {
   const isHighTier = tier >= 2;
-  const isTall = def && def.height > def.width;
+  const effW = def ? (rotated ? def.height : def.width) : 1;
+  const effH = def ? (rotated ? def.width : def.height) : 1;
+  const isTall = Boolean(def && effH > effW);
   const iconCx = card.x + card.w / 2;
   const iconCy = isHighTier ? card.y + 44 : card.y + 54;
   const iconSize = isHighTier ? (isTall ? 28 : 42) : isTall ? 38 : 52;
@@ -3042,7 +3044,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           });
 
           // Soft radial pedestal shadow + faint quality aura behind SVG icon (clean 4-layer spacing on 2★/3★ cards)
-          const cardVisual = getShopCardVisualLayout(card, def, offer.tier);
+          const cardVisual = getShopCardVisualLayout(card, def, offer.tier, previewRotated);
           const { iconCx, iconCy, iconSize, plaqueRect } = cardVisual;
           const auraRadius = isHighTierOffer ? 28 : 34;
           const auraGrad = ctx.createRadialGradient(iconCx, iconCy, 4, iconCx, iconCy, auraRadius);

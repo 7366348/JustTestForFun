@@ -259,55 +259,80 @@ const ITEM_SVGS = {
     <circle cx="56" cy="166" r="7.5" fill="#5B4A34" stroke="#E5B85B" stroke-width="1.6"/>
   </svg>`,
 
-  // 4. Wooden Shield: weathered dark-oak planks, riveted cold-steel iron rim, sculpted forged-iron umbo boss
-  wooden_shield: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 116" width="184" height="116">
+  // 4. Wooden Shield: heavy medieval dark-oak & forged-iron war shield with dark-ink silhouette, riveted steel rim, cross-braces & sculpted umbo boss
+  wooden_shield: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" width="180" height="120">
     <defs>
       <linearGradient id="wsOak" x1="0.1" y1="0" x2="0.9" y2="1">
-        <stop offset="0%" stop-color="#8C5225"/>
-        <stop offset="42%" stop-color="#572D11"/>
-        <stop offset="82%" stop-color="#2E1507"/>
-        <stop offset="100%" stop-color="#170903"/>
+        <stop offset="0%" stop-color="#9A5B2A"/>
+        <stop offset="38%" stop-color="#683715"/>
+        <stop offset="76%" stop-color="#3A1B09"/>
+        <stop offset="100%" stop-color="#1D0C04"/>
       </linearGradient>
-      <linearGradient id="wsIron" x1="0.1" y1="0" x2="0.9" y2="1">
+      <linearGradient id="wsIron" x1="0.08" y1="0" x2="0.92" y2="1">
         <stop offset="0%" stop-color="#CBD5E1"/>
-        <stop offset="38%" stop-color="#475569"/>
-        <stop offset="78%" stop-color="#1E293B"/>
+        <stop offset="34%" stop-color="#64748B"/>
+        <stop offset="72%" stop-color="#1E293B"/>
         <stop offset="100%" stop-color="#0B111E"/>
       </linearGradient>
-      <radialGradient id="wsBoss" cx="35%" cy="30%" r="68%">
-        <stop offset="0%" stop-color="#F1F5F9"/>
-        <stop offset="38%" stop-color="#94A3B8"/>
-        <stop offset="76%" stop-color="#334155"/>
+      <linearGradient id="wsBronze" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FEF3C7"/>
+        <stop offset="40%" stop-color="#C59B49"/>
+        <stop offset="80%" stop-color="#785A32"/>
+        <stop offset="100%" stop-color="#382510"/>
+      </linearGradient>
+      <radialGradient id="wsBoss" cx="34%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#F8FAFC"/>
+        <stop offset="36%" stop-color="#94A3B8"/>
+        <stop offset="74%" stop-color="#334155"/>
         <stop offset="100%" stop-color="#0F172A"/>
       </radialGradient>
     </defs>
-    <!-- Soft shadow base -->
-    <ellipse cx="94" cy="61" rx="81" ry="47" fill="#050811" opacity="0.55"/>
-    <!-- Forged cold-steel outer iron hoop -->
-    <ellipse cx="92" cy="58" rx="80" ry="46" fill="url(#wsIron)" stroke="#64748B" stroke-width="1.2"/>
-    <ellipse cx="92" cy="58" rx="77" ry="43.5" fill="none" stroke="#E2E8F0" stroke-width="0.9" opacity="0.45"/>
+    <!-- Thick dark-ink outer rim silhouette (chamfered medieval war shield) -->
+    <path d="M24,16 Q90,8 156,16 L170,32 Q174,60 170,88 L156,104 Q90,112 24,104 L10,88 Q6,60 10,32 Z" fill="#090D16"/>
+    <!-- Heavy forged cold-steel outer armor frame -->
+    <path d="M27,20 Q90,13 153,20 L165,34 Q168,60 165,86 L153,100 Q90,107 27,100 L15,86 Q12,60 15,34 Z" fill="url(#wsIron)" stroke="#090D16" stroke-width="1.6"/>
+    <!-- Top-left metallic frame bevel highlight -->
+    <path d="M28,21 Q90,14.5 152,21" fill="none" stroke="#E2E8F0" stroke-width="1.4" opacity="0.62"/>
+    <path d="M16,35 Q13.5,60 16,85" fill="none" stroke="#CBD5E1" stroke-width="1.2" opacity="0.45"/>
     <!-- Weathered dark-oak plank body -->
-    <ellipse cx="92" cy="58" rx="70" ry="37.5" fill="url(#wsOak)" stroke="#140803" stroke-width="1.4"/>
-    <!-- Horizontal & vertical dark oak plank seams and wood grain -->
-    <path d="M56,24 L56,92 M92,21 L92,95 M128,24 L128,92" stroke="#140702" stroke-width="2"/>
-    <path d="M57.5,25 L57.5,91 M93.5,22 L93.5,94 M129.5,25 L129.5,91" stroke="#A1622C" stroke-width="0.8" opacity="0.45"/>
-    <path d="M32,42 Q64,37 92,42 Q122,46 152,41 M30,72 Q68,77 100,71 Q130,67 154,73" fill="none" stroke="#B47238" stroke-width="1.1" opacity="0.34"/>
-    <!-- Battle-worn steel brace straps across planks -->
-    <rect x="24" y="53" width="136" height="10" rx="2" fill="url(#wsIron)" opacity="0.85"/>
-    <line x1="26" y1="54.5" x2="158" y2="54.5" stroke="#E2E8F0" stroke-width="0.9" opacity="0.45"/>
-    <!-- Cold-steel rim rivets -->
-    <circle cx="92" cy="16" r="2.8" fill="#CBD5E1" stroke="#0F172A" stroke-width="1"/>
-    <circle cx="92" cy="100" r="2.8" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
-    <circle cx="17" cy="58" r="2.8" fill="#CBD5E1" stroke="#0F172A" stroke-width="1"/>
-    <circle cx="167" cy="58" r="2.8" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
-    <circle cx="40" cy="28" r="2.4" fill="#CBD5E1" stroke="#0F172A" stroke-width="0.9"/>
-    <circle cx="144" cy="28" r="2.4" fill="#94A3B8" stroke="#0F172A" stroke-width="0.9"/>
-    <circle cx="40" cy="88" r="2.4" fill="#94A3B8" stroke="#0F172A" stroke-width="0.9"/>
-    <circle cx="144" cy="88" r="2.4" fill="#64748B" stroke="#0F172A" stroke-width="0.9"/>
-    <!-- Sculpted iron & antique-bronze center umbo boss -->
-    <circle cx="92" cy="58" r="20" fill="#1E293B" stroke="#9E7B4F" stroke-width="1.6"/>
-    <circle cx="92" cy="58" r="14.5" fill="url(#wsBoss)" stroke="#0F172A" stroke-width="1.1"/>
-    <circle cx="87" cy="53" r="3.5" fill="#FFFFFF" opacity="0.45"/>
+    <path d="M34,27 Q90,21 146,27 L156,39 Q158,60 156,81 L146,93 Q90,99 34,93 L24,81 Q22,60 24,39 Z" fill="url(#wsOak)" stroke="#090D16" stroke-width="2"/>
+    <!-- Lower-right depth shade on planks -->
+    <path d="M90,24 Q120,24 146,27 L156,39 Q158,60 156,81 L146,93 Q90,99 34,93 L46,84 Q96,86 138,76 Q146,54 140,34 Z" fill="#120602" opacity="0.28"/>
+    <!-- Oak vertical plank seams & warm edge highlights -->
+    <path d="M48,26 L48,94 M70,24 L70,96 M110,24 L110,96 M132,26 L132,94" stroke="#160802" stroke-width="2"/>
+    <path d="M49.6,27 L49.6,93 M71.6,25 L71.6,95 M111.6,25 L111.6,95 M133.6,27 L133.6,93" stroke="#B47238" stroke-width="0.9" opacity="0.48"/>
+    <!-- Subtle oak wood grain & battle-scar nicks -->
+    <path d="M30,42 Q56,38 78,42 M104,40 Q128,44 150,39 M30,78 Q58,82 82,77 M102,79 Q126,75 150,80" fill="none" stroke="#C28146" stroke-width="1" opacity="0.34"/>
+    <path d="M39,35 L54,47 M41,34 L55,45" stroke="#140702" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M40,36 L53,46" stroke="#C28146" stroke-width="0.7" opacity="0.5"/>
+    <path d="M124,74 L140,83" stroke="#140702" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M125,75.4 L139,83.8" stroke="#C28146" stroke-width="0.7" opacity="0.45"/>
+    <!-- Crossed forged-iron reinforcement straps -->
+    <rect x="84" y="23" width="12" height="74" rx="2" fill="url(#wsIron)" stroke="#090D16" stroke-width="1.6"/>
+    <line x1="85.8" y1="25" x2="85.8" y2="95" stroke="#E2E8F0" stroke-width="0.9" opacity="0.48"/>
+    <rect x="23" y="54" width="134" height="12" rx="2" fill="url(#wsIron)" stroke="#090D16" stroke-width="1.6"/>
+    <line x1="25" y1="55.8" x2="155" y2="55.8" stroke="#E2E8F0" stroke-width="1" opacity="0.52"/>
+    <!-- Antique-bronze perimeter & strap rivets -->
+    <circle cx="31" cy="24" r="2.7" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="149" cy="24" r="2.7" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="31" cy="96" r="2.7" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="149" cy="96" r="2.7" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="90" cy="18" r="2.8" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="90" cy="102" r="2.8" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="18" cy="60" r="2.8" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="162" cy="60" r="2.8" fill="url(#wsBronze)" stroke="#090D16" stroke-width="1.1"/>
+    <circle cx="48" cy="60" r="2.2" fill="#CBD5E1" stroke="#090D16" stroke-width="1"/>
+    <circle cx="132" cy="60" r="2.2" fill="#CBD5E1" stroke="#090D16" stroke-width="1"/>
+    <!-- Sculpted 3D forged-iron & antique-bronze center umbo boss -->
+    <circle cx="90" cy="60" r="22" fill="#090D16"/>
+    <circle cx="90" cy="60" r="19.5" fill="url(#wsBronze)" stroke="#1C1006" stroke-width="1.4"/>
+    <circle cx="90" cy="60" r="13.8" fill="url(#wsBoss)" stroke="#090D16" stroke-width="1.5"/>
+    <path d="M81,55 A10.5,10.5 0 0,1 96,49.5" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.72"/>
+    <circle cx="85.5" cy="55.5" r="2.8" fill="#FFFFFF" opacity="0.58"/>
+    <circle cx="90" cy="43.5" r="1.5" fill="#FEF3C7" stroke="#090D16" stroke-width="0.7"/>
+    <circle cx="90" cy="76.5" r="1.5" fill="#FEF3C7" stroke="#090D16" stroke-width="0.7"/>
+    <circle cx="73.5" cy="60" r="1.5" fill="#FEF3C7" stroke="#090D16" stroke-width="0.7"/>
+    <circle cx="106.5" cy="60" r="1.5" fill="#FEF3C7" stroke="#090D16" stroke-width="0.7"/>
   </svg>`,
 
   // 5. Tower Shield: imposing dark-ink bastion, forged iron plate, bronze cross, bright ice-cyan core
@@ -1196,18 +1221,18 @@ const ENEMY_SVGS = {
         <stop offset="100%" stop-color="#7F1D1D"/>
       </linearGradient>
     </defs>
-    <!-- Blood-Moon crimson eclipse halo behind hood -->
-    <circle cx="90" cy="64" r="68" fill="url(#rpMoon)"/>
-    <circle cx="90" cy="54" r="36" fill="#450A0A" opacity="0.48"/>
-    <path d="M58,36 A36,36 0 1,1 122,36" fill="none" stroke="#EF4444" stroke-width="1.6" opacity="0.65"/>
+    <!-- Blood-Moon crimson eclipse halo behind hood (strictly within 0..180 safe bounds) -->
+    <circle cx="90" cy="74" r="62" fill="url(#rpMoon)"/>
+    <circle cx="90" cy="58" r="34" fill="#450A0A" opacity="0.48"/>
+    <path d="M60,42 A34,34 0 0,1 120,42" fill="none" stroke="#EF4444" stroke-width="1.6" opacity="0.65"/>
     <ellipse cx="90" cy="162" rx="56" ry="9" fill="#050204" opacity="0.82"/>
     <!-- Sweeping Blood-Moon Great Scythe haft & colossal crescent blade -->
-    <line x1="36" y1="162" x2="138" y2="26" stroke="#334155" stroke-width="5.2" stroke-linecap="round"/>
-    <line x1="37" y1="161" x2="137" y2="27" stroke="#94A3B8" stroke-width="1.2" opacity="0.6"/>
+    <line x1="36" y1="162" x2="138" y2="30" stroke="#334155" stroke-width="5.2" stroke-linecap="round"/>
+    <line x1="37" y1="161" x2="137" y2="31" stroke="#94A3B8" stroke-width="1.2" opacity="0.6"/>
     <!-- Crescent scythe blade sweeping left across the moon -->
-    <path d="M138,24 C104,6 54,14 14,50 C52,32 94,32 126,46 Z" fill="url(#rpScythe)"/>
-    <path d="M138,24 C104,10 58,18 18,48" fill="none" stroke="url(#rpBloodEdge)" stroke-width="2.4" opacity="0.92"/>
-    <path d="M22,46 C56,30 94,30 124,43" fill="none" stroke="#F8FAFC" stroke-width="1.1" opacity="0.72"/>
+    <path d="M138,28 C104,12 54,18 14,52 C52,35 94,35 126,48 Z" fill="url(#rpScythe)"/>
+    <path d="M138,28 C104,15 58,22 18,50" fill="none" stroke="url(#rpBloodEdge)" stroke-width="2.4" opacity="0.92"/>
+    <path d="M22,48 C56,33 94,33 124,45" fill="none" stroke="#F8FAFC" stroke-width="1.1" opacity="0.72"/>
     <!-- Billowing tattered obsidian-crimson reaper shroud -->
     <path d="M54,74 L126,74 L146,162 L118,150 L98,166 L80,152 L60,166 L34,158 Z" fill="url(#rpShroud)"/>
     <path d="M54,74 L40,154 M126,74 L142,158" stroke="#991B1B" stroke-width="1.3" opacity="0.58"/>

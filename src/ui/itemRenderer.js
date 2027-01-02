@@ -44,7 +44,7 @@ const TIER_STYLES = {
 };
 
 export function drawItemIcon(ctx, itemId, cx, cy, size, options = {}) {
-  const { angle = 0, scaleX = 1, scaleY = 1 } = options;
+  const { angle = 0, scaleX = 1, scaleY = 1, maxWidth = null, maxHeight = null } = options;
   const canonical = normalizeItemArtId(itemId);
   const svg = getItemSvg(canonical);
   const sprite = svg ? spriteCache.getSvgSprite(`item:${canonical}`, svg) : null;
@@ -56,15 +56,23 @@ export function drawItemIcon(ctx, itemId, cx, cy, size, options = {}) {
     if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
     const natW = sprite.width || sprite.naturalWidth || 128;
     const natH = sprite.height || sprite.naturalHeight || 128;
+    const aspect = natW / Math.max(1, natH);
     const base = size * 1.06;
     let drawW = base;
     let drawH = base;
     if (natW > natH) {
-      drawW = base * Math.min(1.45, natW / natH);
-      drawH = base * 0.92;
+      drawW = base * Math.min(1.5, aspect);
+      drawH = drawW / aspect;
     } else if (natH > natW) {
-      drawH = base * Math.min(1.5, natH / natW);
-      drawW = base * 0.9;
+      drawH = base * Math.min(1.5, 1 / aspect);
+      drawW = drawH * aspect;
+    }
+    if (maxWidth != null || maxHeight != null) {
+      const capW = maxWidth != null ? Math.max(1, maxWidth) : Infinity;
+      const capH = maxHeight != null ? Math.max(1, maxHeight) : Infinity;
+      const fit = Math.min(1, capW / Math.max(1, drawW), capH / Math.max(1, drawH));
+      drawW *= fit;
+      drawH *= fit;
     }
     ctx.drawImage(sprite, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
@@ -347,39 +355,37 @@ export function computeTileVisualMetrics(
   const isNarrow = rect.w <= 60;
 
   let iconAngle = 0;
-  let iconScaleY = 1;
-  let iconScaleX = 1;
+  let uniformScale = 1;
 
   if (itemId === 'greatsword') {
     if (isHorizontal) {
       iconAngle = -Math.PI / 2;
-      iconScaleY = Math.min(1.65, (rect.w * 0.72) / Math.max(1, minDim * 0.72));
     } else if (isVertical) {
-      iconScaleY = Math.min(1.65, (rect.h * 0.68) / Math.max(1, minDim * 0.72));
+      uniformScale = 1.32;
     }
   } else if (itemId === 'poison_dagger') {
     if (isHorizontal) {
       iconAngle = -Math.PI / 2;
-      iconScaleY = 1.25;
-    } else if (isVertical) {
-      iconScaleY = 1.25;
     }
   } else if (itemId === 'wooden_shield') {
     if (isVertical) {
       iconAngle = Math.PI / 2;
-      iconScaleX = 1.15;
-    } else if (isHorizontal) {
-      iconScaleX = 1.18;
     }
   }
+
+  const iconScaleX = uniformScale;
+  const iconScaleY = uniformScale;
 
   let iconSize = minDim * (showName ? 0.72 : 0.82);
   if (rect.w >= 100 && rect.h >= 100) {
     // 2x2 tiles (Tower Shield, Thornmail): commanding icon presence
     iconSize = minDim * (showName ? 0.74 : 0.8);
-  } else if (maxDim / Math.max(1, minDim) >= 1.8) {
-    // Elongated 1x2 / 2x1 / 1x3 / 3x1 tiles
+  } else if (isVertical && maxDim / Math.max(1, minDim) >= 1.8) {
+    // Elongated vertical 1x2 / 1x3 tiles have generous vertical room
     iconSize = minDim * (showName ? 0.76 : 0.82);
+  } else if (isHorizontal && maxDim / Math.max(1, minDim) >= 1.8) {
+    // Elongated horizontal 2x1 / 3x1 tiles preserve crisp clearance above bottom name
+    iconSize = minDim * (showName ? 0.72 : 0.82);
   }
 
   const iconCx = rect.x + rect.w / 2;

@@ -349,14 +349,23 @@ test('Combat float position allocator stays strictly above HP bars, below wave t
   assert.ok(pPos.y <= FLOAT_ZONE_BOUNDS.maxY, 'Clamped above player HP bar');
 });
 
-test('Multi-cell tile visual metrics orient rotated items cleanly and prevent 3-star vs synergy badge overlap', () => {
+test('Multi-cell tile visual metrics orient rotated items cleanly without distortion and prevent 3-star vs synergy badge overlap', () => {
   // 1x3 vertical Greatsword vs 3x1 horizontal Greatsword
-  const gsVert = computeTileVisualMetrics({ x: 0, y: 0, w: 54, h: 162 }, 3, 2, 'greatsword', false, true);
-  const gsHoriz = computeTileVisualMetrics({ x: 0, y: 0, w: 162, h: 54 }, 3, 2, 'greatsword', true, true);
+  const gsVertRect = { x: 0, y: 0, w: 54, h: 162 };
+  const gsHorizRect = { x: 0, y: 0, w: 162, h: 54 };
+  const gsVert = computeTileVisualMetrics(gsVertRect, 3, 2, 'greatsword', false, true);
+  const gsHoriz = computeTileVisualMetrics(gsHorizRect, 3, 2, 'greatsword', true, true);
   assert.equal(gsVert.iconAngle, 0);
   assert.ok(Math.abs(gsHoriz.iconAngle + Math.PI / 2) < 0.001, 'Rotated 3x1 greatsword rotates horizontally');
-  assert.ok(gsVert.iconScaleY > 1.2, 'Vertical 1x3 greatsword elongates proportionally');
-  assert.ok(gsHoriz.iconScaleY > 1.2, 'Horizontal 3x1 greatsword elongates proportionally');
+  assert.equal(gsVert.iconScaleX, gsVert.iconScaleY, 'Vertical 1x3 greatsword must scale uniformly (no aspect distortion)');
+  assert.equal(gsHoriz.iconScaleX, gsHoriz.iconScaleY, 'Horizontal 3x1 greatsword must scale uniformly (no aspect distortion)');
+
+  // Verify 1x3 greatsword rendered box fits inside tile and clears top stars/badge & bottom name
+  const gsVertH = gsVert.iconSize * 1.06 * 1.5 * gsVert.iconScaleY;
+  const gsVertW = gsVertH * (112 / 224);
+  assert.ok(gsVertW <= gsVertRect.w - 4, `1x3 greatsword width (${gsVertW.toFixed(1)}) stays inside tile`);
+  assert.ok(gsVert.iconCy - gsVertH / 2 >= gsVert.starY + gsVert.starSize + 2, '1x3 greatsword top clears tier stars');
+  assert.ok(gsVert.iconCy + gsVertH / 2 <= gsVertRect.h - gsVert.nameSize - 6, '1x3 greatsword bottom clears item name');
 
   // Narrow 54px tile with 3 stars + synergy badge must NOT overlap horizontally
   assert.ok(gsVert.badge, 'Synergy badge exists');
@@ -368,13 +377,26 @@ test('Multi-cell tile visual metrics orient rotated items cleanly and prevent 3-
   // 2x2 Tower Shield scales up stars and badge cleanly
   const ts = computeTileVisualMetrics({ x: 0, y: 0, w: 108, h: 108 }, 2, 3, 'tower_shield', false, true);
   assert.ok(ts.iconSize > gsVert.iconSize, '2x2 Tower Shield icon scales larger than 1x3 narrow icon');
+  assert.equal(ts.iconScaleX, ts.iconScaleY, '2x2 Tower Shield scales uniformly');
   assert.ok(ts.badge.w >= 22, '2x2 badge scales harmoniously');
 
-  // 1x2 vs 2x1 Poison Dagger & Wooden Shield orientation
+  // 1x2 vs 2x1 Poison Dagger & Wooden Shield orientation and uniform scaling
   const pdHoriz = computeTileVisualMetrics({ x: 0, y: 0, w: 108, h: 54 }, 1, 1, 'poison_dagger', true, true);
+  const wsHoriz = computeTileVisualMetrics({ x: 0, y: 0, w: 108, h: 54 }, 1, 1, 'wooden_shield', false, true);
   const wsVert = computeTileVisualMetrics({ x: 0, y: 0, w: 54, h: 108 }, 1, 1, 'wooden_shield', true, true);
   assert.ok(Math.abs(pdHoriz.iconAngle + Math.PI / 2) < 0.001);
+  assert.equal(wsHoriz.iconAngle, 0);
   assert.ok(Math.abs(wsVert.iconAngle - Math.PI / 2) < 0.001);
+  assert.equal(pdHoriz.iconScaleX, pdHoriz.iconScaleY, 'Poison dagger scales uniformly');
+  assert.equal(wsHoriz.iconScaleX, wsHoriz.iconScaleY, 'Horizontal wooden shield scales uniformly');
+  assert.equal(wsVert.iconScaleX, wsVert.iconScaleY, 'Vertical wooden shield scales uniformly');
+
+  // Vertical 1x2 wooden shield fits inside 54x108 tile with safe clearance from top bar & bottom name
+  const wsVertVisualW = wsVert.iconSize * 1.06 * wsVert.iconScaleX;
+  const wsVertVisualH = wsVert.iconSize * 1.06 * 1.5 * wsVert.iconScaleY;
+  assert.ok(wsVertVisualW <= 54 - 4, `1x2 wooden shield width (${wsVertVisualW.toFixed(1)}) stays inside tile`);
+  assert.ok(wsVert.iconCy - wsVertVisualH / 2 >= wsVert.starY + wsVert.starSize + 2, '1x2 wooden shield clears top stars');
+  assert.ok(wsVert.iconCy + wsVertVisualH / 2 <= 108 - wsVert.nameSize - 6, '1x2 wooden shield clears bottom name');
 });
 
 function collectRuntimeFiles(rootDir) {
