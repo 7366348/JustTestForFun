@@ -24,6 +24,9 @@ export class SceneManager {
     }
     this.activeName = name;
     this.activeScene = next;
+    if (typeof this.services.onSceneChange === 'function') {
+      this.services.onSceneChange(name, next);
+    }
     if (typeof this.activeScene.onEnter === 'function') {
       this.activeScene.onEnter(params);
     }
