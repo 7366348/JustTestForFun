@@ -110,7 +110,7 @@ export const ITEMS = {
     critBonus: [0.15, 0.25, 0.38],
     color: '#eab308',
     accent: '#fef9c3',
-    shortDesc: '十字武器+35%伤/15%暴',
+    shortDesc: '十字武器 +35%伤/+15%暴',
     desc: '被动：十字相邻武器伤害 +35% 且暴击率 +15%（升阶增强）。',
   },
   hourglass: {
@@ -139,7 +139,7 @@ export const ITEMS = {
     critStealGold: [1, 2, 4],
     color: '#f59e0b',
     accent: '#fef3c7',
-    shortDesc: '每波 +3G · 邻接武器暴击 +1G',
+    shortDesc: '独立每波+3G / 邻武暴击+1G',
     desc: '被动：每波 +3G；相邻有武器时改为暴击额外 +1G。',
   },
 };
@@ -190,14 +190,14 @@ export function getItemShortDesc(itemId, tier = 1) {
     case 'whetstone': {
       const dmgPct = Math.round(getTierValue(def.damageBonus, tier) * 100);
       const critPct = Math.round(getTierValue(def.critBonus, tier) * 100);
-      return `十字武器 +${dmgPct}%伤 / +${critPct}%暴`;
+      return `十字武器 +${dmgPct}%伤/+${critPct}%暴`;
     }
     case 'hourglass': {
       const hastePct = Math.round(getTierValue(def.hasteBonus, tier) * 100);
       return `左右装备触发加速 +${hastePct}%`;
     }
     case 'money_pouch':
-      return `每波 +${getTierValue(def.waveGold, tier)}G · 邻接武器暴击 +${getTierValue(def.critStealGold, tier)}G`;
+      return `独立每波+${getTierValue(def.waveGold, tier)}G / 邻武暴击+${getTierValue(def.critStealGold, tier)}G`;
     default:
       return def.shortDesc;
   }

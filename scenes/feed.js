@@ -29,10 +29,10 @@ const FEED_WHETSTONE_DMG_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.damage
 const FEED_WHETSTONE_CRIT_PCT = Math.round(getTierValue(FEED_WHETSTONE_DEF.critBonus, 3) * 100);
 
 export const FEED_COMBO_HITS = [
-  { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击!', fx: 92, fy: 462, minY: 446, life: 0.62, angle: -0.58, flip: 1, hitStop: 0.045 },
-  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击!', fx: 214, fy: 476, minY: 460, life: 0.54, angle: 0.62, flip: -1, hitStop: 0.048 },
-  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 致命暴击!', fx: 96, fy: 550, minY: 534, life: 0.68, angle: -0.35, flip: 1, hitStop: 0.055 },
-  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击!!', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
+  { t: 0.0, dmg: 52, sword: 0, combo: 1, label: '-52 暴击！', fx: 92, fy: 462, minY: 446, life: 0.62, angle: -0.58, flip: 1, hitStop: 0.045 },
+  { t: 0.28, dmg: 68, sword: 1, combo: 2, label: '-68 连携追击！', fx: 214, fy: 476, minY: 460, life: 0.54, angle: 0.62, flip: -1, hitStop: 0.048 },
+  { t: 0.50, dmg: 84, sword: 0, combo: 3, label: '-84 致命暴击！', fx: 96, fy: 550, minY: 534, life: 0.68, angle: -0.35, flip: 1, hitStop: 0.055 },
+  { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击！！', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
 
 export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
@@ -1225,7 +1225,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.font = font(12, '900');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`COMBO ×${state.comboCount}`, 0, 1);
+        ctx.fillText(`连击 ×${state.comboCount}`, 0, 1);
         ctx.restore();
       }
 
@@ -1292,7 +1292,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.fillStyle = '#FEF08A';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        drawFittedText(ctx, 'BOSS 斩杀 · 连携清场!', 0, 9, 240, 17.5, 13, '900');
+        drawFittedText(ctx, '魔龙已斩杀 · 连携清场！', 0, 9, 240, 17.5, 13, '900');
 
         ctx.shadowBlur = 0;
         ctx.fillStyle = '#6EE7B7';
@@ -1323,7 +1323,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       const bossHpLabel =
         state.bossHp <= 0
           ? `猩红魔龙已斩杀 · 总伤 ${state.totalDamage} / 240`
-          : `HP ${state.bossHp} / ${state.bossMaxHp}`;
+          : `生命 ${state.bossHp} / ${state.bossMaxHp}`;
       ctx.font = font(11, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1514,7 +1514,7 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
             : state.phase === 'shatter'
             ? '猩红魔龙溃散中…'
             : state.comboCount > 0
-            ? `连携重斩爆发中 · COMBO ×${state.comboCount}`
+            ? `连携重斩爆发中 · ${state.comboCount} 连击`
             : '双剑连携爆发启动！';
         drawFittedText(
           ctx,

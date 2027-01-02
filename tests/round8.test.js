@@ -170,18 +170,18 @@ test('Round 8 #3: Rotate button is disabled for square items, enabled for non-sq
 
 test('Round 8 #4 & #5 & #7: Tier-aware item descriptions, Feed combo t=0, and dark-fantasy SVG polish', () => {
   // Multi-tier dynamic descriptions match real numeric tables
-  assert.equal(getItemShortDesc('whetstone', 1), '十字武器 +35%伤 / +15%暴');
-  assert.equal(getItemShortDesc('whetstone', 2), '十字武器 +55%伤 / +25%暴');
-  assert.equal(getItemShortDesc('whetstone', 3), '十字武器 +85%伤 / +38%暴');
+  assert.equal(getItemShortDesc('whetstone', 1), '十字武器 +35%伤/+15%暴');
+  assert.equal(getItemShortDesc('whetstone', 2), '十字武器 +55%伤/+25%暴');
+  assert.equal(getItemShortDesc('whetstone', 3), '十字武器 +85%伤/+38%暴');
   assert.ok(getItemDesc('whetstone', 3).includes('+85%') && getItemDesc('whetstone', 3).includes('+38%'));
 
   assert.equal(getItemShortDesc('hourglass', 1), '左右装备触发加速 +30%');
   assert.equal(getItemShortDesc('hourglass', 2), '左右装备触发加速 +50%');
   assert.equal(getItemShortDesc('hourglass', 3), '左右装备触发加速 +75%');
 
-  assert.equal(getItemShortDesc('money_pouch', 1), '每波 +3G · 邻接武器暴击 +1G');
-  assert.equal(getItemShortDesc('money_pouch', 2), '每波 +6G · 邻接武器暴击 +2G');
-  assert.equal(getItemShortDesc('money_pouch', 3), '每波 +10G · 邻接武器暴击 +4G');
+  assert.equal(getItemShortDesc('money_pouch', 1), '独立每波+3G / 邻武暴击+1G');
+  assert.equal(getItemShortDesc('money_pouch', 2), '独立每波+6G / 邻武暴击+2G');
+  assert.equal(getItemShortDesc('money_pouch', 3), '独立每波+10G / 邻武暴击+4G');
 
   for (const id of Object.keys(ITEMS)) {
     for (const tier of [1, 2, 3]) {

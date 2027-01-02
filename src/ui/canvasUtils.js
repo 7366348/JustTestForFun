@@ -1237,6 +1237,8 @@ export function drawFittedText(
 }
 
 const NO_LINE_START_CHARS = new Set(['%', ')', '）', '、', '，', '。', '！', '？', '·', '/', ':', '：']);
+const NUMERIC_TOKEN_CONT_RE = /[0-9.%Gs]/;
+const NUMERIC_TOKEN_CHAR_RE = /[0-9.+-]/;
 
 export function wrapTextLines(ctx, text, maxWidth, maxLines = 3) {
   const chars = Array.from(String(text));
@@ -1258,26 +1260,31 @@ export function wrapTextLines(ctx, text, maxWidth, maxLines = 3) {
         return lines;
       }
 
-      if (NO_LINE_START_CHARS.has(ch) && line.length > 2) {
-        let pullCount = 1;
-        while (
-          pullCount < Math.min(4, line.length - 1) &&
-          /[0-9.+-]/.test(line[line.length - pullCount])
-        ) {
-          pullCount += 1;
+      const isNumericBreak =
+        NUMERIC_TOKEN_CONT_RE.test(ch) && NUMERIC_TOKEN_CHAR_RE.test(line[line.length - 1]);
+      if (isNumericBreak || (NO_LINE_START_CHARS.has(ch) && line.length > 2)) {
+        let splitAt = line.length;
+        if (NUMERIC_TOKEN_CHAR_RE.test(line[splitAt - 1])) {
+          while (splitAt > 0 && NUMERIC_TOKEN_CHAR_RE.test(line[splitAt - 1])) {
+            splitAt -= 1;
+          }
+        } else if (NO_LINE_START_CHARS.has(ch)) {
+          splitAt = line.length - 1;
         }
-        const splitAt = line.length - pullCount + (/[0-9.+-]/.test(line[line.length - pullCount]) ? 0 : 1);
         if (splitAt > 0 && splitAt < line.length) {
           const carried = line.slice(splitAt);
-          lines.push(line.slice(0, splitAt));
-          line = carried + ch;
-          i += 1;
-          continue;
+          const pushed = line.slice(0, splitAt).trimEnd();
+          if (pushed.length > 0) {
+            lines.push(pushed);
+            line = carried + ch;
+            i += 1;
+            continue;
+          }
         }
       }
 
-      lines.push(line);
-      line = ch;
+      lines.push(line.trimEnd());
+      line = ch === ' ' ? '' : ch;
     } else {
       line = testLine;
     }

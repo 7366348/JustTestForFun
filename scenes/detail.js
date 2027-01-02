@@ -91,7 +91,7 @@ export const FLOAT_ZONE_BOUNDS = {
   playerMinX: 34,
   playerMaxX: 126,
   enemyMinX: 176,
-  enemyMaxX: 356,
+  enemyMaxX: 326,
 };
 
 export const MAX_FLOATS_PER_LANE = 4;
@@ -154,10 +154,21 @@ export function getActiveMergeTargetIds(game, drag, selectedInstanceId, selected
 export function getRecycleHoverBannerRect(recycleZone) {
   return {
     x: recycleZone.x + 12,
-    y: recycleZone.y + 72,
+    y: recycleZone.y + 78,
     w: recycleZone.w - 24,
-    h: 60,
+    h: 56,
   };
+}
+
+export function computeDragGhostRect(drag, ghostW, ghostH, hoveringRecycle = false, recycleZone = null) {
+  const x = drag.x - ghostW / 2;
+  let y = drag.y - ghostH / 2;
+  if (hoveringRecycle && drag.source === 'bag' && recycleZone) {
+    const banner = getRecycleHoverBannerRect(recycleZone);
+    const maxTop = banner.y - 8 - ghostH;
+    y = Math.min(y, maxTop);
+  }
+  return { x, y, w: ghostW, h: ghostH };
 }
 
 export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enemy', category = 'normal') {
@@ -180,7 +191,7 @@ export function allocateFloatPosition(existingFloats, baseX, baseY, lane = 'enem
       [58, 24],
     ];
   } else if (category === 'gold') {
-    anchorX = Math.min(maxX, baseX + 86);
+    anchorX = Math.min(maxX, 316, baseX + 50);
     anchorY = FLOAT_ZONE_BOUNDS.minY + 4;
     offsets = [
       [0, 0],
@@ -426,7 +437,7 @@ export function buildSellConfirmSummary(item) {
   const refund = getItemSellPrice(item.itemId, item.tier);
   return {
     line1: `确认出售 ${def.name}${'★'.repeat(item.tier)}？（+${refund}G）`,
-    line2: '3 秒内再次点击右侧「确认卖?」，点其他区域取消',
+    line2: '3 秒内再次点击右侧「确认出售」，点其他区域取消',
   };
 }
 
@@ -651,7 +662,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     }
     if (selectedShopSlot !== null) {
       const offer = game.shop.slots[selectedShopSlot];
-      if (!offer || offer.sold) return false;
+      if (!offer || offer.sold || game.gold < offer.cost) return false;
       const def = getItemDef(offer.itemId);
       return def.width !== def.height;
     }
@@ -1466,9 +1477,19 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           const hasSelectedBag =
             selectedInstanceId !== null &&
             game.grid.items.some((it) => it.instanceId === selectedInstanceId);
-          const hasSelectedShop =
-            selectedShopSlot !== null &&
-            Boolean(game.shop.slots[selectedShopSlot] && !game.shop.slots[selectedShopSlot].sold);
+          const selectedOffer =
+            selectedShopSlot !== null ? game.shop.slots[selectedShopSlot] : null;
+          const hasSelectedShop = Boolean(selectedOffer && !selectedOffer.sold);
+          if (hasSelectedShop) {
+            const offerDef = getItemDef(selectedOffer.itemId);
+            if (offerDef.width !== offerDef.height && game.gold < selectedOffer.cost) {
+              showToast(
+                `金币不足（还差 ${selectedOffer.cost - game.gold}G），暂无法购买与旋转`,
+                '#f87171'
+              );
+              return;
+            }
+          }
           if (!hasSelectedBag && !hasSelectedShop) {
             showToast('请先选中长条形装备（如巨剑、木盾）再旋转', '#94a3b8');
           } else {
@@ -2312,7 +2333,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           drawButton(
             ctx,
             hitAreas.inlineSellBtn,
-            isPendingConfirm ? '确认卖?' : `卖 +${getItemSellPrice(selItem.itemId, selItem.tier)}G`,
+            isPendingConfirm ? '确认出售' : `卖 +${getItemSellPrice(selItem.itemId, selItem.tier)}G`,
             {
               bg: isPendingConfirm ? '#B45309' : '#7F1D1D',
               bgEnd: isPendingConfirm ? '#7C2D12' : '#450A0A',
@@ -3369,14 +3390,16 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const ghostScale = hoveringRecycle ? 0.86 : 1;
         const ghostW = width * CELL_SIZE * ghostScale;
         const ghostH = height * CELL_SIZE * ghostScale;
+        const ghostRect = computeDragGhostRect(
+          drag,
+          ghostW,
+          ghostH,
+          hoveringRecycle,
+          hitAreas.recycleZone
+        );
         drawPlacedItemTile(
           ctx,
-          {
-            x: drag.x - ghostW / 2,
-            y: drag.y - ghostH / 2,
-            w: ghostW,
-            h: ghostH,
-          },
+          ghostRect,
           drag.itemId,
           drag.tier,
           {
@@ -3389,7 +3412,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           }
         );
 
-        // Render recycle confirmation banner ABOVE the drag ghost so headline & refund pill are ALWAYS 100% unobstructed
+        // Render recycle confirmation banner strictly below the clamped drag ghost so neither obscures the other
         if (hoveringRecycle && drag.source === 'bag') {
           const refund = getItemSellPrice(drag.itemId, drag.tier);
           const dragDef = getItemDef(drag.itemId);
@@ -3419,7 +3442,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
               ? `松手进入出售确认「${dragDef.name}${'★'.repeat(drag.tier)}」`
               : `松手立即回收「${dragDef.name}${'★'.repeat(drag.tier)}」`,
             w / 2,
-            banner.y + 17,
+            banner.y + 16,
             banner.w - 20,
             14,
             11.5,
@@ -3429,32 +3452,34 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           fillRoundRect(
             ctx,
             w / 2 - 76,
-            banner.y + 31,
+            banner.y + 29,
             152,
-            24,
-            12,
+            22,
+            11,
             'rgba(234, 179, 8, 0.28)',
             '#fde047',
             1.3
           );
           ctx.fillStyle = '#fde047';
-          drawFittedText(ctx, `预计回收  +${refund}G`, w / 2, banner.y + 43, 140, 13, 11, '800');
+          drawFittedText(ctx, `预计回收  +${refund}G`, w / 2, banner.y + 40, 140, 12.5, 10.5, '800');
           ctx.restore();
         }
       }
 
-      // Combat floating numbers
+      // Combat floating numbers (clamped strictly inside horizontal canvas margins)
       for (const f of floats) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, f.life * 1.3);
         ctx.font = font(f.size, '800');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        const halfW = ctx.measureText(f.text).width / 2;
+        const drawX = Math.max(12 + halfW, Math.min(w - 12 - halfW, f.x));
         ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
         ctx.lineWidth = 3;
-        ctx.strokeText(f.text, f.x, f.y);
+        ctx.strokeText(f.text, drawX, f.y);
         ctx.fillStyle = f.color;
-        ctx.fillText(f.text, f.x, f.y);
+        ctx.fillText(f.text, drawX, f.y);
         ctx.restore();
       }
 

@@ -94,7 +94,7 @@ test('Round 12 #2: 2★/3★ sell first tap enters inline confirm without trigge
   // Verify inline confirmation copy helper
   const summary = buildSellConfirmSummary({ itemId: 'short_sword', tier: 2 });
   assert.equal(summary.line1, '确认出售 短剑★★？（+4G）');
-  assert.equal(summary.line2, '3 秒内再次点击右侧「确认卖?」，点其他区域取消');
+  assert.equal(summary.line2, '3 秒内再次点击右侧「确认出售」，点其他区域取消');
 
   // Second click completes sale
   scene.onPointerDown({ x: sellBtn.x + sellBtn.w / 2, y: sellBtn.y + sellBtn.h / 2 });
