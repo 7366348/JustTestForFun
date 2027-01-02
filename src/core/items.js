@@ -20,7 +20,7 @@ export const ITEMS = {
     color: '#60a5fa',
     accent: '#dbeafe',
     shortDesc: '1×1 轻快斩击',
-    desc: 'CD 1.8s，快速攻击敌人，适合搭配磨刀石与沙漏。',
+    desc: '冷却 1.8s，快速攻击敌人，适合搭配磨刀石与沙漏。',
   },
   greatsword: {
     id: 'greatsword',
@@ -36,7 +36,7 @@ export const ITEMS = {
     color: '#f97316',
     accent: '#ffedd5',
     shortDesc: '邻接护甲+25%伤',
-    desc: 'CD 3.2s，相邻每有 1 件护甲，伤害 +25%。',
+    desc: '冷却 3.2s，相邻每有 1 件护甲，伤害 +25%。',
   },
   poison_dagger: {
     id: 'poison_dagger',
@@ -52,7 +52,7 @@ export const ITEMS = {
     color: '#22c55e',
     accent: '#dcfce7',
     shortDesc: '攻击叠加中毒',
-    desc: 'CD 2.0s，命中叠加中毒，每秒造成毒素伤害。',
+    desc: '冷却 2.0s，命中叠加中毒，每秒造成毒素伤害。',
   },
   wooden_shield: {
     id: 'wooden_shield',
@@ -66,7 +66,7 @@ export const ITEMS = {
     color: '#d97706',
     accent: '#fef3c7',
     shortDesc: '周期获得护盾',
-    desc: 'CD 2.5s，获得护盾抵挡敌人攻击。',
+    desc: '冷却 2.5s，获得护盾抵挡敌人攻击。',
   },
   tower_shield: {
     id: 'tower_shield',
@@ -82,7 +82,7 @@ export const ITEMS = {
     color: '#38bdf8',
     accent: '#e0f2fe',
     shortDesc: '护盾+邻接武器反伤',
-    desc: 'CD 2.5s，获得护盾；相邻武器攻击附带格挡反伤。',
+    desc: '冷却 2.5s，获得护盾；相邻武器攻击附带格挡反伤。',
   },
   thornmail: {
     id: 'thornmail',

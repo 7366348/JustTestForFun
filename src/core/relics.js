@@ -63,7 +63,7 @@ export const RELICS = [
     name: '生命圣杯',
     tag: '续航·生命',
     glyph: '♥',
-    desc: '生命上限 +20 并回复 20，每波胜利回 8 血',
+    desc: '生命上限 +20 并回复 20，每波胜利回 8 生命',
     color: '#f43f5e',
     apply(mods, state) {
       mods.waveHeal += 8;

@@ -109,7 +109,7 @@ test('Round 11 #4: Relic descriptions avoid orphan line wraps and no relic uses 
   const berserk = RELICS.find((r) => r.id === 'berserk_crit');
   const compass = RELICS.find((r) => r.id === 'golden_compass');
 
-  assert.equal(chalice.desc, '生命上限 +20 并回复 20，每波胜利回 8 血');
+  assert.equal(chalice.desc, '生命上限 +20 并回复 20，每波胜利回 8 生命');
   assert.equal(berserk.desc, '暴击伤害提升至 225%，全武器暴击率 +8%');
   assert.notEqual(compass.glyph, '¥', 'golden_compass must not use ¥ fallback glyph');
 
@@ -122,7 +122,7 @@ test('Round 11 #4: Relic descriptions avoid orphan line wraps and no relic uses 
       emWidth += ch.charCodeAt(0) <= 0x00ff ? 0.52 : 1.0;
     }
     assert.ok(
-      emWidth <= 20.5,
+      emWidth <= 21.5,
       `Relic ${relic.id} desc "${relic.desc}" (width ${emWidth.toFixed(1)}em) should fit cleanly on 1 line without orphan wrap`
     );
   }

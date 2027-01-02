@@ -1,18 +1,64 @@
 /**
  * Zero-dependency Web Audio API procedural sound synthesizer.
  * - Lazily creates & unlocks AudioContext strictly on user gesture.
- * - Respects mute toggle and page visibility suspension.
+ * - Routes all voices through a unified Master Bus (masterGain -> DynamicsCompressorNode -> destination)
+ *   to prevent clipping during late-wave 2x multi-weapon bursts.
+ * - Strictly zeroes masterGain on mute/suspend and never resumes while muted.
+ * - Throttles high-frequency combat SFX per type and reuses a cached white-noise AudioBuffer per AudioContext.
  * - Safely degrades to a no-op in Node unit tests or environments without Web Audio.
  */
+const DEFAULT_MASTER_GAIN = 0.85;
+const NOISE_BUFFER_DURATION = 1.0;
+
+export const COMBAT_SFX_THROTTLE_MS = Object.freeze({
+  attack: 55,
+  crit: 65,
+  shield: 60,
+  poison: 70,
+  thorns: 65,
+  hit: 60,
+  coin: 50,
+  sell: 50,
+});
+
+const NOISE_BUFFER_CACHE = new WeakMap();
+
+function defaultNowMs() {
+  if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+    return performance.now();
+  }
+  return Date.now();
+}
+
+function setAudioParam(param, value, now = 0) {
+  if (!param) return;
+  if (typeof param.setValueAtTime === 'function') {
+    try {
+      param.setValueAtTime(value, now);
+    } catch {
+      // Ignore param scheduling errors in mock contexts
+    }
+  }
+  try {
+    param.value = value;
+  } catch {
+    // Ignore read-only param properties
+  }
+}
+
 export function createSoundEngine({
   initialMuted = false,
   onMuteChange = null,
   audioContextFactory = null,
+  nowFn = defaultNowMs,
 } = {}) {
   let ctx = null;
+  let masterGain = null;
+  let compressor = null;
   let unlocked = false;
   let muted = Boolean(initialMuted);
   let suspended = false;
+  const lastPlayedAt = new Map();
 
   function resolveAudioContextCtor() {
     if (typeof audioContextFactory === 'function') {
@@ -23,30 +69,108 @@ export function createSoundEngine({
     return typeof Ctor === 'function' ? () => new Ctor() : null;
   }
 
+  function applyMasterGain(targetGain) {
+    if (!masterGain || !masterGain.gain) return;
+    const now = ctx?.currentTime || 0;
+    if (typeof masterGain.gain.cancelScheduledValues === 'function') {
+      try {
+        masterGain.gain.cancelScheduledValues(now);
+      } catch {
+        // Ignore cancel errors in mock contexts
+      }
+    }
+    setAudioParam(masterGain.gain, targetGain, now);
+  }
+
+  function setupMasterBus(audioCtx) {
+    masterGain = null;
+    compressor = null;
+    if (!audioCtx || typeof audioCtx.createGain !== 'function') return;
+    try {
+      masterGain = audioCtx.createGain();
+      const initialGain = muted || suspended ? 0 : DEFAULT_MASTER_GAIN;
+      applyMasterGain(initialGain);
+
+      if (typeof audioCtx.createDynamicsCompressor === 'function') {
+        const comp = audioCtx.createDynamicsCompressor();
+        const now = audioCtx.currentTime || 0;
+        setAudioParam(comp.threshold, -14, now);
+        setAudioParam(comp.knee, 12, now);
+        setAudioParam(comp.ratio, 6, now);
+        setAudioParam(comp.attack, 0.003, now);
+        setAudioParam(comp.release, 0.12, now);
+        masterGain.connect(comp);
+        comp.connect(audioCtx.destination);
+        compressor = comp;
+      } else {
+        masterGain.connect(audioCtx.destination);
+      }
+    } catch {
+      masterGain = null;
+      compressor = null;
+    }
+  }
+
   function ensureContext() {
     if (ctx) return ctx;
     const factory = resolveAudioContextCtor();
     if (!factory) return null;
     try {
       ctx = factory();
+      setupMasterBus(ctx);
     } catch {
       ctx = null;
+      masterGain = null;
+      compressor = null;
     }
     return ctx;
+  }
+
+  function getOutputNode(audioCtx) {
+    return masterGain || audioCtx.destination;
+  }
+
+  function getNoiseBuffer(audioCtx) {
+    if (!audioCtx || typeof audioCtx.createBuffer !== 'function') return null;
+    const cached = NOISE_BUFFER_CACHE.get(audioCtx);
+    if (cached) return cached;
+    const sampleRate = audioCtx.sampleRate || 44100;
+    const frameCount = Math.max(1, Math.floor(sampleRate * NOISE_BUFFER_DURATION));
+    const buffer = audioCtx.createBuffer(1, frameCount, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frameCount; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    NOISE_BUFFER_CACHE.set(audioCtx, buffer);
+    return buffer;
+  }
+
+  function syncAudioLifecycle() {
+    if (!ctx) return;
+    try {
+      if (muted || suspended) {
+        applyMasterGain(0);
+        if (ctx.state === 'running' && typeof ctx.suspend === 'function') {
+          const res = ctx.suspend();
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        }
+      } else if (unlocked) {
+        applyMasterGain(DEFAULT_MASTER_GAIN);
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          const res = ctx.resume();
+          if (res && typeof res.catch === 'function') res.catch(() => {});
+        }
+      }
+    } catch {
+      // Ignore state transition errors in restricted contexts
+    }
   }
 
   function unlock() {
     unlocked = true;
     const audioCtx = ensureContext();
     if (!audioCtx) return false;
-    if (!muted && !suspended && audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
-      try {
-        const res = audioCtx.resume();
-        if (res && typeof res.catch === 'function') res.catch(() => {});
-      } catch {
-        // Ignore resume errors in restricted contexts
-      }
-    }
+    syncAudioLifecycle();
     return true;
   }
 
@@ -59,19 +183,7 @@ export function createSoundEngine({
         // Ignore callback errors
       }
     }
-    if (ctx) {
-      try {
-        if (muted && ctx.state === 'running' && typeof ctx.suspend === 'function') {
-          const res = ctx.suspend();
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } else if (!muted && !suspended && unlocked && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-          const res = ctx.resume();
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        }
-      } catch {
-        // Ignore state transition errors
-      }
-    }
+    syncAudioLifecycle();
     return muted;
   }
 
@@ -81,18 +193,7 @@ export function createSoundEngine({
 
   function setSuspended(nextSuspended) {
     suspended = Boolean(nextSuspended);
-    if (!ctx) return;
-    try {
-      if (suspended && ctx.state === 'running' && typeof ctx.suspend === 'function') {
-        const res = ctx.suspend();
-        if (res && typeof res.catch === 'function') res.catch(() => {});
-      } else if (!suspended && !muted && unlocked && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-        const res = ctx.resume();
-        if (res && typeof res.catch === 'function') res.catch(() => {});
-      }
-    } catch {
-      // Ignore visibility suspend/resume errors
-    }
+    syncAudioLifecycle();
   }
 
   function playTone({
@@ -127,7 +228,7 @@ export function createSoundEngine({
       gainNode.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
+      gainNode.connect(getOutputNode(audioCtx));
       osc.start(now);
       osc.stop(now + duration + 0.01);
       return true;
@@ -142,13 +243,13 @@ export function createSoundEngine({
     if (!audioCtx || typeof audioCtx.createBuffer !== 'function') return false;
 
     try {
-      const sampleRate = audioCtx.sampleRate || 44100;
-      const frameCount = Math.max(1, Math.floor(sampleRate * duration));
-      const buffer = audioCtx.createBuffer(1, frameCount, sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < frameCount; i += 1) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / frameCount);
+      if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        const r = audioCtx.resume();
+        if (r && typeof r.catch === 'function') r.catch(() => {});
       }
+
+      const buffer = getNoiseBuffer(audioCtx);
+      if (!buffer) return false;
 
       const src = audioCtx.createBufferSource();
       src.buffer = buffer;
@@ -159,14 +260,15 @@ export function createSoundEngine({
 
       const gainNode = audioCtx.createGain();
       const now = (audioCtx.currentTime || 0) + delay;
-      gainNode.gain.setValueAtTime(gain, now);
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      const playDuration = Math.max(0.005, Math.min(duration, NOISE_BUFFER_DURATION));
+      gainNode.gain.setValueAtTime(Math.max(0.0001, gain), now);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, now + playDuration);
 
       src.connect(filter);
       filter.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      src.start(now);
-      src.stop(now + duration + 0.01);
+      gainNode.connect(getOutputNode(audioCtx));
+      src.start(now, 0, Math.min(playDuration + 0.01, NOISE_BUFFER_DURATION));
+      src.stop(now + playDuration + 0.01);
       return true;
     } catch {
       return false;
@@ -175,10 +277,46 @@ export function createSoundEngine({
 
   function play(name, opts = {}) {
     if (muted || suspended || !unlocked) return false;
+    const audioCtx = ensureContext();
+    if (!audioCtx) return false;
+
+    const minInterval = COMBAT_SFX_THROTTLE_MS[name];
+    if (minInterval > 0) {
+      const nowMs = nowFn();
+      const prevMs = lastPlayedAt.get(name);
+      if (prevMs !== undefined && nowMs - prevMs < minInterval) {
+        return false;
+      }
+      lastPlayedAt.set(name, nowMs);
+    }
 
     switch (name) {
       case 'click':
         return playTone({ freq: 540, endFreq: 420, duration: 0.045, type: 'triangle', gain: 0.07 });
+      case 'error':
+        // Soft low-frequency double thud for invalid/blocked actions
+        playTone({ freq: 220, endFreq: 165, duration: 0.065, type: 'triangle', gain: 0.085, delay: 0 });
+        return playTone({ freq: 175, endFreq: 130, duration: 0.085, type: 'triangle', gain: 0.09, delay: 0.07 });
+      case 'refresh':
+        // Crisp shuffle whoosh + ascending chime for shop refresh
+        playNoise({ duration: 0.075, gain: 0.075, filterFreq: 3200, delay: 0 });
+        playTone({ freq: 520, endFreq: 780, duration: 0.065, type: 'triangle', gain: 0.07, delay: 0.02 });
+        return playTone({ freq: 780, endFreq: 1040, duration: 0.07, type: 'sine', gain: 0.065, delay: 0.065 });
+      case 'lock':
+        // Crisp metallic latch click for shop lock/unlock toggle
+        playNoise({ duration: 0.035, gain: 0.065, filterFreq: 4200, delay: 0 });
+        playTone({ freq: 860, endFreq: 620, duration: 0.045, type: 'square', gain: 0.055, delay: 0 });
+        return playTone({ freq: 1240, endFreq: 980, duration: 0.055, type: 'triangle', gain: 0.075, delay: 0.035 });
+      case 'coin':
+        // Bright high coin clink for combat gold_steal (distinct from sell)
+        playTone({ freq: 1318.5, endFreq: 1567.98, duration: 0.055, type: 'sine', gain: 0.08, delay: 0 });
+        return playTone({ freq: 1975.5, endFreq: 2349.3, duration: 0.09, type: 'sine', gain: 0.075, delay: 0.045 });
+      case 'battle_start':
+        // Short forged-iron warhorn / battle clash when starting combat
+        playTone({ freq: 146.8, endFreq: 220, duration: 0.16, type: 'sawtooth', gain: 0.095, delay: 0 });
+        playTone({ freq: 293.7, endFreq: 440, duration: 0.18, type: 'triangle', gain: 0.11, delay: 0.03 });
+        playNoise({ duration: 0.07, gain: 0.08, filterFreq: 2600, delay: 0.04 });
+        return playTone({ freq: 587.3, endFreq: 659.25, duration: 0.22, type: 'triangle', gain: 0.1, delay: 0.08 });
       case 'buy':
         playTone({ freq: 660, endFreq: 880, duration: 0.08, type: 'sine', gain: 0.1 });
         return playTone({ freq: 990, endFreq: 1320, duration: 0.09, type: 'triangle', gain: 0.09, delay: 0.06 });
@@ -340,5 +478,7 @@ export function createSoundEngine({
     isUnlocked: () => unlocked,
     isSuspended: () => suspended,
     setSuspended,
+    getMasterGainNode: () => masterGain,
+    getCompressorNode: () => compressor,
   };
 }
