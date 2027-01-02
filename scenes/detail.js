@@ -23,6 +23,7 @@ import {
 import { computeSynergies, getSynergyStarCells } from '../src/core/synergy.js';
 import { REFRESH_COST } from '../src/core/shop.js';
 import {
+  abortCombatToPrep,
   advanceCombat,
   buyAndPlaceShopItem,
   chooseRelic,
@@ -646,6 +647,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
   let unlockSkipConfirmTimer = 0;
   let sellConfirmInstanceId = null;
   let sellConfirmTimer = 0;
+  let cachedProfile = null;
   let initialized = false;
   let hitAreas = {};
 
@@ -790,10 +792,27 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
     });
   }
 
+  function refreshCachedProfile() {
+    cachedProfile = storage
+      ? storage.loadProfile()
+      : { bestWave: game.wave, victories: 0, totalRuns: 0, muted: false };
+    return cachedProfile;
+  }
+
   function persistState({ finished = false, won = false } = {}) {
     if (!storage) return;
     storage.saveRun(game);
-    storage.recordProgress(game, { finished, won });
+    const updated = storage.recordProgress(game, { finished, won });
+    if (updated) {
+      cachedProfile = updated;
+    }
+  }
+
+  function abortActiveCombatIfNeeded() {
+    if (game.phase !== 'COMBAT') return false;
+    abortCombatToPrep(game);
+    clearTransientCombatVfx();
+    return true;
   }
 
   function resetRun({ silent = false } = {}) {
@@ -1168,6 +1187,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
   return {
     onEnter(params = {}) {
       hitAreas = getStaticHitAreas();
+      refreshCachedProfile();
       if (!initialized) {
         initialized = true;
         const saved = storage?.loadRun();
@@ -1190,12 +1210,17 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       resetConfirmTimer = 0;
       unlockSkipConfirmTimer = 0;
       clearSellConfirm();
+      abortActiveCombatIfNeeded();
       persistState();
     },
 
     onVisibilityChange(hidden) {
       if (hidden) {
         drag = null;
+        snapBack = null;
+        resetConfirmTimer = 0;
+        unlockSkipConfirmTimer = 0;
+        clearSellConfirm();
         persistState();
       }
     },
@@ -1402,6 +1427,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
       if (pointInRect(point.x, point.y, hitAreas.backBtn)) {
         audio?.play('click');
         haptics?.trigger('tap');
+        abortActiveCombatIfNeeded();
         persistState();
         switchScene('feed');
         return;
@@ -2228,7 +2254,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         }
       });
 
-      // Compact top-edge wave announcement banner inside arena (replaces wave title, never obscures Hero/VS/Enemy!)
+      // Compact top-edge wave announcement banner (raised cleanly above Hero helmet & Dragon horns)
       if (waveBanner && game.phase === 'COMBAT') {
         const elapsed = waveBanner.maxTimer - waveBanner.timer;
         const fadeIn = Math.min(1, elapsed / 0.12);
@@ -2236,7 +2262,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
         ctx.save();
         ctx.globalAlpha = alpha;
-        fillRoundRect(ctx, 24, 70, w - 48, 26, 13, 'rgba(9, 13, 22, 0.94)', waveBanner.color, 1.4);
+        fillRoundRect(ctx, 24, 63, w - 48, 22, 11, 'rgba(9, 13, 22, 0.94)', waveBanner.color, 1.4);
         ctx.fillStyle = '#F8FAFC';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -2244,10 +2270,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           ctx,
           `${waveBanner.title} · ${waveBanner.subtitle}`,
           w / 2,
-          83.5,
+          74.5,
           w - 72,
-          11.5,
-          9.5,
+          10.5,
+          8.5,
           '800'
         );
         ctx.restore();
@@ -2343,7 +2369,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
               { itemId: drag.itemId, tier: drag.tier },
               previewStats
             )
-          : buildShopPreviewSummary(drag.itemId, drag.tier);
+          : buildShopPreviewSummary(drag.itemId, drag.tier, drag.rotated);
 
         drawObsidianPanel(ctx, 12, 216, w - 24, 46, 11, {
           fill: THEME.obsidianPanelDeep,
@@ -2765,9 +2791,10 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             starOrigin.rotated
           );
           const starPulse = 0.72 + 0.28 * Math.sin(time * 7);
+          const ignoreId = drag && drag.moved && drag.source === 'bag' ? drag.instanceId : null;
           for (const sc of starCells) {
             if (!game.grid.unlocked[sc.row][sc.col]) continue;
-            const occupied = Boolean(getItemAtCell(game.grid, sc.row, sc.col));
+            const occupied = Boolean(getItemAtCell(game.grid, sc.row, sc.col, ignoreId));
             const marker = getSynergyStarMarkerPos(sc.row, sc.col, occupied);
             ctx.save();
             ctx.globalAlpha = starPulse;
@@ -3440,7 +3467,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           },
           snapBack.itemId,
           snapBack.tier,
-          { opacity: 0.78 * (1 - progress * 0.35) }
+          { rotated: Boolean(snapBack.rotated), opacity: 0.78 * (1 - progress * 0.35) }
         );
       }
 
@@ -3648,7 +3675,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
 
         const won = game.phase === 'VICTORY';
         const accent = won ? THEME.emeraldBright : '#F87171';
-        const profile = storage ? storage.loadProfile() : { bestWave: game.wave };
+        const profile = cachedProfile || { bestWave: game.wave };
 
         drawBronzeFrame(ctx, 26, 196, w - 52, 446, 20, {
           fill: 'rgba(14, 18, 28, 0.98)',

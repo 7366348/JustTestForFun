@@ -24,13 +24,28 @@ export function createFeedTapRecognizer({
   distanceThreshold = FEED_TAP_DISTANCE_THRESHOLD,
 } = {}) {
   let pending = null;
+  const activePointers = new Set();
+  let multiTouchActive = false;
+
+  function isNonPrimaryButton(rawEvent) {
+    return Boolean(rawEvent && typeof rawEvent.button === 'number' && rawEvent.button > 0);
+  }
 
   function reset() {
     pending = null;
+    activePointers.clear();
+    multiTouchActive = false;
   }
 
   function onPointerDown(rawEvent, logicalPoint) {
+    if (isNonPrimaryButton(rawEvent)) return;
     const pointerId = rawEvent?.pointerId ?? 0;
+    activePointers.add(pointerId);
+    if (activePointers.size > 1 || multiTouchActive) {
+      multiTouchActive = true;
+      pending = null;
+      return;
+    }
     const clientX = Number.isFinite(rawEvent?.clientX) ? rawEvent.clientX : logicalPoint.x;
     const clientY = Number.isFinite(rawEvent?.clientY) ? rawEvent.clientY : logicalPoint.y;
     pending = {
@@ -43,7 +58,7 @@ export function createFeedTapRecognizer({
   }
 
   function onPointerMove(rawEvent) {
-    if (!pending) return;
+    if (multiTouchActive || !pending) return;
     const pointerId = rawEvent?.pointerId ?? 0;
     if (pointerId !== pending.pointerId) return;
     const clientX = Number.isFinite(rawEvent?.clientX) ? rawEvent.clientX : pending.startX;
@@ -56,8 +71,17 @@ export function createFeedTapRecognizer({
   }
 
   function onPointerUp(rawEvent, logicalPoint) {
-    if (!pending) return null;
+    if (isNonPrimaryButton(rawEvent)) return null;
     const pointerId = rawEvent?.pointerId ?? 0;
+    activePointers.delete(pointerId);
+    if (multiTouchActive) {
+      pending = null;
+      if (activePointers.size === 0) {
+        multiTouchActive = false;
+      }
+      return null;
+    }
+    if (!pending) return null;
     if (pointerId !== pending.pointerId) return null;
     const current = pending;
     pending = null;
@@ -73,10 +97,13 @@ export function createFeedTapRecognizer({
   }
 
   function onPointerCancel(rawEvent) {
-    if (!pending) return;
     const pointerId = rawEvent?.pointerId ?? 0;
-    if (pointerId === pending.pointerId) {
+    activePointers.delete(pointerId);
+    if (pending && pointerId === pending.pointerId) {
       pending = null;
+    }
+    if (activePointers.size === 0) {
+      multiTouchActive = false;
     }
   }
 
@@ -86,6 +113,6 @@ export function createFeedTapRecognizer({
     onPointerMove,
     onPointerUp,
     onPointerCancel,
-    hasPendingTap: () => Boolean(pending && !pending.canceled),
+    hasPendingTap: () => Boolean(!multiTouchActive && pending && !pending.canceled),
   };
 }

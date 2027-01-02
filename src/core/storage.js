@@ -25,15 +25,25 @@ export function getDefaultStorage() {
 export function serializeRunState(state) {
   if (!state || !state.grid) return null;
   // Never persist transient COMBAT phase directly; downgrade safely to PREP of same wave
-  const safePhase = state.phase === 'COMBAT' ? 'PREP' : state.phase;
+  // and restore pre-combat HP/gold so reload never corrupts player HP.
+  const isMidCombat = state.phase === 'COMBAT';
+  const safePhase = isMidCombat ? 'PREP' : state.phase;
+  const safeHp =
+    isMidCombat && Number.isFinite(state.combat?.initialPlayerHp)
+      ? state.combat.initialPlayerHp
+      : state.hp;
+  const safeGold =
+    isMidCombat && Number.isFinite(state.combat?.initialGold)
+      ? state.combat.initialGold
+      : state.gold;
   return {
     version: SAVE_VERSION,
     savedAt: Date.now(),
     phase: safePhase,
     wave: state.wave,
-    hp: state.hp,
+    hp: safeHp,
     maxHp: state.maxHp,
-    gold: state.gold,
+    gold: safeGold,
     pendingUnlocks: state.pendingUnlocks,
     battleSpeed: state.battleSpeed || 1,
     grid: {
@@ -164,13 +174,16 @@ export function deserializeRunState(data, rng = Math.random) {
     }
   }
 
-  // Reconstruct owned relics & mods
+  // Reconstruct owned relics & mods (deduplicated preserving order)
   const relicMods = createRelicMods();
   const ownedRelics = [];
   if (Array.isArray(data.ownedRelicIds)) {
+    const seenOwnedRelics = new Set();
     for (const id of data.ownedRelicIds) {
+      if (seenOwnedRelics.has(id)) continue;
       const relic = RELIC_BY_ID.get(id);
       if (relic) {
+        seenOwnedRelics.add(id);
         // Apply only modifier effects (do not re-grant one-time HP/gold already saved in state)
         relic.apply(relicMods, null);
         ownedRelics.push(relic);
@@ -180,9 +193,14 @@ export function deserializeRunState(data, rng = Math.random) {
 
   const relicChoices = [];
   if (phase === 'RELIC' && Array.isArray(data.relicChoiceIds)) {
+    const seenChoiceRelics = new Set();
     for (const id of data.relicChoiceIds) {
+      if (seenChoiceRelics.has(id)) continue;
       const relic = RELIC_BY_ID.get(id);
-      if (relic) relicChoices.push(relic);
+      if (relic) {
+        seenChoiceRelics.add(id);
+        relicChoices.push(relic);
+      }
     }
   }
 

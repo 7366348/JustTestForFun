@@ -35,6 +35,63 @@ export const FEED_COMBO_HITS = [
   { t: 0.74, dmg: 126, sword: 1, combo: 4, label: '-126 终结一击！！', fx: 170, fy: 502, minY: 492, life: 1.05, angle: 0.28, flip: -1, hitStop: 0.065, finisher: true },
 ];
 
+export const FEED_COMBO_BADGE_BASE_W = 74;
+export const FEED_COMBO_BADGE_BASE_H = 26;
+export const FEED_COMBO_MAX_POP_SCALE = 1.24;
+
+export function computeFeedComboBadgeLayout(bossCard, comboPop = 0) {
+  const clampedPop = Math.max(0, Math.min(1, Number(comboPop) || 0));
+  const popScale = 1 + clampedPop * (FEED_COMBO_MAX_POP_SCALE - 1);
+  const baseW = FEED_COMBO_BADGE_BASE_W;
+  const baseH = FEED_COMBO_BADGE_BASE_H;
+  const pad = 8;
+  const maxHalfW = (baseW / 2) * FEED_COMBO_MAX_POP_SCALE;
+  const minCx = bossCard.x + pad + maxHalfW;
+  const maxCx = bossCard.x + bossCard.w - pad - maxHalfW;
+  const cx = minCx <= maxCx ? maxCx : bossCard.x + bossCard.w / 2;
+  const cy = bossCard.y + 24;
+  const halfW = (baseW / 2) * popScale;
+  return {
+    cx,
+    cy,
+    baseW,
+    baseH,
+    popScale,
+    left: cx - halfW,
+    right: cx + halfW,
+  };
+}
+
+export function computeClampedFloatDrawParams(ctx, floatItem, bossCard, padding = 10) {
+  const baseScale = Number.isFinite(floatItem?.scale) && floatItem.scale > 0 ? floatItem.scale : 1;
+  const fontSize = Number.isFinite(floatItem?.size) && floatItem.size > 0 ? floatItem.size : 16;
+  const text = String(floatItem?.text ?? '');
+  let measuredW = text.length * fontSize * 0.72;
+  if (ctx && typeof ctx.measureText === 'function') {
+    ctx.font = font(fontSize, '900');
+    const metrics = ctx.measureText(text);
+    if (metrics && Number.isFinite(metrics.width) && metrics.width > 0) {
+      measuredW = metrics.width;
+    }
+  }
+  const strokeAllowance = 6;
+  const rawW = measuredW + strokeAllowance;
+  const maxAllowedW = Math.max(20, bossCard.w - padding * 2);
+  const scaledW = rawW * baseScale;
+  const effectiveScale = scaledW > maxAllowedW ? baseScale * (maxAllowedW / scaledW) : baseScale;
+  const halfW = (rawW * effectiveScale) / 2;
+  const minX = bossCard.x + padding + halfW;
+  const maxX = bossCard.x + bossCard.w - padding - halfW;
+  const x = minX <= maxX ? Math.max(minX, Math.min(maxX, floatItem.x)) : bossCard.x + bossCard.w / 2;
+  return {
+    x,
+    scale: effectiveScale,
+    halfW,
+    left: x - halfW,
+    right: x + halfW,
+  };
+}
+
 export function getFeedLayout(viewport = { logicalWidth: LOGICAL_WIDTH, logicalHeight: LOGICAL_HEIGHT }) {
   const w = viewport.logicalWidth;
   const h = viewport.logicalHeight;
@@ -1230,10 +1287,9 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       // Top Header inside Boss Stage: Boss Tag + Name (Left) & Elastic COMBO Counter (Right)
       fillRoundRect(ctx, bc.x + 10, bc.y + 10, 90, 18, 9, 'rgba(153, 27, 27, 0.52)', 'rgba(248, 113, 113, 0.45)', 1);
       ctx.fillStyle = '#FECACA';
-      ctx.font = font(9.5, '800');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('第 10 波关底 Boss', bc.x + 55, bc.y + 19.5);
+      drawFittedText(ctx, '第 10 波关底 Boss', bc.x + 55, bc.y + 19.5, 80, 9.5, 7.5, '800');
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
@@ -1245,22 +1301,29 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
       ctx.fillText('猩红魔龙', bc.x + 108, bc.y + 19.5);
       ctx.restore();
 
-      // Elastic COMBO x1 -> x4 Counter (top-right of Boss arena, inside safe zone)
+      // Elastic COMBO x1 -> x4 Counter (top-right of Boss arena, strictly inside bc safe bounds)
       if (state.comboCount > 0) {
-        const popScale = 1 + state.comboPop * 0.34;
-        const comboCx = bc.x + bc.w - 46;
-        const comboCy = bc.y + 24;
+        const badge = computeFeedComboBadgeLayout(bc, state.comboPop);
         ctx.save();
-        ctx.translate(comboCx, comboCy);
-        ctx.scale(popScale, popScale);
-        fillRoundRect(ctx, -40, -14, 80, 28, 10, 'rgba(180, 83, 9, 0.88)', '#FEF08A', 1.6);
+        ctx.translate(badge.cx, badge.cy);
+        ctx.scale(badge.popScale, badge.popScale);
+        fillRoundRect(
+          ctx,
+          -badge.baseW / 2,
+          -badge.baseH / 2,
+          badge.baseW,
+          badge.baseH,
+          10,
+          'rgba(180, 83, 9, 0.88)',
+          '#FEF08A',
+          1.6
+        );
         ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
         ctx.shadowBlur = 4;
         ctx.fillStyle = '#FFFBEB';
-        ctx.font = font(12, '900');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`连击 ×${state.comboCount}`, 0, 1);
+        drawFittedText(ctx, `连击 ×${state.comboCount}`, 0, 1, badge.baseW - 10, 11.5, 9, '900');
         ctx.restore();
       }
 
@@ -1459,11 +1522,12 @@ export function createFeedScene({ switchScene, audio = null, haptics = null }) {
         ctx.restore();
       }
 
-      // Elastic Popping Floating Damage Texts (bold dark stroke, staggered)
+      // Elastic Popping Floating Damage Texts (bold dark stroke, clamped inside Boss card)
       for (const f of state.floats) {
         ctx.save();
-        ctx.translate(f.x, f.y);
-        ctx.scale(f.scale || 1, f.scale || 1);
+        const clamped = computeClampedFloatDrawParams(ctx, f, bc, 10);
+        ctx.translate(clamped.x, f.y);
+        ctx.scale(clamped.scale, clamped.scale);
         ctx.globalAlpha = Math.min(1, (f.life / (f.maxLife || 0.8)) * 1.6);
         ctx.font = font(f.size, '900');
         ctx.textAlign = 'center';
