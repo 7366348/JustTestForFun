@@ -1055,6 +1055,7 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
           showToast('波次胜利！', '#4ade80');
         }
       } else if (evt.type === 'defeat') {
+        clearTransientCombatVfx();
         audio?.play('defeat');
         haptics?.trigger('hit');
         persistState({ finished: true, won: false });
@@ -1333,8 +1334,13 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         if (events.length > 0) {
           handleCombatEvents(events);
         }
-        // Guarantee zero leftover combat VFX when transitioning from COMBAT to PREP / RELIC / VICTORY
-        if (game.phase === 'PREP' || game.phase === 'RELIC' || game.phase === 'VICTORY') {
+        // Guarantee zero leftover combat VFX when transitioning from COMBAT to PREP / RELIC / VICTORY / DEFEAT
+        if (
+          game.phase === 'PREP' ||
+          game.phase === 'RELIC' ||
+          game.phase === 'VICTORY' ||
+          game.phase === 'DEFEAT'
+        ) {
           clearTransientCombatVfx();
         }
       }
@@ -3687,11 +3693,16 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
         );
 
         // Structured 2x2 obsidian stat cards
+        const totalGoldEarned = game.runStats?.totalGoldEarned ?? game.gold;
         const endStats = [
           { label: '历史最高纪录', value: `第 ${Math.max(profile.bestWave, game.wave)} 波`, color: THEME.goldTier },
           { label: '装备 / 遗物', value: `${game.grid.items.length} 件 · ${game.ownedRelics.length} 项`, color: '#7DD3FC' },
           { label: '本局累计输出', value: `${game.runStats?.totalDamage || 0}`, color: '#F8FAFC' },
-          { label: '暴击 / 升阶 / 金币', value: `${game.runStats?.totalCrits || 0} 暴击 · ${game.runStats?.totalMerges || 0} 升阶 · ${game.gold}G`, color: '#C4B5FD' },
+          {
+            label: '暴击 / 升阶 / 累计金币',
+            value: `${game.runStats?.totalCrits || 0} 暴击 · ${game.runStats?.totalMerges || 0} 升阶 · ${totalGoldEarned}G`,
+            color: '#C4B5FD',
+          },
         ];
         endStats.forEach((st, idx) => {
           const col = idx % 2;
@@ -3703,10 +3714,9 @@ export function createDetailScene({ switchScene, audio = null, haptics = null, s
             border: 'rgba(255, 255, 255, 0.06)',
           });
           ctx.fillStyle = '#94A3B8';
-          ctx.font = font(10, '600');
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.fillText(st.label, sx + 74, sy + 11);
+          drawFittedText(ctx, st.label, sx + 74, sy + 11, 134, 10, 9, '600');
           ctx.fillStyle = st.color;
           ctx.textBaseline = 'top';
           drawFittedText(ctx, st.value, sx + 74, sy + 31, 134, 14, 10, '800');

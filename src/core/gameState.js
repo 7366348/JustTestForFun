@@ -247,6 +247,10 @@ export function advanceCombat(state, dt) {
   if (state.combat.status === 'victory') {
     resolveWaveVictory(state);
   } else if (state.combat.status === 'defeat') {
+    if (state.runStats && state.combat) {
+      state.runStats.totalDamage += state.combat.totalDamageDealt || 0;
+      state.runStats.totalCrits += state.combat.stats?.critCount || 0;
+    }
     state.phase = 'DEFEAT';
   }
   return events;
